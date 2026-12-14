@@ -1,9 +1,12 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { Server } from 'socket.io';
+import type { LocationCatalog } from './spy/content.js';
 import { registerSpy } from './spy/socket.js';
 import { serveStatic } from './static.js';
 
 export interface AppOptions {
+  /** Locations of the "Spy" game (content/spy/locations.ru.json). */
+  spyCatalog: LocationCatalog;
   /** Folder with the built frontend (web/dist). Without it only the API works. */
   staticDir?: string;
 }
@@ -34,7 +37,7 @@ async function handleHttp(
 }
 
 /** Builds the HTTP + Socket.IO server without starting to listen. */
-export function createApp(options: AppOptions = {}) {
+export function createApp(options: AppOptions) {
   const httpServer = createServer((req, res) => {
     handleHttp(req, res, options).catch((error: unknown) => {
       console.error('HTTP handler failed', error);
@@ -45,7 +48,7 @@ export function createApp(options: AppOptions = {}) {
 
   // One Socket.IO server for the whole platform; every game gets its own namespace.
   const io = new Server(httpServer);
-  registerSpy(io);
+  registerSpy(io, options.spyCatalog);
 
   return { httpServer, io };
 }

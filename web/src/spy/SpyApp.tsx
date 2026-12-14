@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
-import { spyRoomPath, type EnterRoomResult, type RoomView } from '@party/shared';
-import { ROOM_ERROR_TEXT } from './errors';
+import {
+  spyRoomPath,
+  type EnterRoomResult,
+  type LocationSetInfo,
+  type RoomSettings,
+  type RoomView,
+} from '@party/shared';
+import { ROOM_ERROR_TEXT, type SettingsOutcome } from './errors';
 import { HomeScreen } from './HomeScreen';
 import { LobbyScreen } from './LobbyScreen';
 import { socket } from './socket';
@@ -8,6 +14,7 @@ import { socket } from './socket';
 interface Session {
   playerId: string;
   room: RoomView;
+  locationSets: LocationSetInfo[];
 }
 
 export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
@@ -50,12 +57,21 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     setError('');
     try {
       const result = await request;
-      if (result.ok) setSession({ playerId: result.playerId, room: result.room });
+      if (result.ok) setSession({ playerId: result.playerId, room: result.room, locationSets: result.locationSets });
       else setError(ROOM_ERROR_TEXT[result.error]);
     } catch {
       setError('Сервер не ответил — попробуй ещё раз');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function updateSettings(patch: Partial<RoomSettings>): Promise<SettingsOutcome> {
+    try {
+      // The new settings arrive for everyone (us included) via 'room:state'.
+      return await socket.timeout(5000).emitWithAck('room:updateSettings', patch);
+    } catch {
+      return { ok: false, error: 'NO_RESPONSE' };
     }
   }
 
@@ -68,7 +84,13 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     <main className="app">
       {!connected && <p className="banner">Нет связи с сервером… ⏳</p>}
       {session ? (
-        <LobbyScreen room={session.room} playerId={session.playerId} onLeave={leave} />
+        <LobbyScreen
+          room={session.room}
+          playerId={session.playerId}
+          locationSets={session.locationSets}
+          onUpdateSettings={updateSettings}
+          onLeave={leave}
+        />
       ) : (
         <HomeScreen
           initialCode={codeFromUrl}

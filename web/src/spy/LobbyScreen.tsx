@@ -1,18 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { MAX_PLAYERS, MIN_PLAYERS, spyRoomPath, type RoomView } from '@party/shared';
+import {
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  spyRoomPath,
+  type LocationSetInfo,
+  type RoomSettings,
+  type RoomView,
+} from '@party/shared';
+import type { SettingsOutcome } from './errors';
+import { SettingsPanel } from './SettingsPanel';
 
 interface Props {
   room: RoomView;
   playerId: string;
+  locationSets: LocationSetInfo[];
+  onUpdateSettings: (patch: Partial<RoomSettings>) => Promise<SettingsOutcome>;
   onLeave: () => void;
 }
 
 type ShareStatus = 'idle' | 'copied' | 'failed';
 
-export function LobbyScreen({ room, playerId, onLeave }: Props) {
+export function LobbyScreen({ room, playerId, locationSets, onUpdateSettings, onLeave }: Props) {
   const link = `${window.location.origin}${spyRoomPath(room.code)}`;
   const missing = MIN_PLAYERS - room.players.length;
+  const isHost = room.players.some((p) => p.id === playerId && p.isHost);
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
   const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -83,6 +95,13 @@ export function LobbyScreen({ room, playerId, onLeave }: Props) {
           </li>
         ))}
       </ul>
+
+      <SettingsPanel
+        settings={room.settings}
+        locationSets={locationSets}
+        isHost={isHost}
+        onUpdate={onUpdateSettings}
+      />
 
       <p className="muted">
         {missing > 0 ? `Ждём ещё игроков: минимум ${missing}` : 'Можно начинать — скоро здесь будет кнопка старта'}

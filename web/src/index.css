@@ -71,7 +71,7 @@ h2 {
 }
 
 /* 16px+ font stops iOS Safari from zooming into inputs. */
-input,
+input:not([type='checkbox']),
 button {
   font: inherit;
   font-size: 1.05rem;
@@ -79,7 +79,7 @@ button {
   border-radius: 10px;
 }
 
-input {
+input:not([type='checkbox']) {
   padding: 0 12px;
   border: 1px solid var(--border);
   background: transparent;
@@ -167,4 +167,69 @@ button:disabled {
 
 .players li + li {
   border-top: 1px solid var(--border);
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hint-left {
+  font-size: 0.9rem;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.segmented button {
+  padding: 0;
+}
+
+.segmented button.selected {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.toggle-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toggle-list label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.toggle-list label.locked {
+  cursor: default;
+}
+
+.toggle-list input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.toggle-name {
+  flex: 1;
 }

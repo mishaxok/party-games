@@ -5,6 +5,7 @@ import {
   MAX_PLAYERS,
   ROOM_CODE_LENGTH,
   type RoomErrorCode,
+  type RoomSettings,
   type RoomView,
 } from '@party/shared';
 
@@ -18,6 +19,7 @@ export interface Room {
   hostId: string;
   /** In join order. */
   players: Player[];
+  settings: RoomSettings;
 }
 
 export type RoomResult = { ok: true; room: Room } | { ok: false; error: RoomErrorCode };
@@ -57,8 +59,8 @@ export function normalizeName(input: string): string | null {
   return name;
 }
 
-export function createRoom(code: string, host: Player): Room {
-  return { code, hostId: host.id, players: [host] };
+export function createRoom(code: string, host: Player, settings: RoomSettings): Room {
+  return { code, hostId: host.id, players: [host], settings };
 }
 
 export function addPlayer(room: Room, player: Player): RoomResult {
@@ -87,5 +89,6 @@ export function toRoomView(room: Room): RoomView {
   return {
     code: room.code,
     players: room.players.map((p) => ({ id: p.id, name: p.name, isHost: p.id === room.hostId })),
+    settings: { ...room.settings, locationSetIds: [...room.settings.locationSetIds] },
   };
 }

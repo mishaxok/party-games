@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
+import { testCatalog } from './spy/catalog.fixture.js';
 import { cacheControlFor, isAppRoute } from './static.js';
 
 describe('static files', () => {
@@ -17,7 +18,7 @@ describe('static files', () => {
     await writeFile(path.join(dir, 'index.html'), '<!doctype html><title>app</title>');
     await writeFile(path.join(dir, 'assets', 'main-abc123.js'), 'console.log(1)');
 
-    app = createApp({ staticDir: dir });
+    app = createApp({ spyCatalog: testCatalog, staticDir: dir });
     await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
     const { port } = app.httpServer.address() as AddressInfo;
     baseUrl = `http://localhost:${port}`;

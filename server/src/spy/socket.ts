@@ -19,6 +19,8 @@ import {
   toRoomView,
   type Room,
 } from './rooms.js';
+import { toLocationSetInfo, type LocationCatalog } from './content.js';
+import { defaultSettings, updateSettings } from './settings.js';
 
 /** What the server remembers about each connection. */
 interface SpySocketData {
@@ -34,9 +36,10 @@ function asString(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-export function registerSpy(io: Server): void {
+export function registerSpy(io: Server, catalog: LocationCatalog): void {
   const nsp = io.of(SPY_NAMESPACE) as unknown as SpyNamespace;
   const rooms = new Map<string, Room>();
+  const locationSets = toLocationSetInfo(catalog);
 
   function broadcast(room: Room): void {
     nsp.to(room.code).emit('room:state', toRoomView(room));
@@ -48,7 +51,7 @@ export function registerSpy(io: Server): void {
     socket.data.playerId = playerId;
     void socket.join(room.code);
     broadcast(room);
-    return { ok: true, playerId, room: toRoomView(room) };
+    return { ok: true, playerId, room: toRoomView(room), locationSets };
   }
 
   function leave(socket: SpySocket): void {
@@ -78,7 +81,7 @@ export function registerSpy(io: Server): void {
       leave(socket);
       const host = { id: randomUUID(), name };
       const code = generateRoomCode((c) => rooms.has(c));
-      ack(enter(socket, createRoom(code, host), host.id));
+      ack(enter(socket, createRoom(code, host, defaultSettings(catalog)), host.id));
     });
 
     socket.on('room:join', (payload, ack) => {
@@ -96,6 +99,19 @@ export function registerSpy(io: Server): void {
       const result = addPlayer(room, player);
       if (!result.ok) return ack(result);
       ack(enter(socket, result.room, player.id));
+    });
+
+    socket.on('room:updateSettings', (patch, ack) => {
+      if (typeof ack !== 'function') return;
+      const { roomCode, playerId } = socket.data;
+      const room = roomCode ? rooms.get(roomCode) : undefined;
+      if (!room || !playerId) return ack({ ok: false, error: 'NOT_IN_ROOM' });
+
+      const result = updateSettings(room, playerId, patch, catalog);
+      if (!result.ok) return ack(result);
+      rooms.set(room.code, result.room);
+      broadcast(result.room);
+      ack({ ok: true });
     });
 
     socket.on('room:leave', () => leave(socket));

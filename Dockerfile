@@ -32,6 +32,7 @@ COPY --from=build /app/shared/dist ./shared/dist
 COPY --from=build /app/server/package.json ./server/
 COPY --from=build /app/server/dist ./server/dist
 COPY --from=build /app/web/dist ./web/dist
+COPY --from=build /app/content ./content
 # The "node" user exists in the official image; files stay owned by root (read-only for the app).
 USER node
 EXPOSE 3000

@@ -13,6 +13,24 @@ export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 10;
 export const MAX_NAME_LENGTH = 20;
 
+export const ROUND_MINUTES_OPTIONS = [6, 8, 10] as const;
+export type RoundMinutes = (typeof ROUND_MINUTES_OPTIONS)[number];
+export const DEFAULT_ROUND_MINUTES: RoundMinutes = 8;
+
+/** What the host can change in the lobby. */
+export interface RoomSettings {
+  roundMinutes: RoundMinutes;
+  /** At least one; in catalog order. */
+  locationSetIds: string[];
+}
+
+/** A location set as clients see it (no roles: those stay on the server). */
+export interface LocationSetInfo {
+  id: string;
+  name: string;
+  locationCount: number;
+}
+
 /** A player as every client sees them. */
 export interface PlayerView {
   id: string;
@@ -25,19 +43,29 @@ export interface RoomView {
   code: string;
   /** In join order. */
   players: PlayerView[];
+  settings: RoomSettings;
 }
 
 export type RoomErrorCode = 'INVALID_NAME' | 'INVALID_CODE' | 'ROOM_NOT_FOUND' | 'ROOM_FULL' | 'NAME_TAKEN';
 
 export type EnterRoomResult =
-  | { ok: true; playerId: string; room: RoomView }
+  | { ok: true; playerId: string; room: RoomView; locationSets: LocationSetInfo[] }
   | { ok: false; error: RoomErrorCode };
+
+export type SettingsErrorCode = 'NOT_IN_ROOM' | 'NOT_HOST' | 'INVALID_SETTINGS';
+
+export type UpdateSettingsResult = { ok: true } | { ok: false; error: SettingsErrorCode };
 
 /** Events the client sends to the server. */
 export interface SpyClientToServerEvents {
   'room:create': (payload: { name: string }, ack: (result: EnterRoomResult) => void) => void;
   'room:join': (payload: { code: string; name: string }, ack: (result: EnterRoomResult) => void) => void;
   'room:leave': () => void;
+  /** Host only. Send just the fields that change. */
+  'room:updateSettings': (
+    patch: Partial<RoomSettings>,
+    ack: (result: UpdateSettingsResult) => void,
+  ) => void;
 }
 
 /** Events the server sends to the client. */

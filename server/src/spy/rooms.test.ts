@@ -11,6 +11,10 @@ import {
   toRoomView,
   type Room,
 } from './rooms.js';
+import { testCatalog } from './catalog.fixture.js';
+import { defaultSettings } from './settings.js';
+
+const settings = defaultSettings(testCatalog);
 
 const alice = { id: 'a', name: 'Alice' };
 const bob = { id: 'b', name: 'Bob' };
@@ -18,7 +22,7 @@ const carol = { id: 'c', name: 'Carol' };
 
 function roomWith(...players: { id: string; name: string }[]): Room {
   const [host, ...rest] = players;
-  let room = createRoom('ABCD', host!);
+  let room = createRoom('ABCD', host!, settings);
   for (const p of rest) {
     const result = addPlayer(room, p);
     if (!result.ok) throw new Error(result.error);
@@ -72,7 +76,7 @@ describe('addPlayer', () => {
   });
 
   it('does not change the original room', () => {
-    const room = createRoom('ABCD', alice);
+    const room = createRoom('ABCD', alice, settings);
     addPlayer(room, bob);
     expect(room.players).toHaveLength(1);
   });

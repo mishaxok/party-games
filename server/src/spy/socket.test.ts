@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
 import type { RoomView, SpyClientToServerEvents, SpyServerToClientEvents } from '@party/shared';
 import { createApp } from '../app.js';
+import { testCatalog } from './catalog.fixture.js';
 
 type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;
 
@@ -12,7 +13,7 @@ describe('spy rooms over Socket.IO', () => {
   const clients: Client[] = [];
 
   beforeEach(async () => {
-    app = createApp();
+    app = createApp({ spyCatalog: testCatalog });
     await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
     const { port } = app.httpServer.address() as AddressInfo;
     url = `http://localhost:${port}/spy`;
@@ -71,5 +72,37 @@ describe('spy rooms over Socket.IO', () => {
     expect((await guestSees).players).toEqual([
       expect.objectContaining({ name: 'Bob', isHost: true }),
     ]);
+  });
+
+  it('sends the location sets on entering a room', async () => {
+    const created = await newClient().emitWithAck('room:create', { name: 'Alice' });
+    if (!created.ok) throw new Error(created.error);
+    expect(created.locationSets.map((set) => set.id)).toEqual(['alpha', 'beta', 'gamma']);
+    expect(created.room.settings).toEqual({ roundMinutes: 8, locationSetIds: ['alpha', 'beta', 'gamma'] });
+  });
+
+  it('broadcasts settings changed by the host and refuses other players', async () => {
+    const host = newClient();
+    const created = await host.emitWithAck('room:create', { name: 'Alice' });
+    if (!created.ok) throw new Error(created.error);
+    const guest = newClient();
+    await guest.emitWithAck('room:join', { code: created.room.code, name: 'Bob' });
+
+    const guestSees = nextState(guest);
+    const update = await host.emitWithAck('room:updateSettings', { roundMinutes: 6, locationSetIds: ['beta'] });
+    expect(update).toEqual({ ok: true });
+    expect((await guestSees).settings).toEqual({ roundMinutes: 6, locationSetIds: ['beta'] });
+
+    expect(await guest.emitWithAck('room:updateSettings', { roundMinutes: 10 })).toEqual({
+      ok: false,
+      error: 'NOT_HOST',
+    });
+  });
+
+  it('refuses settings from a player outside any room', async () => {
+    expect(await newClient().emitWithAck('room:updateSettings', { roundMinutes: 6 })).toEqual({
+      ok: false,
+      error: 'NOT_IN_ROOM',
+    });
   });
 });
