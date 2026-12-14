@@ -9,7 +9,8 @@ const STATIC_DIR =
 const { httpServer, io } = createApp({ staticDir: STATIC_DIR });
 
 httpServer.listen(PORT, () => {
-  console.log(`Server listening on http://localhost:${PORT}`);
+  // No host given: Node listens on all interfaces (IPv4 + IPv6), not just localhost.
+  console.log(`Server listening on port ${PORT} (all interfaces)`);
 });
 
 // `docker stop` sends SIGTERM: close connections and exit right away
