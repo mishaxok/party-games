@@ -3,6 +3,11 @@
 /** Socket.IO namespace of the game (same as its URL path). */
 export const SPY_NAMESPACE = '/spy';
 
+/** URL path of a room: the invite link and the QR code lead here. */
+export function spyRoomPath(code: string): string {
+  return `${SPY_NAMESPACE}/${code}`;
+}
+
 export const ROOM_CODE_LENGTH = 4;
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 10;

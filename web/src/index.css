@@ -117,12 +117,38 @@ button:disabled {
   font-size: 3.5rem;
   font-weight: 800;
   letter-spacing: 0.2em;
+  /* letter-spacing also pads after the last letter; indent by the same amount to stay centred */
+  text-indent: 0.2em;
   text-align: center;
 }
 
-.link-button {
+.qr {
+  align-self: center;
+  width: min(100%, 260px);
+  padding: 8px;
+  border-radius: 12px;
+  background: #fff;
+  line-height: 0;
+}
+
+.qr svg {
+  width: 100%;
+  height: auto;
+}
+
+.hint {
+  margin-top: -8px;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.link-text {
+  margin-top: -8px;
+  font-size: 0.9rem;
+  text-align: center;
   overflow-wrap: anywhere;
-  font-size: 0.95rem;
+  user-select: all;
+  opacity: 0.7;
 }
 
 .players {

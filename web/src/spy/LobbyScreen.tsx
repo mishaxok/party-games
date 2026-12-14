@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { MAX_PLAYERS, MIN_PLAYERS, type RoomView } from '@party/shared';
+import { useEffect, useRef, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import { MAX_PLAYERS, MIN_PLAYERS, spyRoomPath, type RoomView } from '@party/shared';
 
 interface Props {
   room: RoomView;
@@ -7,18 +8,37 @@ interface Props {
   onLeave: () => void;
 }
 
-export function LobbyScreen({ room, playerId, onLeave }: Props) {
-  const [copied, setCopied] = useState(false);
-  const link = `${window.location.origin}/spy/${room.code}`;
-  const missing = MIN_PLAYERS - room.players.length;
+type ShareStatus = 'idle' | 'copied' | 'failed';
 
-  async function copyLink() {
+export function LobbyScreen({ room, playerId, onLeave }: Props) {
+  const link = `${window.location.origin}${spyRoomPath(room.code)}`;
+  const missing = MIN_PLAYERS - room.players.length;
+  const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
+  const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(resetTimer.current), []);
+
+  function showStatus(status: ShareStatus) {
+    setShareStatus(status);
+    clearTimeout(resetTimer.current);
+    resetTimer.current = setTimeout(() => setShareStatus('idle'), 2000);
+  }
+
+  async function share() {
+    // Phones: native share sheet (Telegram, WhatsApp…). Desktop: copy to clipboard.
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: 'Шпион', text: `Заходи в комнату ${room.code}`, url: link });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return; // user closed the sheet
+      }
+    }
     try {
       await navigator.clipboard.writeText(link);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      showStatus('copied');
     } catch {
-      // Clipboard may be unavailable (e.g. plain http): the link is visible anyway.
+      showStatus('failed');
     }
   }
 
@@ -27,9 +47,27 @@ export function LobbyScreen({ room, playerId, onLeave }: Props) {
       <p className="muted">Код комнаты</p>
       <p className="room-code">{room.code}</p>
 
-      <button type="button" className="link-button" onClick={copyLink}>
-        {copied ? 'Ссылка скопирована ✅' : link}
+      <div className="qr">
+        {/* Always dark-on-white: phone cameras read inverted QR codes poorly. */}
+        <QRCodeSVG
+          value={link}
+          level="M"
+          marginSize={2}
+          bgColor="#ffffff"
+          fgColor="#000000"
+          title={`QR-код для входа в комнату ${room.code}`}
+        />
+      </div>
+      <p className="muted hint">Наведи камеру телефона, чтобы войти</p>
+
+      <button type="button" className="primary" onClick={share}>
+        {shareStatus === 'copied'
+          ? 'Ссылка скопирована ✅'
+          : shareStatus === 'failed'
+            ? 'Не получилось — скопируй ссылку ниже'
+            : 'Поделиться ссылкой'}
       </button>
+      <p className="link-text">{link}</p>
 
       <h2>
         Игроки ({room.players.length}/{MAX_PLAYERS})

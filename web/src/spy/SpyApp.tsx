@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { EnterRoomResult, RoomView } from '@party/shared';
+import { spyRoomPath, type EnterRoomResult, type RoomView } from '@party/shared';
 import { ROOM_ERROR_TEXT } from './errors';
 import { HomeScreen } from './HomeScreen';
 import { LobbyScreen } from './LobbyScreen';
@@ -41,7 +41,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
 
   // Keep the address bar in sync, so the lobby URL is the invite link.
   useEffect(() => {
-    const path = session ? `/spy/${session.room.code}` : '/spy';
+    const path = session ? spyRoomPath(session.room.code) : '/spy';
     if (window.location.pathname !== path) window.history.replaceState(null, '', path);
   }, [session]);
 
