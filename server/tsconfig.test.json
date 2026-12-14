@@ -1,0 +1,11 @@
+{
+  // Type-checks tests too (the main tsconfig.json excludes them from the build).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true
+  },
+  "include": ["src"],
+  "exclude": [],
+  "references": [{ "path": "../shared" }]
+}

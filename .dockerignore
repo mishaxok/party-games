@@ -1,0 +1,11 @@
+# Keep the build context small and never send secrets or host binaries to Docker.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+.git
+.vscode
+.env
+.env.*
+Dockerfile
+compose.yaml
+*.md

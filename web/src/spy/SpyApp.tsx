@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react';
+import type { EnterRoomResult, RoomView } from '@party/shared';
+import { ROOM_ERROR_TEXT } from './errors';
+import { HomeScreen } from './HomeScreen';
+import { LobbyScreen } from './LobbyScreen';
+import { socket } from './socket';
+
+interface Session {
+  playerId: string;
+  room: RoomView;
+}
+
+export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
+  const [connected, setConnected] = useState(socket.connected);
+  const [session, setSession] = useState<Session | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const onConnect = () => setConnected(true);
+    const onDisconnect = () => {
+      setConnected(false);
+      // The server drops us from the room on disconnect (reconnect comes in Stage 2).
+      setSession((current) => {
+        if (current) setError('Связь потеряна — зайди в комнату снова');
+        return null;
+      });
+    };
+    const onState = (room: RoomView) =>
+      setSession((current) => (current && current.room.code === room.code ? { ...current, room } : current));
+
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('room:state', onState);
+    return () => {
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('room:state', onState);
+    };
+  }, []);
+
+  // Keep the address bar in sync, so the lobby URL is the invite link.
+  useEffect(() => {
+    const path = session ? `/spy/${session.room.code}` : '/spy';
+    if (window.location.pathname !== path) window.history.replaceState(null, '', path);
+  }, [session]);
+
+  async function enter(request: Promise<EnterRoomResult>) {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await request;
+      if (result.ok) setSession({ playerId: result.playerId, room: result.room });
+      else setError(ROOM_ERROR_TEXT[result.error]);
+    } catch {
+      setError('Сервер не ответил — попробуй ещё раз');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function leave() {
+    socket.emit('room:leave');
+    setSession(null);
+  }
+
+  return (
+    <main className="app">
+      {!connected && <p className="banner">Нет связи с сервером… ⏳</p>}
+      {session ? (
+        <LobbyScreen room={session.room} playerId={session.playerId} onLeave={leave} />
+      ) : (
+        <HomeScreen
+          initialCode={codeFromUrl}
+          busy={busy || !connected}
+          error={error}
+          onCreate={(name) => enter(socket.timeout(5000).emitWithAck('room:create', { name }))}
+          onJoin={(code, name) => enter(socket.timeout(5000).emitWithAck('room:join', { code, name }))}
+        />
+      )}
+    </main>
+  );
+}

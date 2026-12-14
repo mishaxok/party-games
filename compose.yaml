@@ -1,0 +1,18 @@
+services:
+  party:
+    build: .
+    image: party-games:latest
+    container_name: party
+    restart: unless-stopped
+    # No `ports:` on purpose — cloudflared reaches http://party:3000 inside the "proxy" network.
+    networks:
+      - proxy
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  proxy:
+    external: true

@@ -1,9 +1,9 @@
 # Roadmap
 
-## Этап 1 — Скелет (цель: два телефона в одной комнате на spy.peresypkin.dev)
-- [ ] Монорепо: server, web, shared; TypeScript; скрипты dev/build/test
-- [ ] Комната: создать (код из 4 букв), войти по коду или ссылке, список игроков в реальном времени
-- [ ] Dockerfile + compose.yaml, ручной деплой, маршрут spy.peresypkin.dev → http://spy:3000
+## Этап 1 — Скелет (цель: два телефона в одной комнате на play.peresypkin.dev/spy)
+- [x] Монорепо: server, web, shared; TypeScript; скрипты dev/build/test
+- [x] Комната: создать (код из 4 букв), войти по коду или ссылке, список игроков в реальном времени
+- [ ] Dockerfile + compose.yaml, ручной деплой, маршрут play.peresypkin.dev → http://party:3000 — осталось: маршрут в Cloudflare
 
 ## Этап 2 — Игра
 - [ ] QR-код и ссылка на комнату

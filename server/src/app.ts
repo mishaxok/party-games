@@ -1,0 +1,51 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { Server } from 'socket.io';
+import { registerSpy } from './spy/socket.js';
+import { serveStatic } from './static.js';
+
+export interface AppOptions {
+  /** Folder with the built frontend (web/dist). Without it only the API works. */
+  staticDir?: string;
+}
+
+async function handleHttp(
+  req: IncomingMessage,
+  res: ServerResponse,
+  options: AppOptions,
+): Promise<void> {
+  // Liveness probe for the Docker healthcheck and Uptime Kuma.
+  if (req.method === 'GET' && req.url === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  // Only one game so far: the site root leads straight to it.
+  if (req.url === '/') {
+    res.writeHead(302, { Location: '/spy' });
+    res.end();
+    return;
+  }
+
+  if (options.staticDir && (await serveStatic(req, res, options.staticDir))) return;
+
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end('Not found');
+}
+
+/** Builds the HTTP + Socket.IO server without starting to listen. */
+export function createApp(options: AppOptions = {}) {
+  const httpServer = createServer((req, res) => {
+    handleHttp(req, res, options).catch((error: unknown) => {
+      console.error('HTTP handler failed', error);
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    });
+  });
+
+  // One Socket.IO server for the whole platform; every game gets its own namespace.
+  const io = new Server(httpServer);
+  registerSpy(io);
+
+  return { httpServer, io };
+}

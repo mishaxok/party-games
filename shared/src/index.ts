@@ -1,0 +1,3 @@
+// Code shared by the server and the web client.
+// Both sides import the same event contracts, so a mismatch becomes a compile error.
+export * from './spy.js';

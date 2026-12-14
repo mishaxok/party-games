@@ -1,0 +1,22 @@
+import { fileURLToPath } from 'node:url';
+import { createApp } from './app.js';
+
+const PORT = Number(process.env.PORT ?? 3000);
+// server/dist/index.js (or server/src/index.ts) -> ../../web/dist
+const STATIC_DIR =
+  process.env.STATIC_DIR ?? fileURLToPath(new URL('../../web/dist', import.meta.url));
+
+const { httpServer, io } = createApp({ staticDir: STATIC_DIR });
+
+httpServer.listen(PORT, () => {
+  console.log(`Server listening on http://localhost:${PORT}`);
+});
+
+// `docker stop` sends SIGTERM: close connections and exit right away
+// instead of being killed after a 10 s timeout.
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    console.log(`${signal} received, shutting down`);
+    void io.close(() => process.exit(0));
+  });
+}
