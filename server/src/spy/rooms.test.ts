@@ -114,9 +114,57 @@ describe('removePlayer', () => {
   });
 });
 
+describe('during a round', () => {
+  const round = {
+    location: 'A1',
+    spyId: 'b',
+    roles: { a: 'R1', c: 'R2', d: 'R3' },
+    locations: ['A1', 'A2'],
+  };
+  const dave = { id: 'd', name: 'Dave' };
+  const playing = (): Room => ({ ...roomWith(alice, bob, carol, dave), round, roundNumber: 1 });
+
+  it('does not let new players join', () => {
+    expect(addPlayer(playing(), { id: 'x', name: 'Late' })).toEqual({ ok: false, error: 'GAME_IN_PROGRESS' });
+  });
+
+  it('goes on without a civilian who left', () => {
+    const room = removePlayer(playing(), 'c');
+    expect(room?.round?.roles).toEqual({ a: 'R1', d: 'R3' });
+  });
+
+  it('ends when the spy leaves', () => {
+    expect(removePlayer(playing(), 'b')?.round).toBeNull();
+  });
+
+  it('ends when fewer than 3 players are left', () => {
+    const room = removePlayer(removePlayer(playing(), 'c')!, 'd');
+    expect(room?.round).toBeNull();
+  });
+
+  it("shows a civilian only their own role and the location", () => {
+    expect(toRoomView(playing(), 'a').card).toEqual({ isSpy: false, location: 'A1', role: 'R1' });
+  });
+
+  it('shows the spy the list of locations but not the location', () => {
+    expect(toRoomView(playing(), 'b').card).toEqual({ isSpy: true, locations: ['A1', 'A2'] });
+  });
+
+  it('marks the phase and keeps the secret out of the public part', () => {
+    const view = toRoomView(playing(), 'a');
+    expect(view.phase).toBe('playing');
+    expect(JSON.stringify({ ...view, card: null })).not.toMatch(/A1|R1|R2|R3/);
+  });
+});
+
 describe('toRoomView', () => {
+  it('has no card and the lobby phase outside a round', () => {
+    const view = toRoomView(roomWith(alice, bob), 'a');
+    expect(view).toMatchObject({ phase: 'lobby', roundNumber: 0, card: null });
+  });
+
   it('marks the host', () => {
-    expect(toRoomView(roomWith(alice, bob)).players).toEqual([
+    expect(toRoomView(roomWith(alice, bob), 'a').players).toEqual([
       { id: 'a', name: 'Alice', isHost: true },
       { id: 'b', name: 'Bob', isHost: false },
     ]);

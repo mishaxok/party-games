@@ -6,7 +6,8 @@ import {
   type RoomSettings,
   type RoomView,
 } from '@party/shared';
-import { ROOM_ERROR_TEXT, type SettingsOutcome } from './errors';
+import { ROOM_ERROR_TEXT, type GameOutcome, type SettingsOutcome } from './errors';
+import { GameScreen } from './GameScreen';
 import { HomeScreen } from './HomeScreen';
 import { LobbyScreen } from './LobbyScreen';
 import { socket } from './socket';
@@ -75,6 +76,14 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     }
   }
 
+  async function gameAction(event: 'game:start' | 'game:end'): Promise<GameOutcome> {
+    try {
+      return await socket.timeout(5000).emitWithAck(event);
+    } catch {
+      return { ok: false, error: 'NO_RESPONSE' };
+    }
+  }
+
   function leave() {
     socket.emit('room:leave');
     setSession(null);
@@ -83,12 +92,20 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
   return (
     <main className="app">
       {!connected && <p className="banner">Нет связи с сервером… ⏳</p>}
-      {session ? (
+      {session?.room.phase === 'playing' ? (
+        <GameScreen
+          room={session.room}
+          playerId={session.playerId}
+          onEndRound={() => gameAction('game:end')}
+          onLeave={leave}
+        />
+      ) : session ? (
         <LobbyScreen
           room={session.room}
           playerId={session.playerId}
           locationSets={session.locationSets}
           onUpdateSettings={updateSettings}
+          onStartRound={() => gameAction('game:start')}
           onLeave={leave}
         />
       ) : (

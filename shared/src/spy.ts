@@ -38,23 +38,57 @@ export interface PlayerView {
   isHost: boolean;
 }
 
-/** Room state the server broadcasts to everyone in the room. */
+/** The secret card of one player. Only its owner ever receives it. */
+export type Card =
+  | { isSpy: false; location: string; role: string }
+  | {
+      isSpy: true;
+      /** Every location the round could be at (alphabetical), so the spy can guess. */
+      locations: string[];
+    };
+
+export type RoomPhase = 'lobby' | 'playing';
+
+/**
+ * Room state as one player sees it. The server sends every player their own
+ * copy: identical except for `card`.
+ */
 export interface RoomView {
   code: string;
   /** In join order. */
   players: PlayerView[];
   settings: RoomSettings;
+  phase: RoomPhase;
+  /** Rounds started in this room so far (1 for the first round). */
+  roundNumber: number;
+  /** Your card while a round is on, otherwise null. */
+  card: Card | null;
 }
 
-export type RoomErrorCode = 'INVALID_NAME' | 'INVALID_CODE' | 'ROOM_NOT_FOUND' | 'ROOM_FULL' | 'NAME_TAKEN';
+export type RoomErrorCode =
+  | 'INVALID_NAME'
+  | 'INVALID_CODE'
+  | 'ROOM_NOT_FOUND'
+  | 'ROOM_FULL'
+  | 'NAME_TAKEN'
+  | 'GAME_IN_PROGRESS';
 
 export type EnterRoomResult =
   | { ok: true; playerId: string; room: RoomView; locationSets: LocationSetInfo[] }
   | { ok: false; error: RoomErrorCode };
 
-export type SettingsErrorCode = 'NOT_IN_ROOM' | 'NOT_HOST' | 'INVALID_SETTINGS';
+export type SettingsErrorCode = 'NOT_IN_ROOM' | 'NOT_HOST' | 'INVALID_SETTINGS' | 'GAME_IN_PROGRESS';
 
 export type UpdateSettingsResult = { ok: true } | { ok: false; error: SettingsErrorCode };
+
+export type GameErrorCode =
+  | 'NOT_IN_ROOM'
+  | 'NOT_HOST'
+  | 'NOT_ENOUGH_PLAYERS'
+  | 'GAME_IN_PROGRESS'
+  | 'NO_GAME';
+
+export type GameActionResult = { ok: true } | { ok: false; error: GameErrorCode };
 
 /** Events the client sends to the server. */
 export interface SpyClientToServerEvents {
@@ -66,6 +100,10 @@ export interface SpyClientToServerEvents {
     patch: Partial<RoomSettings>,
     ack: (result: UpdateSettingsResult) => void,
   ) => void;
+  /** Host only: deal the cards and start a round. */
+  'game:start': (ack: (result: GameActionResult) => void) => void;
+  /** Host only: stop the round and go back to the lobby. */
+  'game:end': (ack: (result: GameActionResult) => void) => void;
 }
 
 /** Events the server sends to the client. */

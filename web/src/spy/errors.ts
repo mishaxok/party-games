@@ -1,6 +1,9 @@
 import {
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
+  MIN_PLAYERS,
+  type GameActionResult,
+  type GameErrorCode,
   type RoomErrorCode,
   type SettingsErrorCode,
   type UpdateSettingsResult,
@@ -12,6 +15,7 @@ export const ROOM_ERROR_TEXT: Record<RoomErrorCode, string> = {
   ROOM_NOT_FOUND: 'Комната не найдена — проверь код',
   ROOM_FULL: `В комнате уже ${MAX_PLAYERS} игроков`,
   NAME_TAKEN: 'Это имя уже занято в комнате',
+  GAME_IN_PROGRESS: 'В комнате уже идёт раунд — подожди, пока он закончится',
 };
 
 /** The server's answer, or a client-side timeout when it never came. */
@@ -21,5 +25,17 @@ export const SETTINGS_ERROR_TEXT: Record<SettingsErrorCode | 'NO_RESPONSE', stri
   NOT_IN_ROOM: 'Ты уже не в комнате — зайди снова',
   NOT_HOST: 'Настройки меняет только хост',
   INVALID_SETTINGS: 'Нужен хотя бы один набор локаций',
+  GAME_IN_PROGRESS: 'Во время раунда настройки не меняются',
+  NO_RESPONSE: 'Сервер не ответил — попробуй ещё раз',
+};
+
+export type GameOutcome = GameActionResult | { ok: false; error: 'NO_RESPONSE' };
+
+export const GAME_ERROR_TEXT: Record<GameErrorCode | 'NO_RESPONSE', string> = {
+  NOT_IN_ROOM: 'Ты уже не в комнате — зайди снова',
+  NOT_HOST: 'Это может только хост',
+  NOT_ENOUGH_PLAYERS: `Нужно минимум ${MIN_PLAYERS} игрока`,
+  GAME_IN_PROGRESS: 'Раунд уже идёт',
+  NO_GAME: 'Раунд уже закончился',
   NO_RESPONSE: 'Сервер не ответил — попробуй ещё раз',
 };

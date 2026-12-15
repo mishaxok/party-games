@@ -58,6 +58,7 @@ export function updateSettings(
   catalog: LocationCatalog,
 ): UpdateSettingsOutcome {
   if (room.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
+  if (room.round) return { ok: false, error: 'GAME_IN_PROGRESS' };
   const valid = parseSettingsPatch(patch, catalog);
   if (!valid) return { ok: false, error: 'INVALID_SETTINGS' };
   return { ok: true, room: { ...room, settings: { ...room.settings, ...valid } } };

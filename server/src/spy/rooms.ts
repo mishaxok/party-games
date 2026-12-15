@@ -3,7 +3,9 @@
 import {
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
+  MIN_PLAYERS,
   ROOM_CODE_LENGTH,
+  type Card,
   type RoomErrorCode,
   type RoomSettings,
   type RoomView,
@@ -14,12 +16,25 @@ export interface Player {
   name: string;
 }
 
+/** A round in progress. Secret: never sent to clients as a whole. */
+export interface Round {
+  location: string;
+  spyId: string;
+  /** Role of every non-spy player, by player id. */
+  roles: Record<string, string>;
+  /** Every location of the chosen sets, alphabetical: the spy's list. */
+  locations: string[];
+}
+
 export interface Room {
   code: string;
   hostId: string;
   /** In join order. */
   players: Player[];
   settings: RoomSettings;
+  /** Null while in the lobby. */
+  round: Round | null;
+  roundNumber: number;
 }
 
 export type RoomResult = { ok: true; room: Room } | { ok: false; error: RoomErrorCode };
@@ -60,10 +75,12 @@ export function normalizeName(input: string): string | null {
 }
 
 export function createRoom(code: string, host: Player, settings: RoomSettings): Room {
-  return { code, hostId: host.id, players: [host], settings };
+  return { code, hostId: host.id, players: [host], settings, round: null, roundNumber: 0 };
 }
 
 export function addPlayer(room: Room, player: Player): RoomResult {
+  // Nobody joins mid-round: they would have no card.
+  if (room.round) return { ok: false, error: 'GAME_IN_PROGRESS' };
   if (room.players.length >= MAX_PLAYERS) return { ok: false, error: 'ROOM_FULL' };
 
   const lowerName = player.name.toLowerCase();
@@ -82,13 +99,35 @@ export function removePlayer(room: Room, playerId: string): Room | null {
 
   // If the host left, the longest-staying player becomes the new host.
   const hostId = room.hostId === playerId ? first.id : room.hostId;
-  return { ...room, hostId, players };
+  return { ...room, hostId, players, round: roundWithout(room.round, playerId, players.length) };
 }
 
-export function toRoomView(room: Room): RoomView {
+/** The round goes on without the player, unless it can't: then back to the lobby. */
+function roundWithout(round: Round | null, playerId: string, playersLeft: number): Round | null {
+  if (!round) return null;
+  if (round.spyId === playerId || playersLeft < MIN_PLAYERS) return null;
+  const roles = { ...round.roles };
+  delete roles[playerId];
+  return { ...round, roles };
+}
+
+/** The secret card of one player, or null outside a round. */
+export function cardFor(room: Room, playerId: string): Card | null {
+  const { round } = room;
+  if (!round) return null;
+  if (round.spyId === playerId) return { isSpy: true, locations: [...round.locations] };
+  const role = round.roles[playerId];
+  return role === undefined ? null : { isSpy: false, location: round.location, role };
+}
+
+/** The room as `viewerId` may see it: everything public plus their own card. */
+export function toRoomView(room: Room, viewerId: string): RoomView {
   return {
     code: room.code,
     players: room.players.map((p) => ({ id: p.id, name: p.name, isHost: p.id === room.hostId })),
     settings: { ...room.settings, locationSetIds: [...room.settings.locationSetIds] },
+    phase: room.round ? 'playing' : 'lobby',
+    roundNumber: room.roundNumber,
+    card: cardFor(room, viewerId),
   };
 }

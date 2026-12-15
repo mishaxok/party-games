@@ -71,6 +71,17 @@ describe('updateSettings', () => {
     });
   });
 
+  it('refuses changes during a round', () => {
+    const room: Room = {
+      ...lobby(),
+      round: { location: 'A1', spyId: 'guest', roles: { host: 'R1' }, locations: ['A1'] },
+    };
+    expect(updateSettings(room, 'host', { roundMinutes: 6 }, testCatalog)).toEqual({
+      ok: false,
+      error: 'GAME_IN_PROGRESS',
+    });
+  });
+
   it('does not change the original room', () => {
     const room = lobby();
     updateSettings(room, 'host', { roundMinutes: 6 }, testCatalog);

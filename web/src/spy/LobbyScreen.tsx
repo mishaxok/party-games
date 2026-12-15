@@ -8,7 +8,7 @@ import {
   type RoomSettings,
   type RoomView,
 } from '@party/shared';
-import type { SettingsOutcome } from './errors';
+import { GAME_ERROR_TEXT, type GameOutcome, type SettingsOutcome } from './errors';
 import { SettingsPanel } from './SettingsPanel';
 
 interface Props {
@@ -16,16 +16,26 @@ interface Props {
   playerId: string;
   locationSets: LocationSetInfo[];
   onUpdateSettings: (patch: Partial<RoomSettings>) => Promise<SettingsOutcome>;
+  onStartRound: () => Promise<GameOutcome>;
   onLeave: () => void;
 }
 
 type ShareStatus = 'idle' | 'copied' | 'failed';
 
-export function LobbyScreen({ room, playerId, locationSets, onUpdateSettings, onLeave }: Props) {
+export function LobbyScreen({
+  room,
+  playerId,
+  locationSets,
+  onUpdateSettings,
+  onStartRound,
+  onLeave,
+}: Props) {
   const link = `${window.location.origin}${spyRoomPath(room.code)}`;
   const missing = MIN_PLAYERS - room.players.length;
   const isHost = room.players.some((p) => p.id === playerId && p.isHost);
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState('');
   const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => () => clearTimeout(resetTimer.current), []);
@@ -34,6 +44,15 @@ export function LobbyScreen({ room, playerId, locationSets, onUpdateSettings, on
     setShareStatus(status);
     clearTimeout(resetTimer.current);
     resetTimer.current = setTimeout(() => setShareStatus('idle'), 2000);
+  }
+
+  async function startRound() {
+    setStarting(true);
+    setStartError('');
+    const result = await onStartRound();
+    // On success the room switches to the game screen by itself ('room:state').
+    if (!result.ok) setStartError(GAME_ERROR_TEXT[result.error]);
+    setStarting(false);
   }
 
   async function share() {
@@ -103,9 +122,19 @@ export function LobbyScreen({ room, playerId, locationSets, onUpdateSettings, on
         onUpdate={onUpdateSettings}
       />
 
-      <p className="muted">
-        {missing > 0 ? `Ждём ещё игроков: минимум ${missing}` : 'Можно начинать — скоро здесь будет кнопка старта'}
+      {isHost ? (
+        <button type="button" className="primary" disabled={missing > 0 || starting} onClick={startRound}>
+          {room.roundNumber > 0 ? 'Начать новый раунд' : 'Начать раунд'}
+        </button>
+      ) : null}
+      <p className="muted hint">
+        {missing > 0
+          ? `Ждём ещё игроков: минимум ${missing}`
+          : isHost
+            ? 'Все в сборе? Жми «Начать»'
+            : 'Ждём, пока хост начнёт раунд'}
       </p>
+      {startError && <p className="error">{startError}</p>}
 
       <button type="button" onClick={onLeave}>
         Выйти из комнаты

@@ -34,6 +34,18 @@ describe('spy rooms over Socket.IO', () => {
     return new Promise((resolve) => client.once('room:state', resolve));
   }
 
+  /** First state that matches: skips late updates that were already on their way. */
+  function stateWhere(client: Client, matches: (room: RoomView) => boolean): Promise<RoomView> {
+    return new Promise((resolve) => {
+      const listener = (room: RoomView) => {
+        if (!matches(room)) return;
+        client.off('room:state', listener);
+        resolve(room);
+      };
+      client.on('room:state', listener);
+    });
+  }
+
   it('creates a room and lets a second player join by code', async () => {
     const host = newClient();
     const created = await host.emitWithAck('room:create', { name: 'Alice' });
@@ -104,5 +116,57 @@ describe('spy rooms over Socket.IO', () => {
       ok: false,
       error: 'NOT_IN_ROOM',
     });
+  });
+
+  async function roomOfThree(): Promise<{ host: Client; guests: Client[]; code: string }> {
+    const host = newClient();
+    const created = await host.emitWithAck('room:create', { name: 'Alice' });
+    if (!created.ok) throw new Error(created.error);
+    const guests = [newClient(), newClient()];
+    for (const [i, guest] of guests.entries()) {
+      const joined = await guest.emitWithAck('room:join', { code: created.room.code, name: `Guest${i}` });
+      if (!joined.ok) throw new Error(joined.error);
+    }
+    return { host, guests, code: created.room.code };
+  }
+
+  it('deals a private card to every player when the host starts', async () => {
+    const { host, guests } = await roomOfThree();
+    const everyone = [host, ...guests];
+    const states = everyone.map((c) => stateWhere(c, (room) => room.phase === 'playing'));
+
+    expect(await host.emitWithAck('game:start')).toEqual({ ok: true });
+    const views = await Promise.all(states);
+
+    expect(views.every((v) => v.phase === 'playing' && v.roundNumber === 1)).toBe(true);
+    const spies = views.filter((v) => v.card?.isSpy);
+    const civilians = views.flatMap((v) => (v.card && !v.card.isSpy ? [v.card] : []));
+    expect(spies).toHaveLength(1);
+    expect(civilians).toHaveLength(2);
+    expect(new Set(civilians.map((c) => c.location)).size).toBe(1);
+    // The spy's message must not contain the real location.
+    expect(JSON.stringify(spies[0])).not.toContain(`"location"`);
+  });
+
+  it('lets only the host start and nobody join mid-round', async () => {
+    const { host, guests, code } = await roomOfThree();
+    expect(await guests[0]!.emitWithAck('game:start')).toEqual({ ok: false, error: 'NOT_HOST' });
+
+    await host.emitWithAck('game:start');
+    expect(await newClient().emitWithAck('room:join', { code, name: 'Late' })).toEqual({
+      ok: false,
+      error: 'GAME_IN_PROGRESS',
+    });
+  });
+
+  it('returns everyone to the lobby when the host ends the round', async () => {
+    const { host, guests } = await roomOfThree();
+    const started = stateWhere(guests[0]!, (room) => room.phase === 'playing');
+    await host.emitWithAck('game:start');
+    await started;
+
+    const guestSees = stateWhere(guests[0]!, (room) => room.phase === 'lobby');
+    expect(await host.emitWithAck('game:end')).toEqual({ ok: true });
+    expect(await guestSees).toMatchObject({ card: null, roundNumber: 1 });
   });
 });

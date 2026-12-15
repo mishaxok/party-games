@@ -1,5 +1,5 @@
 // Socket.IO glue for the "Spy" game: turns events into calls of the pure
-// functions from rooms.ts and keeps the rooms in memory.
+// functions from rooms.ts / settings.ts / game.ts and keeps the rooms in memory.
 import { randomUUID } from 'node:crypto';
 import type { Namespace, Server, Socket } from 'socket.io';
 import {
@@ -20,6 +20,7 @@ import {
   type Room,
 } from './rooms.js';
 import { toLocationSetInfo, type LocationCatalog } from './content.js';
+import { endRound, startRound } from './game.js';
 import { defaultSettings, updateSettings } from './settings.js';
 
 /** What the server remembers about each connection. */
@@ -41,8 +42,16 @@ export function registerSpy(io: Server, catalog: LocationCatalog): void {
   const rooms = new Map<string, Room>();
   const locationSets = toLocationSetInfo(catalog);
 
+  /**
+   * Sends the room to everyone in it. Each player gets a personal copy with
+   * only their own card, so secrets never reach the wrong phone.
+   */
   function broadcast(room: Room): void {
-    nsp.to(room.code).emit('room:state', toRoomView(room));
+    for (const socketId of nsp.adapter.rooms.get(room.code) ?? []) {
+      const socket = nsp.sockets.get(socketId);
+      const playerId = socket?.data.playerId;
+      if (socket && playerId) socket.emit('room:state', toRoomView(room, playerId));
+    }
   }
 
   function enter(socket: SpySocket, room: Room, playerId: string): EnterRoomResult {
@@ -51,7 +60,7 @@ export function registerSpy(io: Server, catalog: LocationCatalog): void {
     socket.data.playerId = playerId;
     void socket.join(room.code);
     broadcast(room);
-    return { ok: true, playerId, room: toRoomView(room), locationSets };
+    return { ok: true, playerId, room: toRoomView(room, playerId), locationSets };
   }
 
   function leave(socket: SpySocket): void {
@@ -70,6 +79,22 @@ export function registerSpy(io: Server, catalog: LocationCatalog): void {
     } else {
       rooms.delete(roomCode);
     }
+  }
+
+  /** Runs a room change for the sender; on success stores it and tells everyone. */
+  function applyToRoom<E extends string>(
+    socket: SpySocket,
+    change: (room: Room, playerId: string) => { ok: true; room: Room } | { ok: false; error: E },
+  ): { ok: true } | { ok: false; error: E | 'NOT_IN_ROOM' } {
+    const { roomCode, playerId } = socket.data;
+    const room = roomCode ? rooms.get(roomCode) : undefined;
+    if (!room || !playerId) return { ok: false, error: 'NOT_IN_ROOM' };
+
+    const result = change(room, playerId);
+    if (!result.ok) return result;
+    rooms.set(room.code, result.room);
+    broadcast(result.room);
+    return { ok: true };
   }
 
   nsp.on('connection', (socket) => {
@@ -103,15 +128,17 @@ export function registerSpy(io: Server, catalog: LocationCatalog): void {
 
     socket.on('room:updateSettings', (patch, ack) => {
       if (typeof ack !== 'function') return;
-      const { roomCode, playerId } = socket.data;
-      const room = roomCode ? rooms.get(roomCode) : undefined;
-      if (!room || !playerId) return ack({ ok: false, error: 'NOT_IN_ROOM' });
+      ack(applyToRoom(socket, (room, playerId) => updateSettings(room, playerId, patch, catalog)));
+    });
 
-      const result = updateSettings(room, playerId, patch, catalog);
-      if (!result.ok) return ack(result);
-      rooms.set(room.code, result.room);
-      broadcast(result.room);
-      ack({ ok: true });
+    socket.on('game:start', (ack) => {
+      if (typeof ack !== 'function') return;
+      ack(applyToRoom(socket, (room, playerId) => startRound(room, playerId, catalog)));
+    });
+
+    socket.on('game:end', (ack) => {
+      if (typeof ack !== 'function') return;
+      ack(applyToRoom(socket, endRound));
     });
 
     socket.on('room:leave', () => leave(socket));

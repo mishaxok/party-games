@@ -233,3 +233,70 @@ button:disabled {
 .toggle-name {
   flex: 1;
 }
+
+.round-label {
+  text-align: center;
+}
+
+/* ---- Hold-to-reveal card ---- */
+.reveal-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 300px;
+  padding: 20px;
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  text-align: center;
+  cursor: pointer;
+  /* No text selection, callout menu or scrolling while the finger is down. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.reveal-card:not(.revealed) {
+  background: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--accent) 12%, transparent) 0 12px,
+    color-mix(in srgb, var(--accent) 4%, transparent) 12px 24px
+  );
+}
+
+.reveal-card:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.reveal-cover,
+.reveal-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reveal-icon {
+  font-size: 3rem;
+}
+
+.card-title {
+  font-size: 1.8rem;
+  font-weight: 800;
+}
+
+.card-role {
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.location-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+  text-align: left;
+}
