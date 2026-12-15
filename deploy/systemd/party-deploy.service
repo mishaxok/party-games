@@ -8,4 +8,6 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory=%h/projects/party-games
+# Optional secrets (KUMA_PUSH_TOKEN=...); "-" = fine if the file does not exist.
+EnvironmentFile=-%h/.config/party-deploy/env
 ExecStart=%h/projects/party-games/scripts/deploy.sh

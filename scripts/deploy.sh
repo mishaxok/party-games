@@ -5,6 +5,8 @@
 #   3. Someone is playing → postpone (a restart wipes the rooms kept in memory).
 #   4. Restart the container and wait until it answers /health.
 #   5. It does not → roll back to the previous image and never retry that image.
+# Every run ends with a heartbeat to an Uptime Kuma push monitor (if configured),
+# so a broken deploy (e.g. an expired GHCR token) does not go unnoticed.
 # Usage: scripts/deploy.sh [--force]   (--force: deploy even if rooms are open)
 set -euo pipefail
 
@@ -13,13 +15,35 @@ CONTAINER=party    # container_name in compose.yaml
 IMAGE="${PARTY_IMAGE:-ghcr.io/mishaxok/party-games:latest}"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/party-deploy"
 BAD_IMAGE_FILE="$STATE_DIR/bad-image"
+# Push monitor token from Uptime Kuma; set in ~/.config/party-deploy/env (not in git).
+KUMA_PUSH_TOKEN="${KUMA_PUSH_TOKEN:-}"
+KUMA_CONTAINER="${KUMA_CONTAINER:-uptime-kuma}"
 FORCE=false
 [ "${1:-}" = "--force" ] && FORCE=true
 
 cd "$(dirname "$0")/.."
 mkdir -p "$STATE_DIR"
 
-log() { echo "[deploy] $*"; }
+STATUS_MSG="up to date"
+DEPLOY_OK=true # false = Kuma should alert, even if the site itself still works
+log() {
+  echo "[deploy] $*"
+  STATUS_MSG="$*"
+}
+
+# Kuma is not on our network, so ask its own curl to call its push API on localhost.
+report_to_kuma() {
+  local code=$? status=up
+  if [ $code -ne 0 ] || ! $DEPLOY_OK; then status=down; fi
+  if [ -n "$KUMA_PUSH_TOKEN" ]; then
+    docker exec "$KUMA_CONTAINER" curl -fsS -o /dev/null -G \
+      --data-urlencode "status=$status" --data-urlencode "msg=$STATUS_MSG" \
+      "http://localhost:3001/api/push/$KUMA_PUSH_TOKEN" 2>/dev/null ||
+      echo "[deploy] could not report to Uptime Kuma"
+  fi
+  exit $code
+}
+trap report_to_kuma EXIT
 
 # Both print "none" when there is no such image/container
 # (docker prints an empty line even when it fails, so don't just `|| echo none`).
@@ -27,6 +51,12 @@ image_id() {
   local id
   id=$(docker image inspect --format '{{.Id}}' "$1" 2>/dev/null) || id=none
   echo "$id"
+}
+# Short git commit the image was built from (CI puts it in a label).
+revision() {
+  local rev
+  rev=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1" 2>/dev/null) || rev=""
+  echo "${rev:0:7}"
 }
 running_image_id() {
   local id
@@ -64,7 +94,7 @@ fi
 # --- 1. pull --- (quiet unless it fails: this runs every few minutes)
 if ! output=$(docker compose pull --quiet "$SERVICE" 2>&1); then
   echo "$output"
-  log "pull failed (\"denied\" = run 'docker login ghcr.io' with a read:packages token)"
+  log "pull failed (\"denied\" = GHCR token expired? run 'docker login ghcr.io' with a read:packages token)"
   exit 1
 fi
 new=$(image_id "$IMAGE")
@@ -75,10 +105,12 @@ if [ "$new" = none ]; then
   exit 1
 fi
 if [ "$new" = "$current" ]; then
+  STATUS_MSG="up to date: $(revision "$new")"
   exit 0 # up to date: stay quiet, this runs every few minutes
 fi
 if [ "$new" = "$(cat "$BAD_IMAGE_FILE" 2>/dev/null)" ]; then
   log "skipping $new: it failed the health check before, waiting for a newer image"
+  DEPLOY_OK=false
   exit 0
 fi
 
@@ -95,7 +127,7 @@ fi
 log "deploying $IMAGE ($new)"
 start
 if wait_until_healthy; then
-  log "deployed, server is healthy"
+  log "deployed $(revision "$new"), server is healthy"
   docker tag "$new" "$LAST_GOOD"
   # Drop our old untagged images (only ours: CI puts this label on them).
   docker image prune --force \
