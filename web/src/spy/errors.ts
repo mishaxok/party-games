@@ -37,5 +37,9 @@ export const GAME_ERROR_TEXT: Record<GameErrorCode | 'NO_RESPONSE', string> = {
   NOT_ENOUGH_PLAYERS: `Нужно минимум ${MIN_PLAYERS} игрока`,
   GAME_IN_PROGRESS: 'Раунд уже идёт',
   NO_GAME: 'Раунд уже закончился',
+  NO_RESULTS: 'Итогов уже нет',
+  NOT_SPY: 'Ты не шпион 🙂 Эта кнопка — для шпиона',
+  INVALID_VOTE: 'За этого игрока проголосовать нельзя',
+  INVALID_GUESS: 'Такой локации нет в списке',
   NO_RESPONSE: 'Сервер не ответил — попробуй ещё раз',
 };

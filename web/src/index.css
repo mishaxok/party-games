@@ -355,3 +355,112 @@ button:disabled {
   color: #fff;
   font-weight: 700;
 }
+
+/* ---- Voting ---- */
+.vote-hint {
+  margin-top: -8px;
+  font-size: 0.9rem;
+}
+
+.players li {
+  align-items: center;
+  gap: 8px;
+}
+
+.vote-cell {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vote-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 0.95rem;
+}
+
+.vote-btn.selected {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ---- Spy's guess ---- */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow-y: auto;
+  background: Canvas;
+}
+
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+}
+
+.guess-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guess-list button {
+  width: 100%;
+  min-height: 56px;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+
+/* ---- Results ---- */
+.result-banner {
+  padding: 20px 16px;
+  border-radius: 16px;
+  color: #fff;
+  text-align: center;
+}
+
+.result-banner.spy {
+  background: var(--danger);
+}
+
+.result-banner.civilians {
+  background: #1f9d55;
+}
+
+.result-title {
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+.result-personal {
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.result-facts {
+  font-size: 1.1rem;
+}
+
+.vote-right {
+  font-weight: 700;
+}

@@ -1,13 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Card, RoomView } from '@party/shared';
+import type { GameActions } from './actions';
 import { GAME_ERROR_TEXT, type GameOutcome } from './errors';
+import { GuessSheet } from './GuessSheet';
+import { plural, VOTES } from './plural';
 import { RevealCard } from './RevealCard';
 import { RoundTimer } from './RoundTimer';
 
 interface Props {
   room: RoomView;
   playerId: string;
-  onEndRound: () => Promise<GameOutcome>;
+  actions: GameActions;
   onLeave: () => void;
 }
 
@@ -35,22 +38,60 @@ export function CardFace({ card }: { card: Card }) {
   );
 }
 
-export function GameScreen({ room, playerId, onEndRound, onLeave }: Props) {
+export function GameScreen({ room, playerId, actions, onLeave }: Props) {
   const [error, setError] = useState('');
-  const isHost = room.players.some((p) => p.id === playerId && p.isHost);
-  const firstAsker = room.players.find((p) => p.id === room.round?.firstAskerId);
+  const [busy, setBusy] = useState(false);
+  const [guessing, setGuessing] = useState(false);
+  const errorTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(errorTimer.current), []);
 
-  async function endRound() {
-    if (!window.confirm('Закончить раунд для всех?')) return;
+  const isHost = room.players.some((p) => p.id === playerId && p.isHost);
+  const round = room.round;
+  const firstAsker = room.players.find((p) => p.id === round?.firstAskerId);
+  const myVote = round?.votes[playerId] ?? null;
+  const voteCount = (id: string) => Object.values(round?.votes ?? {}).filter((s) => s === id).length;
+
+  function showError(text: string) {
+    setError(text);
+    clearTimeout(errorTimer.current);
+    errorTimer.current = setTimeout(() => setError(''), 4000);
+  }
+
+  async function run(action: () => Promise<GameOutcome>) {
+    setBusy(true);
     setError('');
-    const result = await onEndRound();
-    if (!result.ok) setError(GAME_ERROR_TEXT[result.error]);
+    const result = await action();
+    if (!result.ok) showError(GAME_ERROR_TEXT[result.error]);
+    setBusy(false);
+  }
+
+  function vote(suspectId: string, name: string) {
+    if (myVote === suspectId) return run(() => actions.vote(null)); // tap again = take the vote back
+    const question = `Голосуешь за то, что шпион — ${name}?\nЕсли наберётся большинство, раунд закончится.`;
+    if (window.confirm(question)) return run(() => actions.vote(suspectId));
+  }
+
+  function openGuess() {
+    // Everyone has this button, so a peek at someone's screen gives nothing away.
+    if (!room.card?.isSpy) return showError(GAME_ERROR_TEXT.NOT_SPY);
+    setGuessing(true);
+  }
+
+  async function guess(location: string) {
+    if (!window.confirm(`Назвать «${location}»? Попытка одна.`)) return;
+    setGuessing(false);
+    await run(() => actions.guess(location));
+  }
+
+  function endRound() {
+    const question = 'Закончить раунд без решения?\nШпиона не вычислили — значит, он победил.';
+    if (window.confirm(question)) void run(actions.end);
   }
 
   return (
     <>
       <p className="muted round-label">Раунд {room.roundNumber}</p>
-      {room.round && <RoundTimer round={room.round} />}
+      {round && <RoundTimer round={round} />}
 
       {firstAsker && (
         <p className={`first-asker ${firstAsker.id === playerId ? 'me' : ''}`}>
@@ -75,25 +116,55 @@ export function GameScreen({ room, playerId, onEndRound, onLeave }: Props) {
 
       <p className="muted hint">Не показывай карточку другим. Задавайте друг другу вопросы по очереди.</p>
 
-      <h2>Игроки ({room.players.length})</h2>
+      <h2>Кто шпион?</h2>
+      {round && (
+        <p className="muted vote-hint">
+          Чтобы обвинить, нужно {round.votesNeeded} {plural(round.votesNeeded, VOTES)} из {room.players.length}.
+          Нажми ещё раз, чтобы забрать голос.
+        </p>
+      )}
       <ul className="players">
-        {room.players.map((p) => (
-          <li key={p.id}>
-            <span>
-              {p.name}
-              {p.id === playerId && <span className="muted"> (ты)</span>}
-            </span>
-            <span>
-              {p.id === firstAsker?.id && <span title="Спрашивает первым">❓</span>}
-              {p.isHost && <span title="Хост">👑</span>}
-            </span>
-          </li>
-        ))}
+        {room.players.map((p) => {
+          const count = voteCount(p.id);
+          const isMe = p.id === playerId;
+          return (
+            <li key={p.id}>
+              <span>
+                {p.name}
+                {isMe && <span className="muted"> (ты)</span>}{' '}
+                {p.id === firstAsker?.id && <span title="Спрашивает первым">❓</span>}
+                {p.isHost && <span title="Хост">👑</span>}
+              </span>
+              <span className="vote-cell">
+                {count > 0 && (
+                  <span className="badge" title={`${count} ${plural(count, VOTES)}`}>
+                    🗳 {count}
+                  </span>
+                )}
+                {!isMe && (
+                  <button
+                    type="button"
+                    className={`vote-btn ${myVote === p.id ? 'selected' : ''}`}
+                    disabled={busy}
+                    aria-pressed={myVote === p.id}
+                    onClick={() => vote(p.id, p.name)}
+                  >
+                    {myVote === p.id ? 'Мой голос ✓' : 'Шпион?'}
+                  </button>
+                )}
+              </span>
+            </li>
+          );
+        })}
       </ul>
 
+      <button type="button" disabled={busy} onClick={openGuess}>
+        🕵️ Я шпион — назвать локацию
+      </button>
+
       {isHost && (
-        <button type="button" onClick={endRound}>
-          Закончить раунд
+        <button type="button" disabled={busy} onClick={endRound}>
+          Закончить раунд без решения
         </button>
       )}
       {error && <p className="error">{error}</p>}
@@ -101,6 +172,15 @@ export function GameScreen({ room, playerId, onEndRound, onLeave }: Props) {
       <button type="button" onClick={onLeave}>
         Выйти из комнаты
       </button>
+
+      {guessing && room.card?.isSpy && (
+        <GuessSheet
+          locations={room.card.locations}
+          busy={busy}
+          onGuess={(location) => void guess(location)}
+          onClose={() => setGuessing(false)}
+        />
+      )}
     </>
   );
 }

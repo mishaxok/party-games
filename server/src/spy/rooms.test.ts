@@ -123,6 +123,7 @@ describe('during a round', () => {
     spyId: 'b',
     roles: { a: 'R1', c: 'R2', d: 'R3' },
     locations: ['A1', 'A2'],
+    votes: { a: 'c', c: 'd', d: 'c' },
   };
   const dave = { id: 'd', name: 'Dave' };
   const playing = (): Room => ({ ...roomWith(alice, bob, carol, dave), round, roundNumber: 1 });
@@ -134,6 +135,11 @@ describe('during a round', () => {
   it('goes on without a civilian who left', () => {
     const room = removePlayer(playing(), 'c');
     expect(room?.round?.roles).toEqual({ a: 'R1', d: 'R3' });
+  });
+
+  it("drops the leaver's vote and the votes against them", () => {
+    expect(removePlayer(playing(), 'c')?.round?.votes).toEqual({});
+    expect(removePlayer(playing(), 'd')?.round?.votes).toEqual({ a: 'c' });
   });
 
   it('ends when the spy leaves', () => {
@@ -159,6 +165,8 @@ describe('during a round', () => {
         endsAt: 1_800_000_480_000,
         durationMs: 480_000,
         firstAskerId: 'c',
+        votes: { a: 'c', c: 'd', d: 'c' },
+        votesNeeded: 3,
       });
     }
   });
@@ -173,7 +181,7 @@ describe('during a round', () => {
 describe('toRoomView', () => {
   it('has no card and the lobby phase outside a round', () => {
     const view = toRoomView(roomWith(alice, bob), 'a');
-    expect(view).toMatchObject({ phase: 'lobby', roundNumber: 0, round: null, card: null });
+    expect(view).toMatchObject({ phase: 'lobby', roundNumber: 0, round: null, result: null, card: null });
   });
 
   it('marks the host', () => {

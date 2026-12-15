@@ -47,7 +47,7 @@ export type Card =
       locations: string[];
     };
 
-export type RoomPhase = 'lobby' | 'playing';
+export type RoomPhase = 'lobby' | 'playing' | 'results';
 
 /** Public facts about the round in progress: the same for every player. */
 export interface RoundInfo {
@@ -56,6 +56,37 @@ export interface RoundInfo {
   durationMs: number;
   /** The player who asks the first question. */
   firstAskerId: string;
+  /** Current votes: voter id -> suspect id. A vote can be changed or withdrawn. */
+  votes: Record<string, string>;
+  /** Votes one suspect needs to end the round (more than half of the players). */
+  votesNeeded: number;
+}
+
+/** How a round ended. */
+export type RoundOutcome =
+  /** The majority accused the spy: civilians win. */
+  | { kind: 'spy-caught' }
+  /** The majority accused a civilian: the spy wins. */
+  | { kind: 'wrong-accusation'; accusedId: string; accusedName: string }
+  /** The spy named the location: the spy wins. */
+  | { kind: 'spy-guessed'; guess: string }
+  /** The spy named a wrong location: civilians win. */
+  | { kind: 'spy-missed'; guess: string }
+  /** The host ended the round with no majority: the spy got away and wins. */
+  | { kind: 'no-decision' };
+
+export type Winner = 'spy' | 'civilians';
+
+/** What everyone sees after a round. Names are copied, so they survive players leaving. */
+export interface RoundResult {
+  roundNumber: number;
+  winner: Winner;
+  outcome: RoundOutcome;
+  spyId: string;
+  spyName: string;
+  location: string;
+  /** Every player of the round, in join order, with their final vote. */
+  votes: { voterId: string; voterName: string; suspectName: string | null }[];
 }
 
 /**
@@ -70,8 +101,10 @@ export interface RoomView {
   phase: RoomPhase;
   /** Rounds started in this room so far (1 for the first round). */
   roundNumber: number;
-  /** Null while in the lobby. */
+  /** Only while playing. */
   round: RoundInfo | null;
+  /** Only on the results screen. */
+  result: RoundResult | null;
   /** Your card while a round is on, otherwise null. */
   card: Card | null;
 }
@@ -97,7 +130,11 @@ export type GameErrorCode =
   | 'NOT_HOST'
   | 'NOT_ENOUGH_PLAYERS'
   | 'GAME_IN_PROGRESS'
-  | 'NO_GAME';
+  | 'NO_GAME'
+  | 'NO_RESULTS'
+  | 'NOT_SPY'
+  | 'INVALID_VOTE'
+  | 'INVALID_GUESS';
 
 export type GameActionResult = { ok: true } | { ok: false; error: GameErrorCode };
 
@@ -113,8 +150,14 @@ export interface SpyClientToServerEvents {
   ) => void;
   /** Host only: deal the cards and start a round. */
   'game:start': (ack: (result: GameActionResult) => void) => void;
-  /** Host only: stop the round and go back to the lobby. */
+  /** Vote that `suspectId` is the spy; null withdraws the vote. */
+  'game:vote': (payload: { suspectId: string | null }, ack: (result: GameActionResult) => void) => void;
+  /** Spy only: name the location. Ends the round either way. */
+  'game:guess': (payload: { location: string }, ack: (result: GameActionResult) => void) => void;
+  /** Host only: end the round without a majority (the spy wins). */
   'game:end': (ack: (result: GameActionResult) => void) => void;
+  /** Host only: from the results back to the lobby (to change settings). */
+  'game:toLobby': (ack: (result: GameActionResult) => void) => void;
   /** Asks for the server's clock (ms since epoch), to show timers in server time. */
   'clock:sync': (ack: (serverTime: number) => void) => void;
 }

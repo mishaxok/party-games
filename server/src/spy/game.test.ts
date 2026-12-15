@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_PLAYERS } from '@party/shared';
 import { testCatalog } from './catalog.fixture.js';
-import { dealRoles, endRound, shuffle, startRound } from './game.js';
-import { addPlayer, createRoom, type Room } from './rooms.js';
+import {
+  backToLobby,
+  castVote,
+  dealRoles,
+  endRound,
+  guessLocation,
+  resolveVotes,
+  shuffle,
+  startRound,
+} from './game.js';
+import { addPlayer, createRoom, phaseOf, removePlayer, type Room } from './rooms.js';
 import { defaultSettings } from './settings.js';
 
 function lobbyWith(count: number, settings = defaultSettings(testCatalog)): Room {
@@ -133,22 +142,175 @@ describe('round timer and first asker', () => {
   });
 });
 
+/** 4 players p0..p3 (p0 = host) mid-round; p1 is the spy, the location is A1. */
+function playing(count = 4): Room {
+  const room = lobbyWith(count, { roundMinutes: 8, locationSetIds: ['alpha'] });
+  return {
+    ...room,
+    roundNumber: 1,
+    round: {
+      endsAt: NOW + 480_000,
+      durationMs: 480_000,
+      firstAskerId: 'p0',
+      location: 'A1',
+      spyId: 'p1',
+      roles: Object.fromEntries(room.players.filter((p) => p.id !== 'p1').map((p) => [p.id, 'R1'])),
+      locations: ['A1', 'A2'],
+      votes: {},
+    },
+  };
+}
+
+function vote(room: Room, voterId: string, suspectId: string | null): Room {
+  const result = castVote(room, voterId, suspectId);
+  if (!result.ok) throw new Error(result.error);
+  return result.room;
+}
+
+describe('castVote', () => {
+  it('records, changes and withdraws a vote', () => {
+    let room = vote(playing(), 'p0', 'p2');
+    expect(room.round?.votes).toEqual({ p0: 'p2' });
+    room = vote(room, 'p0', 'p3');
+    expect(room.round?.votes).toEqual({ p0: 'p3' });
+    room = vote(room, 'p0', null);
+    expect(room.round?.votes).toEqual({});
+  });
+
+  it.each([
+    ['yourself', 'p0'],
+    ['someone not in the room', 'stranger'],
+    ['not a string', 42],
+  ])('refuses a vote for %s', (_, suspect) => {
+    expect(castVote(playing(), 'p0', suspect)).toEqual({ ok: false, error: 'INVALID_VOTE' });
+  });
+
+  it('needs a round', () => {
+    expect(castVote(lobbyWith(4), 'p0', 'p1')).toEqual({ ok: false, error: 'NO_GAME' });
+  });
+
+  it('keeps playing until someone has more than half of the votes', () => {
+    // 4 players: 3 votes needed. Two votes are not enough.
+    const room = vote(vote(playing(), 'p0', 'p1'), 'p2', 'p1');
+    expect(phaseOf(room)).toBe('playing');
+  });
+
+  it('civilians win when the majority accuses the spy', () => {
+    const room = vote(vote(vote(playing(), 'p0', 'p1'), 'p2', 'p1'), 'p3', 'p1');
+    expect(phaseOf(room)).toBe('results');
+    expect(room.result).toMatchObject({ winner: 'civilians', outcome: { kind: 'spy-caught' }, spyName: 'P1' });
+  });
+
+  it('the spy wins when the majority accuses a civilian', () => {
+    // The spy may vote too, and does: against p2.
+    const room = vote(vote(vote(playing(), 'p1', 'p2'), 'p0', 'p2'), 'p3', 'p2');
+    expect(room.result).toMatchObject({
+      winner: 'spy',
+      outcome: { kind: 'wrong-accusation', accusedId: 'p2', accusedName: 'P2' },
+    });
+  });
+
+  it('a majority of 3 players is 2 votes', () => {
+    const room = vote(vote(playing(3), 'p0', 'p1'), 'p2', 'p1');
+    expect(room.result?.winner).toBe('civilians');
+  });
+
+  it('shows who voted for whom in the results, including non-voters', () => {
+    const room = vote(vote(vote(playing(), 'p0', 'p1'), 'p2', 'p1'), 'p3', 'p1');
+    expect(room.result?.votes).toEqual([
+      { voterId: 'p0', voterName: 'P0', suspectName: 'P1' },
+      { voterId: 'p1', voterName: 'P1', suspectName: null },
+      { voterId: 'p2', voterName: 'P2', suspectName: 'P1' },
+      { voterId: 'p3', voterName: 'P3', suspectName: 'P1' },
+    ]);
+  });
+});
+
+describe('resolveVotes after a player leaves', () => {
+  it('decides the round when fewer votes are now needed', () => {
+    // 5 players need 3 votes; 2 against the spy. p4 leaves -> 4 players... still 3.
+    // p3 and p4 leave -> 3 players need 2: the 2 votes now decide.
+    let room = vote(vote(playing(5), 'p0', 'p1'), 'p2', 'p1');
+    room = removePlayer(room, 'p4')!;
+    expect(phaseOf(resolveVotes(room))).toBe('playing');
+    room = removePlayer(room, 'p3')!;
+    expect(resolveVotes(room).result?.outcome).toEqual({ kind: 'spy-caught' });
+  });
+});
+
+describe('guessLocation', () => {
+  it('the spy wins by naming the location', () => {
+    const result = guessLocation(playing(), 'p1', 'A1');
+    expect(result.ok && result.room.result).toMatchObject({
+      winner: 'spy',
+      outcome: { kind: 'spy-guessed', guess: 'A1' },
+      location: 'A1',
+    });
+  });
+
+  it('civilians win when the spy names a wrong location', () => {
+    const result = guessLocation(playing(), 'p1', 'A2');
+    expect(result.ok && result.room.result).toMatchObject({
+      winner: 'civilians',
+      outcome: { kind: 'spy-missed', guess: 'A2' },
+    });
+  });
+
+  it('is for the spy only', () => {
+    expect(guessLocation(playing(), 'p0', 'A1')).toEqual({ ok: false, error: 'NOT_SPY' });
+  });
+
+  it('accepts only locations from the spy list', () => {
+    expect(guessLocation(playing(), 'p1', 'Луна')).toEqual({ ok: false, error: 'INVALID_GUESS' });
+    expect(guessLocation(playing(), 'p1', 7)).toEqual({ ok: false, error: 'INVALID_GUESS' });
+  });
+});
+
 describe('endRound', () => {
-  it('lets the host go back to the lobby', () => {
-    const started = startRound(lobbyWith(3), 'p0', testCatalog, NOW);
-    if (!started.ok) throw new Error(started.error);
-    const ended = endRound(started.room, 'p0');
-    expect(ended.ok && ended.room.round).toBeNull();
-    expect(ended.ok && ended.room.roundNumber).toBe(1);
+  it('without a majority the spy got away and wins', () => {
+    const result = endRound(vote(playing(), 'p0', 'p2'), 'p0');
+    expect(result.ok && result.room.result).toMatchObject({
+      winner: 'spy',
+      outcome: { kind: 'no-decision' },
+      roundNumber: 1,
+    });
+    expect(result.ok && phaseOf(result.room)).toBe('results');
   });
 
   it('is for the host only', () => {
-    const started = startRound(lobbyWith(3), 'p0', testCatalog, NOW);
-    if (!started.ok) throw new Error(started.error);
-    expect(endRound(started.room, 'p1')).toEqual({ ok: false, error: 'NOT_HOST' });
+    expect(endRound(playing(), 'p1')).toEqual({ ok: false, error: 'NOT_HOST' });
   });
 
   it('needs a round to end', () => {
     expect(endRound(lobbyWith(3), 'p0')).toEqual({ ok: false, error: 'NO_GAME' });
+  });
+});
+
+describe('after the results', () => {
+  const results = () => {
+    const result = endRound(playing(), 'p0');
+    if (!result.ok) throw new Error(result.error);
+    return result.room;
+  };
+
+  it('lets new players join', () => {
+    expect(addPlayer(results(), { id: 'new', name: 'New' }).ok).toBe(true);
+  });
+
+  it('"one more round" starts a new round right from the results', () => {
+    const result = startRound(results(), 'p0', testCatalog, NOW, seeded());
+    expect(result.ok && phaseOf(result.room)).toBe('playing');
+    expect(result.ok && result.room.result).toBeNull();
+    expect(result.ok && result.room.roundNumber).toBe(2);
+  });
+
+  it('the host can go back to the lobby', () => {
+    const result = backToLobby(results(), 'p0');
+    expect(result.ok && phaseOf(result.room)).toBe('lobby');
+  });
+
+  it('only the host goes back to the lobby, and only from the results', () => {
+    expect(backToLobby(results(), 'p2')).toEqual({ ok: false, error: 'NOT_HOST' });
+    expect(backToLobby(playing(), 'p0')).toEqual({ ok: false, error: 'NO_RESULTS' });
   });
 });

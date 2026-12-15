@@ -7,6 +7,8 @@ import {
   ROOM_CODE_LENGTH,
   type Card,
   type RoomErrorCode,
+  type RoomPhase,
+  type RoundResult,
   type RoomSettings,
   type RoomView,
 } from '@party/shared';
@@ -28,6 +30,8 @@ export interface Round {
   roles: Record<string, string>;
   /** Every location of the chosen sets, alphabetical: the spy's list. */
   locations: string[];
+  /** voter id -> suspect id. */
+  votes: Record<string, string>;
 }
 
 export interface Room {
@@ -36,8 +40,10 @@ export interface Room {
   /** In join order. */
   players: Player[];
   settings: RoomSettings;
-  /** Null while in the lobby. */
+  /** Set while a round is being played. */
   round: Round | null;
+  /** Set on the results screen (then `round` is null). */
+  result: RoundResult | null;
   roundNumber: number;
 }
 
@@ -79,7 +85,7 @@ export function normalizeName(input: string): string | null {
 }
 
 export function createRoom(code: string, host: Player, settings: RoomSettings): Room {
-  return { code, hostId: host.id, players: [host], settings, round: null, roundNumber: 0 };
+  return { code, hostId: host.id, players: [host], settings, round: null, result: null, roundNumber: 0 };
 }
 
 export function addPlayer(room: Room, player: Player): RoomResult {
@@ -112,7 +118,22 @@ function roundWithout(round: Round | null, playerId: string, playersLeft: number
   if (round.spyId === playerId || playersLeft < MIN_PLAYERS) return null;
   const roles = { ...round.roles };
   delete roles[playerId];
-  return { ...round, roles };
+  // Drop the player's own vote and every vote against them.
+  const votes = Object.fromEntries(
+    Object.entries(round.votes).filter(([voter, suspect]) => voter !== playerId && suspect !== playerId),
+  );
+  return { ...round, roles, votes };
+}
+
+/** More than half of all players. */
+export function votesNeeded(playerCount: number): number {
+  return Math.floor(playerCount / 2) + 1;
+}
+
+export function phaseOf(room: Room): RoomPhase {
+  if (room.round) return 'playing';
+  if (room.result) return 'results';
+  return 'lobby';
 }
 
 /** The secret card of one player, or null outside a round. */
@@ -130,15 +151,18 @@ export function toRoomView(room: Room, viewerId: string): RoomView {
     code: room.code,
     players: room.players.map((p) => ({ id: p.id, name: p.name, isHost: p.id === room.hostId })),
     settings: { ...room.settings, locationSetIds: [...room.settings.locationSetIds] },
-    phase: room.round ? 'playing' : 'lobby',
+    phase: phaseOf(room),
     roundNumber: room.roundNumber,
     round: room.round
       ? {
           endsAt: room.round.endsAt,
           durationMs: room.round.durationMs,
           firstAskerId: room.round.firstAskerId,
+          votes: { ...room.round.votes },
+          votesNeeded: votesNeeded(room.players.length),
         }
       : null,
+    result: room.result ? structuredClone(room.result) : null,
     card: cardFor(room, viewerId),
   };
 }

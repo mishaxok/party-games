@@ -20,7 +20,7 @@ import {
   type Room,
 } from './rooms.js';
 import { toLocationSetInfo, type LocationCatalog } from './content.js';
-import { endRound, startRound } from './game.js';
+import { backToLobby, castVote, endRound, guessLocation, resolveVotes, startRound } from './game.js';
 import { defaultSettings, updateSettings } from './settings.js';
 
 /** What the server remembers about each connection. */
@@ -72,7 +72,9 @@ export function registerSpy(io: Server, catalog: LocationCatalog): void {
 
     const room = rooms.get(roomCode);
     if (!room) return;
-    const next = removePlayer(room, playerId);
+    // Fewer players means fewer votes needed: the votes may now decide the round.
+    const removed = removePlayer(room, playerId);
+    const next = removed && resolveVotes(removed);
     if (next) {
       rooms.set(roomCode, next);
       broadcast(next);
@@ -136,9 +138,24 @@ export function registerSpy(io: Server, catalog: LocationCatalog): void {
       ack(applyToRoom(socket, (room, playerId) => startRound(room, playerId, catalog, Date.now())));
     });
 
+    socket.on('game:vote', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      ack(applyToRoom(socket, (room, playerId) => castVote(room, playerId, payload?.suspectId)));
+    });
+
+    socket.on('game:guess', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      ack(applyToRoom(socket, (room, playerId) => guessLocation(room, playerId, payload?.location)));
+    });
+
     socket.on('game:end', (ack) => {
       if (typeof ack !== 'function') return;
       ack(applyToRoom(socket, endRound));
+    });
+
+    socket.on('game:toLobby', (ack) => {
+      if (typeof ack !== 'function') return;
+      ack(applyToRoom(socket, backToLobby));
     });
 
     socket.on('clock:sync', (ack) => {
