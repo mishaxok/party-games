@@ -123,19 +123,22 @@ export function LobbyScreen({
         onUpdate={onUpdateSettings}
       />
 
-      {isHost ? (
-        <button type="button" className="primary" disabled={missing > 0 || starting} onClick={startRound}>
-          {room.roundNumber > 0 ? 'Начать новый раунд' : 'Начать раунд'}
-        </button>
-      ) : null}
-      <p className="muted hint">
-        {missing > 0
-          ? `Ждём ещё игроков: минимум ${missing}`
-          : isHost
-            ? 'Все в сборе? Жми «Начать»'
-            : 'Ждём, пока хост начнёт раунд'}
-      </p>
-      {startError && <p className="error">{startError}</p>}
+      {/* Always within thumb reach: the host doesn't have to scroll past the QR and settings. */}
+      <div className="action-bar">
+        {isHost && (
+          <button type="button" className="primary" disabled={missing > 0 || starting} onClick={startRound}>
+            {room.roundNumber > 0 ? 'Начать новый раунд' : 'Начать раунд'}
+          </button>
+        )}
+        <p className="muted hint">
+          {missing > 0
+            ? `Ждём ещё игроков: минимум ${missing}`
+            : isHost
+              ? 'Все в сборе? Жми «Начать»'
+              : 'Ждём, пока хост начнёт раунд'}
+        </p>
+        {startError && <p className="error">{startError}</p>}
+      </div>
 
       <button type="button" onClick={onLeave}>
         Выйти из комнаты

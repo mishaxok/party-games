@@ -16,6 +16,7 @@ import { LobbyScreen } from './LobbyScreen';
 import { ResultsScreen } from './ResultsScreen';
 import { clearSession, loadSession, saveSession, shouldResume } from './session';
 import { socket } from './socket';
+import { useWakeLock } from './useWakeLock';
 
 interface Session {
   playerId: string;
@@ -93,6 +94,14 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
       socket.off('session:ended', onEnded);
     };
   }, []);
+
+  // In a room, the screen stays on (a locked phone loses its connection).
+  useWakeLock(session !== null);
+
+  // The tab title names the room: handy with several tabs or in the app switcher.
+  useEffect(() => {
+    document.title = session ? `Шпион · ${session.room.code}` : 'Шпион';
+  }, [session]);
 
   // Keep the address bar in sync, so the lobby URL is the invite link.
   useEffect(() => {

@@ -38,6 +38,8 @@ export function HomeScreen({ initialCode, busy, error, onCreate, onJoin }: Props
           onChange={(e) => setName(e.target.value)}
           maxLength={MAX_NAME_LENGTH}
           autoComplete="nickname"
+          autoCapitalize="words"
+          enterKeyHint="next"
           placeholder="Например, Миша"
         />
       </label>
@@ -52,6 +54,7 @@ export function HomeScreen({ initialCode, busy, error, onCreate, onJoin }: Props
             maxLength={ROOM_CODE_LENGTH + 2}
             autoCapitalize="characters"
             autoComplete="off"
+            enterKeyHint="go"
             spellCheck={false}
             placeholder="ABCD"
           />
