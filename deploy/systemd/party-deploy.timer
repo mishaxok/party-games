@@ -1,0 +1,10 @@
+# Every 5 minutes: check GHCR for a new image (see party-deploy.service).
+[Unit]
+Description=Party Games: check for a new image every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

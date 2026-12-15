@@ -1,7 +1,9 @@
 services:
   party:
+    # Normally pulled from GHCR by scripts/deploy.sh (systemd timer).
+    # `docker compose up -d --build` still builds it here from the local code.
     build: .
-    image: party-games:latest
+    image: ${PARTY_IMAGE:-ghcr.io/mishaxok/party-games:latest}
     container_name: party
     restart: unless-stopped
     # No `ports:` on purpose — cloudflared reaches http://party:3000 inside the "proxy" network.

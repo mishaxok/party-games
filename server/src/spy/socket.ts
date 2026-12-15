@@ -51,7 +51,17 @@ function asString(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-export function registerSpy(io: Server, catalog: LocationCatalog, options: SpyOptions = {}): void {
+/** What the rest of the server may know about the game: no secrets, just numbers. */
+export interface SpyStats {
+  /** Rooms that still exist (empty rooms are removed). */
+  rooms: () => number;
+}
+
+export function registerSpy(
+  io: Server,
+  catalog: LocationCatalog,
+  options: SpyOptions = {},
+): SpyStats {
   const nsp = io.of(SPY_NAMESPACE) as unknown as SpyNamespace;
   const graceMs = options.reconnectGraceMs ?? RECONNECT_GRACE_MS;
   const rooms = new Map<string, Room>();
@@ -250,4 +260,6 @@ export function registerSpy(io: Server, catalog: LocationCatalog, options: SpyOp
       dropTimers.set(lost.playerId, timer);
     });
   });
+
+  return { rooms: () => rooms.size };
 }

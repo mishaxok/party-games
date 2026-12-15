@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { Server } from 'socket.io';
 import type { LocationCatalog } from './spy/content.js';
-import { registerSpy } from './spy/socket.js';
+import { registerSpy, type SpyStats } from './spy/socket.js';
 import { serveStatic } from './static.js';
 
 export interface AppOptions {
@@ -17,11 +17,13 @@ async function handleHttp(
   req: IncomingMessage,
   res: ServerResponse,
   options: AppOptions,
+  spy: SpyStats,
 ): Promise<void> {
   // Liveness probe for the Docker healthcheck and Uptime Kuma.
+  // `rooms` lets scripts/deploy.sh wait until nobody is playing (a restart wipes rooms).
   if (req.method === 'GET' && req.url === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ ok: true }));
+    res.end(JSON.stringify({ ok: true, rooms: spy.rooms() }));
     return;
   }
 
@@ -41,7 +43,7 @@ async function handleHttp(
 /** Builds the HTTP + Socket.IO server without starting to listen. */
 export function createApp(options: AppOptions) {
   const httpServer = createServer((req, res) => {
-    handleHttp(req, res, options).catch((error: unknown) => {
+    handleHttp(req, res, options, spy).catch((error: unknown) => {
       console.error('HTTP handler failed', error);
       if (!res.headersSent) res.writeHead(500);
       res.end();
@@ -50,7 +52,7 @@ export function createApp(options: AppOptions) {
 
   // One Socket.IO server for the whole platform; every game gets its own namespace.
   const io = new Server(httpServer);
-  registerSpy(io, options.spyCatalog, { reconnectGraceMs: options.reconnectGraceMs });
+  const spy = registerSpy(io, options.spyCatalog, { reconnectGraceMs: options.reconnectGraceMs });
 
   return { httpServer, io };
 }

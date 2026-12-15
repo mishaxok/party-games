@@ -1,5 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { io as connect } from 'socket.io-client';
+import { SPY_NAMESPACE } from '@party/shared';
 import { createApp } from './app.js';
 import { testCatalog } from './spy/catalog.fixture.js';
 
@@ -24,9 +26,20 @@ describe('server app', () => {
     expect(res.status).toBe(404);
   });
 
-  it('GET /health returns {"ok":true}', async () => {
+  it('GET /health returns ok and the number of rooms', async () => {
     const res = await fetch(`${baseUrl}/health`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true });
+    expect(await res.json()).toEqual({ ok: true, rooms: 0 });
+  });
+
+  it('GET /health counts open rooms (deploy waits for zero)', async () => {
+    const client = connect(`${baseUrl}${SPY_NAMESPACE}`, { transports: ['websocket'] });
+    try {
+      await client.emitWithAck('room:create', { name: 'Host' });
+      const res = await fetch(`${baseUrl}/health`);
+      expect(await res.json()).toEqual({ ok: true, rooms: 1 });
+    } finally {
+      client.disconnect();
+    }
   });
 });

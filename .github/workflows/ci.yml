@@ -1,5 +1,7 @@
 # Checks every pull request (and every push to main): types, tests, build,
 # and that the Docker image builds and actually starts.
+# On main the tested image is then published to GHCR; the server pulls it
+# by itself (scripts/deploy.sh, run by a systemd timer).
 name: CI
 
 on:
@@ -44,13 +46,37 @@ jobs:
 
   docker:
     name: Docker image
+    # Publish only what passed typecheck and tests.
+    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io (used only on main, see below)
+    env:
+      IMAGE: ghcr.io/mishaxok/party-games
     steps:
       - uses: actions/checkout@v7
 
+      # The "source" label links the GHCR package to this repository.
       - name: Build the image
-        run: docker build --tag party-games:ci .
+        run: >
+          docker build --tag party-games:ci
+          --label org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          --label org.opencontainers.image.revision=${{ github.sha }}
+          .
 
       - name: Smoke test the image
         run: scripts/smoke-test-image.sh party-games:ci
+
+      # Pull requests stop here; main publishes the exact image that was just tested.
+      - name: Publish to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+          docker tag party-games:ci "$IMAGE:latest"
+          docker tag party-games:ci "$IMAGE:sha-${GITHUB_SHA::7}"
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:sha-${GITHUB_SHA::7}"

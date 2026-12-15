@@ -1,0 +1,11 @@
+# Runs scripts/deploy.sh once; started by party-deploy.timer.
+# A user unit: lives in ~/.config/systemd/user, runs as you (in the docker group), not root.
+[Unit]
+Description=Party Games: pull and deploy the newest image from GHCR
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/party-games
+ExecStart=%h/projects/party-games/scripts/deploy.sh
