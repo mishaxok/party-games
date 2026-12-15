@@ -14,6 +14,19 @@ describe('content/spy/locations.ru.json', () => {
     expect(catalog.sets.length).toBeGreaterThan(0);
   });
 
+  it('has at least 40 locations', () => {
+    const count = catalog.sets.reduce((sum, set) => sum + set.locations.length, 0);
+    expect(count).toBeGreaterThanOrEqual(40);
+  });
+
+  it('gives every location 7 different roles', () => {
+    for (const set of catalog.sets) {
+      for (const location of set.locations) {
+        expect(new Set(location.roles).size, `${set.id} / ${location.name}`).toBe(7);
+      }
+    }
+  });
+
   it('gives every location 7 roles', () => {
     for (const set of catalog.sets) {
       for (const location of set.locations) {
