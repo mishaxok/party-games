@@ -106,9 +106,10 @@ export function LobbyScreen({
       <ul className="players">
         {room.players.map((p) => (
           <li key={p.id}>
-            <span>
+            <span className={p.connected ? '' : 'offline'}>
               {p.name}
               {p.id === playerId && <span className="muted"> (ты)</span>}
+              {!p.connected && <span title="Нет связи — место сохранено"> 📵</span>}
             </span>
             {p.isHost && <span title="Хост">👑</span>}
           </li>

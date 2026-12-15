@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { testCatalog } from './catalog.fixture.js';
+import { player, testCatalog } from './catalog.fixture.js';
 import { addPlayer, createRoom, type Room } from './rooms.js';
 import { defaultSettings, parseSettingsPatch, updateSettings } from './settings.js';
 
 function lobby(): Room {
-  const room = createRoom('ABCD', { id: 'host', name: 'Host' }, defaultSettings(testCatalog));
-  const result = addPlayer(room, { id: 'guest', name: 'Guest' });
+  const room = createRoom('ABCD', player('host', 'Host'), defaultSettings(testCatalog));
+  const result = addPlayer(room, player('guest', 'Guest'));
   if (!result.ok) throw new Error(result.error);
   return result.room;
 }

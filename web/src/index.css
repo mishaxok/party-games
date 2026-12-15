@@ -464,3 +464,18 @@ button:disabled {
 .vote-right {
   font-weight: 700;
 }
+
+/* Wraps every screen: a disabled fieldset disables all buttons inside while offline. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.offline {
+  opacity: 0.5;
+}

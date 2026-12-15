@@ -129,9 +129,10 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
           const isMe = p.id === playerId;
           return (
             <li key={p.id}>
-              <span>
+              <span className={p.connected ? '' : 'offline'}>
                 {p.name}
-                {isMe && <span className="muted"> (ты)</span>}{' '}
+                {isMe && <span className="muted"> (ты)</span>}
+                {!p.connected && <span title="Нет связи — место сохранено"> 📵</span>}{' '}
                 {p.id === firstAsker?.id && <span title="Спрашивает первым">❓</span>}
                 {p.isHost && <span title="Хост">👑</span>}
               </span>

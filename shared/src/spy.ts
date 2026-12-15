@@ -13,6 +13,9 @@ export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 10;
 export const MAX_NAME_LENGTH = 20;
 
+/** How long a player who lost the connection keeps their place (phone locked, tunnel…). */
+export const RECONNECT_GRACE_MS = 5 * 60_000;
+
 export const ROUND_MINUTES_OPTIONS = [6, 8, 10] as const;
 export type RoundMinutes = (typeof ROUND_MINUTES_OPTIONS)[number];
 export const DEFAULT_ROUND_MINUTES: RoundMinutes = 8;
@@ -36,6 +39,8 @@ export interface PlayerView {
   id: string;
   name: string;
   isHost: boolean;
+  /** False while the player's phone is offline (they keep their place for a while). */
+  connected: boolean;
 }
 
 /** The secret card of one player. Only its owner ever receives it. */
@@ -115,11 +120,27 @@ export type RoomErrorCode =
   | 'ROOM_NOT_FOUND'
   | 'ROOM_FULL'
   | 'NAME_TAKEN'
-  | 'GAME_IN_PROGRESS';
+  | 'GAME_IN_PROGRESS'
+  /** Resume failed: no such player in the room (left, timed out) or a wrong token. */
+  | 'SESSION_NOT_FOUND';
 
 export type EnterRoomResult =
-  | { ok: true; playerId: string; room: RoomView; locationSets: LocationSetInfo[] }
+  | {
+      ok: true;
+      playerId: string;
+      /** Secret proof that this phone is this player. Keep it; never shown to others. */
+      sessionToken: string;
+      room: RoomView;
+      locationSets: LocationSetInfo[];
+    }
   | { ok: false; error: RoomErrorCode };
+
+/** What the phone remembers (localStorage) to come back after a lost connection. */
+export interface SavedSession {
+  code: string;
+  playerId: string;
+  sessionToken: string;
+}
 
 export type SettingsErrorCode = 'NOT_IN_ROOM' | 'NOT_HOST' | 'INVALID_SETTINGS' | 'GAME_IN_PROGRESS';
 
@@ -142,6 +163,9 @@ export type GameActionResult = { ok: true } | { ok: false; error: GameErrorCode 
 export interface SpyClientToServerEvents {
   'room:create': (payload: { name: string }, ack: (result: EnterRoomResult) => void) => void;
   'room:join': (payload: { code: string; name: string }, ack: (result: EnterRoomResult) => void) => void;
+  /** Come back to a room after a lost connection or a page reload. */
+  'room:resume': (payload: SavedSession, ack: (result: EnterRoomResult) => void) => void;
+  /** Leave for good: the place is freed at once. */
   'room:leave': () => void;
   /** Host only. Send just the fields that change. */
   'room:updateSettings': (
@@ -165,4 +189,6 @@ export interface SpyClientToServerEvents {
 /** Events the server sends to the client. */
 export interface SpyServerToClientEvents {
   'room:state': (room: RoomView) => void;
+  /** This connection no longer plays: the same player came back from another tab or device. */
+  'session:ended': (reason: 'replaced') => void;
 }

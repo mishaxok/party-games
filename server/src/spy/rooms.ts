@@ -14,8 +14,29 @@ import {
 } from '@party/shared';
 
 export interface Player {
+  /** Public: every player in the room sees it. */
   id: string;
   name: string;
+  /** Secret: only this player's phone knows it. Needed to come back after a lost connection. */
+  token: string;
+  /** False while the phone is offline; the place is kept for RECONNECT_GRACE_MS. */
+  connected: boolean;
+}
+
+export function newPlayer(id: string, name: string, token: string): Player {
+  return { id, name, token, connected: true };
+}
+
+/** The player, if `token` proves it is really them. */
+export function findSession(room: Room, playerId: string, token: string): Player | undefined {
+  return room.players.find((p) => p.id === playerId && p.token === token);
+}
+
+export function setConnected(room: Room, playerId: string, connected: boolean): Room {
+  return {
+    ...room,
+    players: room.players.map((p) => (p.id === playerId ? { ...p, connected } : p)),
+  };
 }
 
 /** A round in progress. Secret: never sent to clients as a whole. */
@@ -149,7 +170,13 @@ export function cardFor(room: Room, playerId: string): Card | null {
 export function toRoomView(room: Room, viewerId: string): RoomView {
   return {
     code: room.code,
-    players: room.players.map((p) => ({ id: p.id, name: p.name, isHost: p.id === room.hostId })),
+    // Explicit fields only: the token must never leave the server.
+    players: room.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      isHost: p.id === room.hostId,
+      connected: p.connected,
+    })),
     settings: { ...room.settings, locationSetIds: [...room.settings.locationSetIds] },
     phase: phaseOf(room),
     roundNumber: room.roundNumber,

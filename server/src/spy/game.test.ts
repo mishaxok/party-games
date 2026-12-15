@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_PLAYERS } from '@party/shared';
-import { testCatalog } from './catalog.fixture.js';
+import { player, testCatalog } from './catalog.fixture.js';
 import {
   backToLobby,
   castVote,
@@ -15,9 +15,9 @@ import { addPlayer, createRoom, phaseOf, removePlayer, type Room } from './rooms
 import { defaultSettings } from './settings.js';
 
 function lobbyWith(count: number, settings = defaultSettings(testCatalog)): Room {
-  let room = createRoom('ABCD', { id: 'p0', name: 'P0' }, settings);
+  let room = createRoom('ABCD', player('p0', 'P0'), settings);
   for (let i = 1; i < count; i++) {
-    const result = addPlayer(room, { id: `p${i}`, name: `P${i}` });
+    const result = addPlayer(room, player(`p${i}`, `P${i}`));
     if (!result.ok) throw new Error(result.error);
     room = result.room;
   }
@@ -294,7 +294,7 @@ describe('after the results', () => {
   };
 
   it('lets new players join', () => {
-    expect(addPlayer(results(), { id: 'new', name: 'New' }).ok).toBe(true);
+    expect(addPlayer(results(), player('new', 'New')).ok).toBe(true);
   });
 
   it('"one more round" starts a new round right from the results', () => {

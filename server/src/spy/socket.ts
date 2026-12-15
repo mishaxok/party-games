@@ -1,8 +1,14 @@
 // Socket.IO glue for the "Spy" game: turns events into calls of the pure
 // functions from rooms.ts / settings.ts / game.ts and keeps the rooms in memory.
+//
+// A player is not the same thing as a connection. A phone that gets locked
+// loses its connection, then comes back on a new one with 'room:resume'.
+// So the server remembers which connection currently plays for which player,
+// and only drops a player who stayed offline for RECONNECT_GRACE_MS.
 import { randomUUID } from 'node:crypto';
 import type { Namespace, Server, Socket } from 'socket.io';
 import {
+  RECONNECT_GRACE_MS,
   SPY_NAMESPACE,
   type EnterRoomResult,
   type SpyClientToServerEvents,
@@ -11,11 +17,14 @@ import {
 import {
   addPlayer,
   createRoom,
+  findSession,
   generateRoomCode,
   isValidRoomCode,
+  newPlayer,
   normalizeName,
   normalizeRoomCode,
   removePlayer,
+  setConnected,
   toRoomView,
   type Room,
 } from './rooms.js';
@@ -32,55 +41,101 @@ interface SpySocketData {
 type SpyNamespace = Namespace<SpyClientToServerEvents, SpyServerToClientEvents, object, SpySocketData>;
 type SpySocket = Socket<SpyClientToServerEvents, SpyServerToClientEvents, object, SpySocketData>;
 
+export interface SpyOptions {
+  /** Override for tests; defaults to RECONNECT_GRACE_MS. */
+  reconnectGraceMs?: number;
+}
+
 /** Clients are not trusted: payloads may be anything. */
 function asString(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-export function registerSpy(io: Server, catalog: LocationCatalog): void {
+export function registerSpy(io: Server, catalog: LocationCatalog, options: SpyOptions = {}): void {
   const nsp = io.of(SPY_NAMESPACE) as unknown as SpyNamespace;
+  const graceMs = options.reconnectGraceMs ?? RECONNECT_GRACE_MS;
   const rooms = new Map<string, Room>();
   const locationSets = toLocationSetInfo(catalog);
+  /** player id -> the connection that currently plays for them. */
+  const activeSocket = new Map<string, SpySocket>();
+  /** player id -> pending removal of a player who went offline. */
+  const dropTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   /**
    * Sends the room to everyone in it. Each player gets a personal copy with
    * only their own card, so secrets never reach the wrong phone.
    */
   function broadcast(room: Room): void {
-    for (const socketId of nsp.adapter.rooms.get(room.code) ?? []) {
-      const socket = nsp.sockets.get(socketId);
-      const playerId = socket?.data.playerId;
-      if (socket && playerId) socket.emit('room:state', toRoomView(room, playerId));
+    for (const player of room.players) {
+      const socket = activeSocket.get(player.id);
+      if (socket?.data.roomCode === room.code) socket.emit('room:state', toRoomView(room, player.id));
     }
   }
 
-  function enter(socket: SpySocket, room: Room, playerId: string): EnterRoomResult {
+  function save(room: Room): void {
     rooms.set(room.code, room);
-    socket.data.roomCode = room.code;
-    socket.data.playerId = playerId;
-    void socket.join(room.code);
     broadcast(room);
-    return { ok: true, playerId, room: toRoomView(room, playerId), locationSets };
   }
 
-  function leave(socket: SpySocket): void {
+  function cancelDrop(playerId: string): void {
+    clearTimeout(dropTimers.get(playerId));
+    dropTimers.delete(playerId);
+  }
+
+  /** Makes `socket` the one connection that plays for `playerId`. */
+  function attach(socket: SpySocket, roomCode: string, playerId: string): void {
+    const previous = activeSocket.get(playerId);
+    if (previous && previous !== socket) {
+      // Same player, newer connection (another tab, or a half-dead one after a phone lock).
+      previous.data = {};
+      void previous.leave(roomCode);
+      previous.emit('session:ended', 'replaced');
+    }
+    socket.data = { roomCode, playerId };
+    void socket.join(roomCode);
+    activeSocket.set(playerId, socket);
+    cancelDrop(playerId);
+  }
+
+  /** Forgets the socket's player, if the socket still plays for them. Returns who it was. */
+  function detach(socket: SpySocket): { roomCode: string; playerId: string } | null {
     const { roomCode, playerId } = socket.data;
-    if (!roomCode || !playerId) return;
-
     socket.data = {};
+    if (!roomCode || !playerId) return null;
     void socket.leave(roomCode);
+    if (activeSocket.get(playerId) !== socket) return null;
+    activeSocket.delete(playerId);
+    return { roomCode, playerId };
+  }
 
+  /** Takes the player out of the room for good. */
+  function removeFromRoom(roomCode: string, playerId: string): void {
+    cancelDrop(playerId);
+    activeSocket.delete(playerId);
     const room = rooms.get(roomCode);
     if (!room) return;
     // Fewer players means fewer votes needed: the votes may now decide the round.
     const removed = removePlayer(room, playerId);
     const next = removed && resolveVotes(removed);
-    if (next) {
-      rooms.set(roomCode, next);
-      broadcast(next);
-    } else {
-      rooms.delete(roomCode);
-    }
+    if (next) save(next);
+    else rooms.delete(roomCode);
+  }
+
+  /** The socket leaves its room on purpose (button, or entering another room). */
+  function leave(socket: SpySocket): void {
+    const left = detach(socket);
+    if (left) removeFromRoom(left.roomCode, left.playerId);
+  }
+
+  function entered(room: Room, playerId: string): EnterRoomResult {
+    const player = room.players.find((p) => p.id === playerId)!;
+    return {
+      ok: true,
+      playerId,
+      sessionToken: player.token,
+      room: toRoomView(room, playerId),
+      locationSets,
+    };
   }
 
   /** Runs a room change for the sender; on success stores it and tells everyone. */
@@ -94,8 +149,7 @@ export function registerSpy(io: Server, catalog: LocationCatalog): void {
 
     const result = change(room, playerId);
     if (!result.ok) return result;
-    rooms.set(room.code, result.room);
-    broadcast(result.room);
+    save(result.room);
     return { ok: true };
   }
 
@@ -106,9 +160,12 @@ export function registerSpy(io: Server, catalog: LocationCatalog): void {
       if (!name) return ack({ ok: false, error: 'INVALID_NAME' });
 
       leave(socket);
-      const host = { id: randomUUID(), name };
+      const host = newPlayer(randomUUID(), name, randomUUID());
       const code = generateRoomCode((c) => rooms.has(c));
-      ack(enter(socket, createRoom(code, host, defaultSettings(catalog)), host.id));
+      const room = createRoom(code, host, defaultSettings(catalog));
+      attach(socket, code, host.id);
+      save(room);
+      ack(entered(room, host.id));
     });
 
     socket.on('room:join', (payload, ack) => {
@@ -122,10 +179,27 @@ export function registerSpy(io: Server, catalog: LocationCatalog): void {
       const room = rooms.get(code);
       if (!room) return ack({ ok: false, error: 'ROOM_NOT_FOUND' });
 
-      const player = { id: randomUUID(), name };
+      const player = newPlayer(randomUUID(), name, randomUUID());
       const result = addPlayer(room, player);
       if (!result.ok) return ack(result);
-      ack(enter(socket, result.room, player.id));
+      attach(socket, code, player.id);
+      save(result.room);
+      ack(entered(result.room, player.id));
+    });
+
+    socket.on('room:resume', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const code = normalizeRoomCode(asString(payload?.code));
+      const room = rooms.get(code);
+      if (!room) return ack({ ok: false, error: 'ROOM_NOT_FOUND' });
+      const player = findSession(room, asString(payload?.playerId), asString(payload?.sessionToken));
+      if (!player) return ack({ ok: false, error: 'SESSION_NOT_FOUND' });
+
+      if (socket.data.playerId !== player.id) leave(socket);
+      attach(socket, code, player.id);
+      const next = setConnected(room, player.id, true);
+      save(next);
+      ack(entered(next, player.id));
     });
 
     socket.on('room:updateSettings', (patch, ack) => {
@@ -163,8 +237,17 @@ export function registerSpy(io: Server, catalog: LocationCatalog): void {
     });
 
     socket.on('room:leave', () => leave(socket));
-    // Reconnecting after a phone lock comes later (Stage 2); for now a lost
-    // connection means leaving the room.
-    socket.on('disconnect', () => leave(socket));
+
+    // A lost connection is not leaving: keep the place for a while.
+    socket.on('disconnect', () => {
+      const lost = detach(socket);
+      if (!lost) return;
+      const room = rooms.get(lost.roomCode);
+      if (!room) return;
+      save(setConnected(room, lost.playerId, false));
+      const timer = setTimeout(() => removeFromRoom(lost.roomCode, lost.playerId), graceMs);
+      timer.unref(); // a pending removal must not keep the process alive
+      dropTimers.set(lost.playerId, timer);
+    });
   });
 }

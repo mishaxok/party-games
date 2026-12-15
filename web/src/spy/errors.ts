@@ -16,6 +16,7 @@ export const ROOM_ERROR_TEXT: Record<RoomErrorCode, string> = {
   ROOM_FULL: `В комнате уже ${MAX_PLAYERS} игроков`,
   NAME_TAKEN: 'Это имя уже занято в комнате',
   GAME_IN_PROGRESS: 'В комнате уже идёт раунд — подожди, пока он закончится',
+  SESSION_NOT_FOUND: 'Тебя уже нет в этой комнате — войди заново',
 };
 
 /** The server's answer, or a client-side timeout when it never came. */

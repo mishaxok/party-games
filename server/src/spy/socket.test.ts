@@ -7,13 +7,17 @@ import { testCatalog } from './catalog.fixture.js';
 
 type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;
 
+/** Short grace period so tests don't wait 5 minutes. */
+const GRACE_MS = 200;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 describe('spy rooms over Socket.IO', () => {
   let app: ReturnType<typeof createApp>;
   let url: string;
   const clients: Client[] = [];
 
   beforeEach(async () => {
-    app = createApp({ spyCatalog: testCatalog });
+    app = createApp({ spyCatalog: testCatalog, reconnectGraceMs: GRACE_MS });
     await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
     const { port } = app.httpServer.address() as AddressInfo;
     url = `http://localhost:${port}/spy`;
@@ -72,15 +76,15 @@ describe('spy rooms over Socket.IO', () => {
     expect(result).toEqual({ ok: false, error: 'INVALID_NAME' });
   });
 
-  it('gives the host role to the next player when the host disconnects', async () => {
+  it('gives the host role to the next player when the host leaves', async () => {
     const host = newClient();
     const created = await host.emitWithAck('room:create', { name: 'Alice' });
     if (!created.ok) throw new Error(created.error);
     const guest = newClient();
     await guest.emitWithAck('room:join', { code: created.room.code, name: 'Bob' });
 
-    const guestSees = nextState(guest);
-    host.disconnect();
+    const guestSees = stateWhere(guest, (room) => room.players.length === 1);
+    host.emit('room:leave');
     expect((await guestSees).players).toEqual([
       expect.objectContaining({ name: 'Bob', isHost: true }),
     ]);
@@ -246,5 +250,121 @@ describe('spy rooms over Socket.IO', () => {
     const { result } = await results;
     expect(result?.outcome.kind).toMatch(/^spy-(guessed|missed)$/);
     expect(result?.location).toBe(civilianCard.location);
+  });
+
+  describe('reconnecting', () => {
+    async function hostAndGuest() {
+      const host = newClient();
+      const created = await host.emitWithAck('room:create', { name: 'Alice' });
+      if (!created.ok) throw new Error(created.error);
+      const guest = newClient();
+      const joined = await guest.emitWithAck('room:join', { code: created.room.code, name: 'Bob' });
+      if (!joined.ok) throw new Error(joined.error);
+      const saved = { code: created.room.code, playerId: joined.playerId, sessionToken: joined.sessionToken };
+      return { host, guest, saved };
+    }
+
+    it('keeps the place of a player who lost the connection and shows them offline', async () => {
+      const { host, guest } = await hostAndGuest();
+      const hostSees = stateWhere(host, (room) => room.players.some((p) => !p.connected));
+      guest.disconnect();
+      const view = await hostSees;
+      expect(view.players.map((p) => [p.name, p.connected])).toEqual([
+        ['Alice', true],
+        ['Bob', false],
+      ]);
+    });
+
+    it('brings the player back with the same id, and others see them online again', async () => {
+      const { host, guest, saved } = await hostAndGuest();
+      const offline = stateWhere(host, (room) => room.players.some((p) => !p.connected));
+      guest.disconnect();
+      await offline;
+
+      const online = stateWhere(host, (room) => room.players.every((p) => p.connected));
+      const resumed = await newClient().emitWithAck('room:resume', saved);
+      expect(resumed).toMatchObject({ ok: true, playerId: saved.playerId, sessionToken: saved.sessionToken });
+      expect((await online).players).toHaveLength(2);
+    });
+
+    it('gives back the same card mid-round', async () => {
+      const { host, guest, saved } = await hostAndGuest();
+      const third = newClient();
+      await third.emitWithAck('room:join', { code: saved.code, name: 'Carol' });
+      const dealt = stateWhere(guest, (room) => room.phase === 'playing');
+      await host.emitWithAck('game:start');
+      const before = await dealt;
+
+      guest.disconnect();
+      await sleep(50);
+      const resumed = await newClient().emitWithAck('room:resume', saved);
+      if (!resumed.ok) throw new Error(resumed.error);
+      expect(resumed.room.phase).toBe('playing');
+      expect(resumed.room.card).toEqual(before.card);
+    });
+
+    it('refuses a wrong token or an unknown room', async () => {
+      const { saved } = await hostAndGuest();
+      const client = newClient();
+      expect(await client.emitWithAck('room:resume', { ...saved, sessionToken: 'guess' })).toEqual({
+        ok: false,
+        error: 'SESSION_NOT_FOUND',
+      });
+      expect(await client.emitWithAck('room:resume', { ...saved, code: 'ZZZZ' })).toEqual({
+        ok: false,
+        error: 'ROOM_NOT_FOUND',
+      });
+    });
+
+    it('never sends one player the token of another', async () => {
+      const { host, saved } = await hostAndGuest();
+      const seen: string[] = [];
+      host.on('room:state', (room) => seen.push(JSON.stringify(room)));
+      await host.emitWithAck('room:updateSettings', { roundMinutes: 6 });
+      await sleep(20);
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen.join()).not.toContain(saved.sessionToken);
+    });
+
+    it('drops a player who stays offline longer than the grace period', async () => {
+      const { host, guest } = await hostAndGuest();
+      const gone = stateWhere(host, (room) => room.players.length === 1);
+      guest.disconnect();
+      expect((await gone).players.map((p) => p.name)).toEqual(['Alice']);
+    });
+
+    it('a resumed player is not dropped when the old grace period runs out', async () => {
+      const { host, guest, saved } = await hostAndGuest();
+      guest.disconnect();
+      await sleep(50);
+      await newClient().emitWithAck('room:resume', saved);
+      await sleep(GRACE_MS * 2);
+
+      // Any change makes the server send the room again: Bob must still be in it.
+      const next = nextState(host);
+      await host.emitWithAck('room:updateSettings', { roundMinutes: 6 });
+      expect((await next).players.map((p) => [p.name, p.connected])).toEqual([
+        ['Alice', true],
+        ['Bob', true],
+      ]);
+    });
+
+    it('ends the old connection when the same player comes back elsewhere', async () => {
+      const { guest, saved } = await hostAndGuest();
+      const ended = new Promise((resolve) => guest.once('session:ended', resolve));
+      const resumed = await newClient().emitWithAck('room:resume', saved);
+      expect(resumed.ok).toBe(true);
+      expect(await ended).toBe('replaced');
+      // The old tab can no longer act for the player.
+      expect(await guest.emitWithAck('game:vote', { suspectId: null })).toEqual({ ok: false, error: 'NOT_IN_ROOM' });
+    });
+
+    it('frees the place at once when the player leaves on purpose', async () => {
+      const { host, guest, saved } = await hostAndGuest();
+      const gone = stateWhere(host, (room) => room.players.length === 1);
+      guest.emit('room:leave');
+      await gone;
+      expect(await newClient().emitWithAck('room:resume', saved)).toEqual({ ok: false, error: 'SESSION_NOT_FOUND' });
+    });
   });
 });

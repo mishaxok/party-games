@@ -7,20 +7,23 @@ import {
   isValidRoomCode,
   normalizeName,
   normalizeRoomCode,
+  findSession,
   removePlayer,
+  setConnected,
   toRoomView,
+  type Player,
   type Room,
 } from './rooms.js';
-import { testCatalog } from './catalog.fixture.js';
+import { player, testCatalog } from './catalog.fixture.js';
 import { defaultSettings } from './settings.js';
 
 const settings = defaultSettings(testCatalog);
 
-const alice = { id: 'a', name: 'Alice' };
-const bob = { id: 'b', name: 'Bob' };
-const carol = { id: 'c', name: 'Carol' };
+const alice = player('a', 'Alice');
+const bob = player('b', 'Bob');
+const carol = player('c', 'Carol');
 
-function roomWith(...players: { id: string; name: string }[]): Room {
+function roomWith(...players: Player[]): Room {
   const [host, ...rest] = players;
   let room = createRoom('ABCD', host!, settings);
   for (const p of rest) {
@@ -82,15 +85,15 @@ describe('addPlayer', () => {
   });
 
   it('rejects a taken name, ignoring case', () => {
-    expect(addPlayer(roomWith(alice), { id: 'x', name: 'alice' })).toEqual({
+    expect(addPlayer(roomWith(alice), player('x', 'alice'))).toEqual({
       ok: false,
       error: 'NAME_TAKEN',
     });
   });
 
   it('rejects the player when the room is full', () => {
-    const players = Array.from({ length: MAX_PLAYERS }, (_, i) => ({ id: `${i}`, name: `P${i}` }));
-    expect(addPlayer(roomWith(...players), { id: 'x', name: 'Extra' })).toEqual({
+    const players = Array.from({ length: MAX_PLAYERS }, (_, i) => (player(`${i}`, `P${i}`)));
+    expect(addPlayer(roomWith(...players), player('x', 'Extra'))).toEqual({
       ok: false,
       error: 'ROOM_FULL',
     });
@@ -125,11 +128,11 @@ describe('during a round', () => {
     locations: ['A1', 'A2'],
     votes: { a: 'c', c: 'd', d: 'c' },
   };
-  const dave = { id: 'd', name: 'Dave' };
+  const dave = player('d', 'Dave');
   const playing = (): Room => ({ ...roomWith(alice, bob, carol, dave), round, roundNumber: 1 });
 
   it('does not let new players join', () => {
-    expect(addPlayer(playing(), { id: 'x', name: 'Late' })).toEqual({ ok: false, error: 'GAME_IN_PROGRESS' });
+    expect(addPlayer(playing(), player('x', 'Late'))).toEqual({ ok: false, error: 'GAME_IN_PROGRESS' });
   });
 
   it('goes on without a civilian who left', () => {
@@ -178,6 +181,22 @@ describe('during a round', () => {
   });
 });
 
+describe('sessions', () => {
+  it('finds a player only with the right token', () => {
+    const room = roomWith(alice, bob);
+    expect(findSession(room, 'a', 'token-a')?.name).toBe('Alice');
+    expect(findSession(room, 'a', 'token-b')).toBeUndefined();
+    expect(findSession(room, 'a', '')).toBeUndefined();
+    expect(findSession(room, 'zzz', 'token-a')).toBeUndefined();
+  });
+
+  it('marks a player offline and back online', () => {
+    const offline = setConnected(roomWith(alice, bob), 'b', false);
+    expect(toRoomView(offline, 'a').players.map((p) => p.connected)).toEqual([true, false]);
+    expect(setConnected(offline, 'b', true).players[1]?.connected).toBe(true);
+  });
+});
+
 describe('toRoomView', () => {
   it('has no card and the lobby phase outside a round', () => {
     const view = toRoomView(roomWith(alice, bob), 'a');
@@ -186,8 +205,12 @@ describe('toRoomView', () => {
 
   it('marks the host', () => {
     expect(toRoomView(roomWith(alice, bob), 'a').players).toEqual([
-      { id: 'a', name: 'Alice', isHost: true },
-      { id: 'b', name: 'Bob', isHost: false },
+      { id: 'a', name: 'Alice', isHost: true, connected: true },
+      { id: 'b', name: 'Bob', isHost: false, connected: true },
     ]);
+  });
+
+  it('never includes the secret tokens', () => {
+    expect(JSON.stringify(toRoomView(roomWith(alice, bob), 'a'))).not.toContain('token-');
   });
 });

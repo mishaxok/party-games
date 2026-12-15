@@ -9,6 +9,8 @@ export interface AppOptions {
   spyCatalog: LocationCatalog;
   /** Folder with the built frontend (web/dist). Without it only the API works. */
   staticDir?: string;
+  /** Tests only: how long an offline player keeps their place. */
+  reconnectGraceMs?: number;
 }
 
 async function handleHttp(
@@ -48,7 +50,7 @@ export function createApp(options: AppOptions) {
 
   // One Socket.IO server for the whole platform; every game gets its own namespace.
   const io = new Server(httpServer);
-  registerSpy(io, options.spyCatalog);
+  registerSpy(io, options.spyCatalog, { reconnectGraceMs: options.reconnectGraceMs });
 
   return { httpServer, io };
 }

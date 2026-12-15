@@ -1,5 +1,11 @@
-// Small catalog for tests (not part of the build).
+// Small catalog and helpers for tests (not part of the build).
 import type { LocationCatalog } from './content.js';
+import { newPlayer, type Player } from './rooms.js';
+
+/** A connected player with a predictable token: "token-<id>". */
+export function player(id: string, name: string): Player {
+  return newPlayer(id, name, `token-${id}`);
+}
 
 const roles = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'];
 

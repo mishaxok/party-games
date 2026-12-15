@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   spyRoomPath,
   type EnterRoomResult,
   type LocationSetInfo,
   type RoomSettings,
   type RoomView,
+  type SavedSession,
 } from '@party/shared';
 import { gameActions } from './actions';
 import { ROOM_ERROR_TEXT, type SettingsOutcome } from './errors';
@@ -13,6 +14,7 @@ import { GameScreen } from './GameScreen';
 import { HomeScreen } from './HomeScreen';
 import { LobbyScreen } from './LobbyScreen';
 import { ResultsScreen } from './ResultsScreen';
+import { clearSession, loadSession, saveSession, shouldResume } from './session';
 import { socket } from './socket';
 
 interface Session {
@@ -24,49 +26,93 @@ interface Session {
 export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
   const [connected, setConnected] = useState(socket.connected);
   const [session, setSession] = useState<Session | null>(null);
+  const [resumingCode, setResumingCode] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Socket handlers are set up once, so they read fresh values through refs.
+  /** The invite in the address bar matters only for the first connection. */
+  const inviteCode = useRef(codeFromUrl);
+  /** Another tab took over this player: don't fight back on reconnect. */
+  const replaced = useRef(false);
+
   useEffect(() => {
+    async function resume(saved: SavedSession) {
+      setResumingCode(saved.code);
+      try {
+        const result: EnterRoomResult = await socket.timeout(5000).emitWithAck('room:resume', saved);
+        if (result.ok) {
+          setSession({ playerId: result.playerId, room: result.room, locationSets: result.locationSets });
+          setError('');
+        } else {
+          clearSession();
+          setSession(null);
+          setError(
+            result.error === 'ROOM_NOT_FOUND'
+              ? 'Комната закрылась — создай новую или войди по коду'
+              : ROOM_ERROR_TEXT[result.error],
+          );
+        }
+      } catch {
+        // No answer: keep everything as is, the next reconnect tries again.
+      } finally {
+        setResumingCode(null);
+      }
+    }
+
     const onConnect = () => {
       setConnected(true);
       void syncClock(() => socket.timeout(3000).emitWithAck('clock:sync'));
+
+      const saved = loadSession();
+      const invite = inviteCode.current;
+      inviteCode.current = '';
+      if (!saved || replaced.current) return;
+      if (shouldResume(saved, invite)) void resume(saved);
+      else clearSession(); // opened with an invite to another room: start fresh there
     };
-    const onDisconnect = () => {
-      setConnected(false);
-      // The server drops us from the room on disconnect (reconnect comes in Stage 2).
-      setSession((current) => {
-        if (current) setError('Связь потеряна — зайди в комнату снова');
-        return null;
-      });
-    };
+    // Lost connection: keep the screen, the server keeps our place for a while.
+    const onDisconnect = () => setConnected(false);
     const onState = (room: RoomView) =>
       setSession((current) => (current && current.room.code === room.code ? { ...current, room } : current));
+    const onEnded = () => {
+      replaced.current = true;
+      setSession(null);
+      setError('Игра открыта в другой вкладке или на другом устройстве');
+    };
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('room:state', onState);
+    socket.on('session:ended', onEnded);
     if (socket.connected) onConnect();
     return () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('room:state', onState);
+      socket.off('session:ended', onEnded);
     };
   }, []);
 
   // Keep the address bar in sync, so the lobby URL is the invite link.
   useEffect(() => {
+    if (resumingCode) return;
     const path = session ? spyRoomPath(session.room.code) : '/spy';
     if (window.location.pathname !== path) window.history.replaceState(null, '', path);
-  }, [session]);
+  }, [session, resumingCode]);
 
   async function enter(request: Promise<EnterRoomResult>) {
     setBusy(true);
     setError('');
     try {
       const result = await request;
-      if (result.ok) setSession({ playerId: result.playerId, room: result.room, locationSets: result.locationSets });
-      else setError(ROOM_ERROR_TEXT[result.error]);
+      if (result.ok) {
+        replaced.current = false;
+        saveSession({ code: result.room.code, playerId: result.playerId, sessionToken: result.sessionToken });
+        setSession({ playerId: result.playerId, room: result.room, locationSets: result.locationSets });
+      } else {
+        setError(ROOM_ERROR_TEXT[result.error]);
+      }
     } catch {
       setError('Сервер не ответил — попробуй ещё раз');
     } finally {
@@ -85,34 +131,51 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
 
   function leave() {
     socket.emit('room:leave');
+    clearSession();
     setSession(null);
+  }
+
+  let screen;
+  if (resumingCode && !session) {
+    screen = <p className="muted hint">Возвращаемся в комнату {resumingCode}… ⏳</p>;
+  } else if (session?.room.phase === 'playing') {
+    screen = <GameScreen room={session.room} playerId={session.playerId} actions={gameActions} onLeave={leave} />;
+  } else if (session?.room.phase === 'results') {
+    screen = <ResultsScreen room={session.room} playerId={session.playerId} actions={gameActions} onLeave={leave} />;
+  } else if (session) {
+    screen = (
+      <LobbyScreen
+        room={session.room}
+        playerId={session.playerId}
+        locationSets={session.locationSets}
+        onUpdateSettings={updateSettings}
+        onStartRound={gameActions.start}
+        onLeave={leave}
+      />
+    );
+  } else {
+    screen = (
+      <HomeScreen
+        initialCode={codeFromUrl}
+        busy={busy || !connected}
+        error={error}
+        onCreate={(name) => enter(socket.timeout(5000).emitWithAck('room:create', { name }))}
+        onJoin={(code, name) => enter(socket.timeout(5000).emitWithAck('room:join', { code, name }))}
+      />
+    );
   }
 
   return (
     <main className="app">
-      {!connected && <p className="banner">Нет связи с сервером… ⏳</p>}
-      {session?.room.phase === 'playing' ? (
-        <GameScreen room={session.room} playerId={session.playerId} actions={gameActions} onLeave={leave} />
-      ) : session?.room.phase === 'results' ? (
-        <ResultsScreen room={session.room} playerId={session.playerId} actions={gameActions} onLeave={leave} />
-      ) : session ? (
-        <LobbyScreen
-          room={session.room}
-          playerId={session.playerId}
-          locationSets={session.locationSets}
-          onUpdateSettings={updateSettings}
-          onStartRound={gameActions.start}
-          onLeave={leave}
-        />
-      ) : (
-        <HomeScreen
-          initialCode={codeFromUrl}
-          busy={busy || !connected}
-          error={error}
-          onCreate={(name) => enter(socket.timeout(5000).emitWithAck('room:create', { name }))}
-          onJoin={(code, name) => enter(socket.timeout(5000).emitWithAck('room:join', { code, name }))}
-        />
+      {!connected && (
+        <p className="banner">
+          {session ? 'Нет связи — переподключаемся, твоё место сохранено… ⏳' : 'Нет связи с сервером… ⏳'}
+        </p>
       )}
+      {/* Offline, every button is disabled (the card still opens): actions would be lost anyway. */}
+      <fieldset className="screen" disabled={!connected}>
+        {screen}
+      </fieldset>
     </main>
   );
 }
