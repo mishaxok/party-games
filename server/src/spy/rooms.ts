@@ -18,6 +18,10 @@ export interface Player {
 
 /** A round in progress. Secret: never sent to clients as a whole. */
 export interface Round {
+  /** Server time (ms since epoch) when the time runs out. */
+  endsAt: number;
+  durationMs: number;
+  firstAskerId: string;
   location: string;
   spyId: string;
   /** Role of every non-spy player, by player id. */
@@ -128,6 +132,13 @@ export function toRoomView(room: Room, viewerId: string): RoomView {
     settings: { ...room.settings, locationSetIds: [...room.settings.locationSetIds] },
     phase: room.round ? 'playing' : 'lobby',
     roundNumber: room.roundNumber,
+    round: room.round
+      ? {
+          endsAt: room.round.endsAt,
+          durationMs: room.round.durationMs,
+          firstAskerId: room.round.firstAskerId,
+        }
+      : null,
     card: cardFor(room, viewerId),
   };
 }

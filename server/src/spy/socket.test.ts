@@ -169,4 +169,29 @@ describe('spy rooms over Socket.IO', () => {
     expect(await host.emitWithAck('game:end')).toEqual({ ok: true });
     expect(await guestSees).toMatchObject({ card: null, roundNumber: 1 });
   });
+
+  it('tells everyone when the round ends and who asks first', async () => {
+    const { host, guests } = await roomOfThree();
+    const everyone = [host, ...guests];
+    const states = everyone.map((c) => stateWhere(c, (room) => room.phase === 'playing'));
+
+    const before = Date.now();
+    await host.emitWithAck('game:start');
+    const views = await Promise.all(states);
+
+    const rounds = views.map((v) => v.round);
+    expect(new Set(rounds.map((r) => JSON.stringify(r))).size).toBe(1); // identical for all
+    const round = rounds[0]!;
+    expect(round.durationMs).toBe(8 * 60_000);
+    expect(round.endsAt).toBeGreaterThanOrEqual(before + round.durationMs);
+    expect(round.endsAt).toBeLessThanOrEqual(Date.now() + round.durationMs);
+    expect(views[0]!.players.map((p) => p.id)).toContain(round.firstAskerId);
+  });
+
+  it('answers clock:sync with the server time', async () => {
+    const before = Date.now();
+    const serverTime = await newClient().emitWithAck('clock:sync');
+    expect(serverTime).toBeGreaterThanOrEqual(before);
+    expect(serverTime).toBeLessThanOrEqual(Date.now());
+  });
 });

@@ -41,11 +41,15 @@ export function dealRoles(
   return dealt;
 }
 
-/** Host only: picks a location from the chosen sets, a spy and the roles. */
+/**
+ * Host only: picks a location from the chosen sets, a spy, the roles and who
+ * asks first, and sets the time the round ends (`now` = server time in ms).
+ */
 export function startRound(
   room: Room,
   playerId: string,
   catalog: LocationCatalog,
+  now: number,
   random: Random = Math.random,
 ): GameOutcome {
   if (room.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
@@ -59,7 +63,12 @@ export function startRound(
   const spyId = pick(room.players, random).id;
   const civilianIds = room.players.map((p) => p.id).filter((id) => id !== spyId);
 
+  const durationMs = room.settings.roundMinutes * 60_000;
   const round: Round = {
+    endsAt: now + durationMs,
+    durationMs,
+    // Anyone may ask first, the spy included: otherwise it would be a hint.
+    firstAskerId: pick(room.players, random).id,
     location: location.name,
     spyId,
     roles: dealRoles(civilianIds, location.roles, random),

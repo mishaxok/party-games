@@ -7,6 +7,7 @@ import {
   type RoomView,
 } from '@party/shared';
 import { ROOM_ERROR_TEXT, type GameOutcome, type SettingsOutcome } from './errors';
+import { syncClock } from './clock';
 import { GameScreen } from './GameScreen';
 import { HomeScreen } from './HomeScreen';
 import { LobbyScreen } from './LobbyScreen';
@@ -25,7 +26,10 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const onConnect = () => setConnected(true);
+    const onConnect = () => {
+      setConnected(true);
+      void syncClock(() => socket.timeout(3000).emitWithAck('clock:sync'));
+    };
     const onDisconnect = () => {
       setConnected(false);
       // The server drops us from the room on disconnect (reconnect comes in Stage 2).
@@ -40,6 +44,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('room:state', onState);
+    if (socket.connected) onConnect();
     return () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);

@@ -300,3 +300,58 @@ button:disabled {
   font-size: 0.9rem;
   text-align: left;
 }
+
+/* ---- Round timer ---- */
+.timer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+}
+
+.timer-value {
+  font-size: 2.6rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.timer-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.timer-bar > div {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.25s linear;
+}
+
+.timer.warning .timer-value,
+.timer.up .timer-value {
+  color: var(--danger);
+}
+
+.timer.warning .timer-bar > div,
+.timer.up .timer-bar > div {
+  background: var(--danger);
+}
+
+.timer.up .timer-value {
+  font-size: 1.8rem;
+}
+
+.first-asker {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  text-align: center;
+}
+
+.first-asker.me {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}

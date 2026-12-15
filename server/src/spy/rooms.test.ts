@@ -116,6 +116,9 @@ describe('removePlayer', () => {
 
 describe('during a round', () => {
   const round = {
+    endsAt: 1_800_000_480_000,
+    durationMs: 480_000,
+    firstAskerId: 'c',
     location: 'A1',
     spyId: 'b',
     roles: { a: 'R1', c: 'R2', d: 'R3' },
@@ -150,6 +153,16 @@ describe('during a round', () => {
     expect(toRoomView(playing(), 'b').card).toEqual({ isSpy: true, locations: ['A1', 'A2'] });
   });
 
+  it('shares the timer and the first asker with everyone', () => {
+    for (const viewer of ['a', 'b']) {
+      expect(toRoomView(playing(), viewer).round).toEqual({
+        endsAt: 1_800_000_480_000,
+        durationMs: 480_000,
+        firstAskerId: 'c',
+      });
+    }
+  });
+
   it('marks the phase and keeps the secret out of the public part', () => {
     const view = toRoomView(playing(), 'a');
     expect(view.phase).toBe('playing');
@@ -160,7 +173,7 @@ describe('during a round', () => {
 describe('toRoomView', () => {
   it('has no card and the lobby phase outside a round', () => {
     const view = toRoomView(roomWith(alice, bob), 'a');
-    expect(view).toMatchObject({ phase: 'lobby', roundNumber: 0, card: null });
+    expect(view).toMatchObject({ phase: 'lobby', roundNumber: 0, round: null, card: null });
   });
 
   it('marks the host', () => {

@@ -74,7 +74,7 @@ describe('updateSettings', () => {
   it('refuses changes during a round', () => {
     const room: Room = {
       ...lobby(),
-      round: { location: 'A1', spyId: 'guest', roles: { host: 'R1' }, locations: ['A1'] },
+      round: { endsAt: 1, durationMs: 1, firstAskerId: 'host', location: 'A1', spyId: 'guest', roles: { host: 'R1' }, locations: ['A1'] },
     };
     expect(updateSettings(room, 'host', { roundMinutes: 6 }, testCatalog)).toEqual({
       ok: false,

@@ -15,6 +15,8 @@ function lobbyWith(count: number, settings = defaultSettings(testCatalog)): Room
   return room;
 }
 
+const NOW = 1_800_000_000_000;
+
 /** Deterministic "random" numbers for repeatable tests. */
 function seeded(seed = 1): () => number {
   return () => {
@@ -54,21 +56,21 @@ describe('dealRoles', () => {
 
 describe('startRound', () => {
   it('needs at least 3 players', () => {
-    expect(startRound(lobbyWith(2), 'p0', testCatalog)).toEqual({ ok: false, error: 'NOT_ENOUGH_PLAYERS' });
+    expect(startRound(lobbyWith(2), 'p0', testCatalog, NOW)).toEqual({ ok: false, error: 'NOT_ENOUGH_PLAYERS' });
   });
 
   it('is for the host only', () => {
-    expect(startRound(lobbyWith(3), 'p1', testCatalog)).toEqual({ ok: false, error: 'NOT_HOST' });
+    expect(startRound(lobbyWith(3), 'p1', testCatalog, NOW)).toEqual({ ok: false, error: 'NOT_HOST' });
   });
 
   it('refuses to start a second round at the same time', () => {
-    const started = startRound(lobbyWith(3), 'p0', testCatalog);
+    const started = startRound(lobbyWith(3), 'p0', testCatalog, NOW);
     if (!started.ok) throw new Error(started.error);
-    expect(startRound(started.room, 'p0', testCatalog)).toEqual({ ok: false, error: 'GAME_IN_PROGRESS' });
+    expect(startRound(started.room, 'p0', testCatalog, NOW)).toEqual({ ok: false, error: 'GAME_IN_PROGRESS' });
   });
 
   it.each([3, 7, MAX_PLAYERS])('deals one spy and a role to everyone else (%i players)', (count) => {
-    const result = startRound(lobbyWith(count), 'p0', testCatalog, seeded(count));
+    const result = startRound(lobbyWith(count), 'p0', testCatalog, NOW, seeded(count));
     if (!result.ok) throw new Error(result.error);
     const { round, players, roundNumber } = result.room;
 
@@ -82,7 +84,7 @@ describe('startRound', () => {
   it('picks the location and roles only from the chosen sets', () => {
     const room = lobbyWith(4, { roundMinutes: 8, locationSetIds: ['beta'] });
     for (let seed = 1; seed <= 20; seed++) {
-      const result = startRound(room, 'p0', testCatalog, seeded(seed));
+      const result = startRound(room, 'p0', testCatalog, NOW, seeded(seed));
       if (!result.ok) throw new Error(result.error);
       expect(result.room.round?.location).toBe('B1');
       expect(result.room.round?.locations).toEqual(['B1']);
@@ -91,23 +93,49 @@ describe('startRound', () => {
 
   it('gives the spy every location of the chosen sets, sorted', () => {
     const room = lobbyWith(3, { roundMinutes: 8, locationSetIds: ['alpha', 'gamma'] });
-    const result = startRound(room, 'p0', testCatalog, seeded());
+    const result = startRound(room, 'p0', testCatalog, NOW, seeded());
     expect(result.ok && result.room.round?.locations).toEqual(['A1', 'A2', 'G1']);
   });
 
   it('sometimes makes the host the spy too', () => {
     const spies = new Set<string>();
     for (let seed = 1; seed <= 50; seed++) {
-      const result = startRound(lobbyWith(3), 'p0', testCatalog, seeded(seed));
+      const result = startRound(lobbyWith(3), 'p0', testCatalog, NOW, seeded(seed));
       if (result.ok) spies.add(result.room.round!.spyId);
     }
     expect(spies).toEqual(new Set(['p0', 'p1', 'p2']));
   });
 });
 
+describe('round timer and first asker', () => {
+  it.each([6, 8, 10] as const)('ends %i minutes after the start', (minutes) => {
+    const room = lobbyWith(3, { roundMinutes: minutes, locationSetIds: ['alpha'] });
+    const result = startRound(room, 'p0', testCatalog, NOW, seeded());
+    if (!result.ok) throw new Error(result.error);
+    expect(result.room.round).toMatchObject({
+      endsAt: NOW + minutes * 60_000,
+      durationMs: minutes * 60_000,
+    });
+  });
+
+  it('picks the first asker among the players, the spy included', () => {
+    const askers = new Set<string>();
+    let spyAskedFirst = false;
+    for (let seed = 1; seed <= 60; seed++) {
+      const result = startRound(lobbyWith(3), 'p0', testCatalog, NOW, seeded(seed));
+      if (!result.ok) throw new Error(result.error);
+      const { firstAskerId, spyId } = result.room.round!;
+      askers.add(firstAskerId);
+      if (firstAskerId === spyId) spyAskedFirst = true;
+    }
+    expect(askers).toEqual(new Set(['p0', 'p1', 'p2']));
+    expect(spyAskedFirst).toBe(true);
+  });
+});
+
 describe('endRound', () => {
   it('lets the host go back to the lobby', () => {
-    const started = startRound(lobbyWith(3), 'p0', testCatalog);
+    const started = startRound(lobbyWith(3), 'p0', testCatalog, NOW);
     if (!started.ok) throw new Error(started.error);
     const ended = endRound(started.room, 'p0');
     expect(ended.ok && ended.room.round).toBeNull();
@@ -115,7 +143,7 @@ describe('endRound', () => {
   });
 
   it('is for the host only', () => {
-    const started = startRound(lobbyWith(3), 'p0', testCatalog);
+    const started = startRound(lobbyWith(3), 'p0', testCatalog, NOW);
     if (!started.ok) throw new Error(started.error);
     expect(endRound(started.room, 'p1')).toEqual({ ok: false, error: 'NOT_HOST' });
   });

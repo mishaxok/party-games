@@ -49,6 +49,15 @@ export type Card =
 
 export type RoomPhase = 'lobby' | 'playing';
 
+/** Public facts about the round in progress: the same for every player. */
+export interface RoundInfo {
+  /** Server time (ms since epoch) when the round's time runs out. */
+  endsAt: number;
+  durationMs: number;
+  /** The player who asks the first question. */
+  firstAskerId: string;
+}
+
 /**
  * Room state as one player sees it. The server sends every player their own
  * copy: identical except for `card`.
@@ -61,6 +70,8 @@ export interface RoomView {
   phase: RoomPhase;
   /** Rounds started in this room so far (1 for the first round). */
   roundNumber: number;
+  /** Null while in the lobby. */
+  round: RoundInfo | null;
   /** Your card while a round is on, otherwise null. */
   card: Card | null;
 }
@@ -104,6 +115,8 @@ export interface SpyClientToServerEvents {
   'game:start': (ack: (result: GameActionResult) => void) => void;
   /** Host only: stop the round and go back to the lobby. */
   'game:end': (ack: (result: GameActionResult) => void) => void;
+  /** Asks for the server's clock (ms since epoch), to show timers in server time. */
+  'clock:sync': (ack: (serverTime: number) => void) => void;
 }
 
 /** Events the server sends to the client. */

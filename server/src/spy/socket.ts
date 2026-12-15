@@ -133,12 +133,16 @@ export function registerSpy(io: Server, catalog: LocationCatalog): void {
 
     socket.on('game:start', (ack) => {
       if (typeof ack !== 'function') return;
-      ack(applyToRoom(socket, (room, playerId) => startRound(room, playerId, catalog)));
+      ack(applyToRoom(socket, (room, playerId) => startRound(room, playerId, catalog, Date.now())));
     });
 
     socket.on('game:end', (ack) => {
       if (typeof ack !== 'function') return;
       ack(applyToRoom(socket, endRound));
+    });
+
+    socket.on('clock:sync', (ack) => {
+      if (typeof ack === 'function') ack(Date.now());
     });
 
     socket.on('room:leave', () => leave(socket));
