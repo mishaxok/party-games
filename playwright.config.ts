@@ -30,7 +30,8 @@ export default defineConfig({
   ],
   webServer: {
     command: 'node server/dist/index.js',
-    env: { PORT: String(PORT) },
+    // A throwaway in-memory database: every run starts clean.
+    env: { PORT: String(PORT), DB_PATH: ':memory:' },
     url: `http://localhost:${PORT}/health`,
     reuseExistingServer: false,
     timeout: 30_000,

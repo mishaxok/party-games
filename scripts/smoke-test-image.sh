@@ -9,12 +9,14 @@ PORT="${SMOKE_PORT:-3999}"
 
 cleanup() {
   docker logs "$NAME" 2>&1 | sed 's/^/  [container] /' || true
-  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  docker rm -f --volumes "$NAME" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
+# A throwaway volume for the database, like party-data in compose.yaml (removed with the container).
 docker run -d --name "$NAME" --read-only --cap-drop ALL \
-  --security-opt no-new-privileges:true -p "127.0.0.1:$PORT:3000" "$IMAGE" >/dev/null
+  --security-opt no-new-privileges:true --mount type=volume,dst=/app/data \
+  -p "127.0.0.1:$PORT:3000" "$IMAGE" >/dev/null
 
 echo "Waiting for the server…"
 # Right after start Docker may accept and then drop connections: just retry for a while.
@@ -24,6 +26,10 @@ for _ in $(seq 30); do
 done
 curl -fsS "http://127.0.0.1:$PORT/health" | grep -q '"ok":true'
 echo "  /health ok"
+
+curl -fsS "http://127.0.0.1:$PORT/health" | grep -q '"db":true'
+docker exec "$NAME" test -s /app/data/party.db
+echo "  database created on the volume"
 
 curl -fsS "http://127.0.0.1:$PORT/spy" | grep -q '<div id="root">'
 echo "  /spy serves the app"

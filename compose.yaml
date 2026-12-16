@@ -10,6 +10,9 @@ services:
     networks:
       - proxy
     read_only: true
+    # The only writable folder: the SQLite database survives restarts and new images.
+    volumes:
+      - party-data:/app/data
     cap_drop:
       - ALL
     security_opt:
@@ -18,3 +21,6 @@ services:
 networks:
   proxy:
     external: true
+
+volumes:
+  party-data:

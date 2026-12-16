@@ -1,10 +1,13 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { Server } from 'socket.io';
+import { isDatabaseOk, type Database } from './db/database.js';
 import type { LocationCatalog } from './spy/content.js';
 import { registerSpy, type SpyStats } from './spy/socket.js';
 import { serveStatic } from './static.js';
 
 export interface AppOptions {
+  /** Open, migrated database (see db/database.ts). */
+  db: Database;
   /** Locations of the "Spy" game (content/spy/locations.ru.json). */
   spyCatalog: LocationCatalog;
   /** Folder with the built frontend (web/dist). Without it only the API works. */
@@ -19,11 +22,13 @@ async function handleHttp(
   options: AppOptions,
   spy: SpyStats,
 ): Promise<void> {
-  // Liveness probe for the Docker healthcheck and Uptime Kuma.
-  // `rooms` lets scripts/deploy.sh wait until nobody is playing (a restart wipes rooms).
+  // Liveness probe for the Docker healthcheck and Uptime Kuma: 503 if the database is gone.
+  // `rooms` lets scripts/deploy.sh wait until nobody is playing (a restart wipes rooms);
+  // it moves to the internal port in stage 4 ("Internal port", #11).
   if (req.method === 'GET' && req.url === '/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ ok: true, rooms: spy.rooms() }));
+    const db = isDatabaseOk(options.db);
+    res.writeHead(db ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ ok: db, db, rooms: spy.rooms() }));
     return;
   }
 

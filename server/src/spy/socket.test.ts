@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
 import type { RoomView, SpyClientToServerEvents, SpyServerToClientEvents } from '@party/shared';
 import { createApp } from '../app.js';
+import { openDatabase } from '../db/database.js';
 import { testCatalog } from './catalog.fixture.js';
 
 type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;
@@ -17,7 +18,7 @@ describe('spy rooms over Socket.IO', () => {
   const clients: Client[] = [];
 
   beforeEach(async () => {
-    app = createApp({ spyCatalog: testCatalog, reconnectGraceMs: GRACE_MS });
+    app = createApp({ db: openDatabase(':memory:'), spyCatalog: testCatalog, reconnectGraceMs: GRACE_MS });
     await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
     const { port } = app.httpServer.address() as AddressInfo;
     url = `http://localhost:${port}/spy`;

@@ -23,7 +23,7 @@ RUN npm ci --omit=dev --workspace=server
 
 # ---- 3. runtime: small image, no compilers, no dev tools, not root ----
 FROM node:26-slim
-ENV NODE_ENV=production PORT=3000
+ENV NODE_ENV=production PORT=3000 DB_PATH=/app/data/party.db
 WORKDIR /app
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./
@@ -33,6 +33,9 @@ COPY --from=build /app/server/package.json ./server/
 COPY --from=build /app/server/dist ./server/dist
 COPY --from=build /app/web/dist ./web/dist
 COPY --from=build /app/content ./content
+# The only writable place: the database folder, mounted as a volume (compose.yaml).
+# Created here and owned by "node", so a fresh volume starts with the right owner.
+RUN mkdir -p /app/data && chown node:node /app/data
 # The "node" user exists in the official image; files stay owned by root (read-only for the app).
 USER node
 EXPOSE 3000

@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
+import { openDatabase, schemaVersion } from './db/database.js';
 import { loadLocationCatalog } from './spy/content.js';
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -11,7 +12,14 @@ const STATIC_DIR =
 const CONTENT_DIR =
   process.env.CONTENT_DIR ?? fileURLToPath(new URL('../../content', import.meta.url));
 
+// SQLite file: data/party.db in the repo, /app/data/party.db on the Docker volume.
+// A broken database or a failed migration stops the server right here, before it serves anyone.
+const DB_PATH = process.env.DB_PATH ?? fileURLToPath(new URL('../../data/party.db', import.meta.url));
+const db = openDatabase(DB_PATH);
+console.log(`Database ${DB_PATH} at schema version ${schemaVersion(db)}`);
+
 const { httpServer, io } = createApp({
+  db,
   spyCatalog: loadLocationCatalog(`${CONTENT_DIR}/spy/locations.ru.json`),
   staticDir: STATIC_DIR,
 });
@@ -26,6 +34,9 @@ httpServer.listen(PORT, () => {
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     console.log(`${signal} received, shutting down`);
-    void io.close(() => process.exit(0));
+    void io.close(() => {
+      db.close();
+      process.exit(0);
+    });
   });
 }
