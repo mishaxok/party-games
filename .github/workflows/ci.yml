@@ -1,5 +1,5 @@
 # Checks every pull request (and every push to main): types, tests, build,
-# and that the Docker image builds and actually starts.
+# a full round in real browsers (E2E), and that the Docker image builds and actually starts.
 # On main the tested image is then published to GHCR; the server pulls it
 # by itself (scripts/deploy.sh, run by a systemd timer).
 name: CI
@@ -44,10 +44,46 @@ jobs:
       - name: Build
         run: npm run build
 
+  e2e:
+    name: E2E (Playwright)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      - name: Four players play a round
+        run: npm run e2e
+
+      # Screenshots and a step-by-step trace of what went wrong.
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
   docker:
     name: Docker image
-    # Publish only what passed typecheck and tests.
-    needs: check
+    # Publish only what passed typecheck, tests and the end-to-end round.
+    needs: [check, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

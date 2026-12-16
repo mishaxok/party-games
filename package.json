@@ -16,9 +16,11 @@
     "start": "npm run start -w server",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -b && tsc -p server/tsconfig.test.json && tsc -p web"
+    "typecheck": "tsc -b && tsc -p server/tsconfig.test.json && tsc -p web && tsc -p e2e",
+    "e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "concurrently": "^10.1.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

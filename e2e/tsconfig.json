@@ -1,0 +1,12 @@
+{
+  // Type-checks the end-to-end tests and playwright.config.ts (Playwright runs them itself).
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": [".", "../playwright.config.ts"]
+}
