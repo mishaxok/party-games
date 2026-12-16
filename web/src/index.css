@@ -535,3 +535,78 @@ button:disabled {
 .action-bar .hint {
   margin-top: 0;
 }
+
+/* ---- "?" and the how-to-play screen ---- */
+.help-btn {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 5;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background: Canvas;
+  font-weight: 700;
+}
+
+.icon-btn {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  font-size: 1.2rem;
+}
+
+.how-to-play-body {
+  min-height: 100dvh;
+  justify-content: center;
+  /* Swipes turn the cards; vertical scrolling still works. */
+  touch-action: pan-y;
+}
+
+.how-to-play-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.how-to-play-card {
+  align-items: center;
+  min-height: 300px;
+  justify-content: center;
+  text-align: center;
+}
+
+.how-to-play-card h3 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.how-to-play-icon {
+  font-size: 3.5rem;
+  line-height: 1;
+}
+
+.how-to-play-nav {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 8px;
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.dot.active {
+  background: var(--accent);
+}

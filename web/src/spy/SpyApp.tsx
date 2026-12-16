@@ -12,8 +12,10 @@ import { ROOM_ERROR_TEXT, type SettingsOutcome } from './errors';
 import { syncClock } from './clock';
 import { GameScreen } from './GameScreen';
 import { HomeScreen } from './HomeScreen';
+import { HowToPlay } from './HowToPlay';
 import { LobbyScreen } from './LobbyScreen';
 import { ResultsScreen } from './ResultsScreen';
+import { hasSeenHowToPlay, markHowToPlaySeen, SPY_RULES } from './rules';
 import { clearSession, loadSession, saveSession, shouldResume } from './session';
 import { socket } from './socket';
 import { useWakeLock } from './useWakeLock';
@@ -30,6 +32,8 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
   const [resumingCode, setResumingCode] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // The rules open by themselves on the very first visit, later only with the "?" button.
+  const [showRules, setShowRules] = useState(() => !hasSeenHowToPlay());
 
   // Socket handlers are set up once, so they read fresh values through refs.
   /** The invite in the address bar matters only for the first connection. */
@@ -138,6 +142,11 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     }
   }
 
+  function closeRules() {
+    markHowToPlaySeen();
+    setShowRules(false);
+  }
+
   function leave() {
     socket.emit('room:leave');
     clearSession();
@@ -185,6 +194,11 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
       <fieldset className="screen" disabled={!connected}>
         {screen}
       </fieldset>
+      {/* Outside the fieldset: the rules open even without a connection. */}
+      <button type="button" className="help-btn" aria-label="Как играть" onClick={() => setShowRules(true)}>
+        ?
+      </button>
+      {showRules && <HowToPlay cards={SPY_RULES} onClose={closeRules} />}
     </main>
   );
 }

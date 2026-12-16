@@ -25,6 +25,25 @@ async function openPhone(browser: Browser, name: string): Promise<Phone> {
   return { name, page, frames };
 }
 
+const rules = (page: Page) => page.getByRole('dialog', { name: 'Как играть' });
+
+/** A first visit opens the rules by themselves; read them to the end and close. */
+async function readRules(page: Page) {
+  await expect(rules(page)).toBeVisible();
+  while (await page.getByRole('button', { name: 'Дальше' }).isVisible()) {
+    await page.getByRole('button', { name: 'Дальше' }).click();
+  }
+  await page.getByRole('button', { name: 'Понятно, играем!' }).click();
+  await expect(rules(page)).toBeHidden();
+}
+
+/** Close the rules right away with ✕. */
+async function skipRules(page: Page) {
+  await expect(rules(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Закрыть' }).click();
+  await expect(rules(page)).toBeHidden();
+}
+
 async function typeName(page: Page, name: string) {
   await page.getByLabel('Твоё имя').fill(name);
 }
@@ -56,6 +75,7 @@ test('four players play a full round: civilians catch the spy', async ({ browser
 
   // 1. The host creates a room; the address bar becomes the invite link.
   await host.page.goto('/spy');
+  await readRules(host.page);
   await typeName(host.page, host.name);
   await host.page.getByRole('button', { name: 'Создать комнату' }).click();
   await expect(host.page).toHaveURL(/\/spy\/[A-Z]{4}$/);
@@ -64,6 +84,7 @@ test('four players play a full round: civilians catch the spy', async ({ browser
   // 2. Friends open the link, type their names and join.
   for (const guest of guests) {
     await guest.page.goto(inviteLink);
+    await skipRules(guest.page);
     await typeName(guest.page, guest.name);
     await guest.page.getByRole('button', { name: 'Войти в комнату' }).click();
     await expect(guest.page.getByRole('button', { name: 'Поделиться ссылкой' })).toBeVisible(); // in the lobby
@@ -74,6 +95,13 @@ test('four players play a full round: civilians catch the spy', async ({ browser
   for (const guest of guests) {
     await expect(guest.page.getByText('Ждём, пока хост начнёт раунд')).toBeVisible();
   }
+  // The rules don't come back by themselves, but "?" opens them any time.
+  const guestPage = guests[0]!.page;
+  await guestPage.reload();
+  await expect(guestPage.getByRole('button', { name: 'Поделиться ссылкой' })).toBeVisible();
+  await expect(rules(guestPage)).toBeHidden();
+  await guestPage.getByRole('button', { name: 'Как играть' }).click();
+  await skipRules(guestPage);
 
   // 3. The host starts the round: everyone gets a hidden card.
   await host.page.getByRole('button', { name: 'Начать раунд' }).click();
