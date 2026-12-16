@@ -32,6 +32,12 @@ report_to_kuma() {
 }
 trap report_to_kuma EXIT
 
+# Wait while a deploy or a restore is busy with the container.
+if ! take_lock 600; then
+  log "another job held the lock for 10 minutes"
+  exit 1
+fi
+
 # Runs a bit of JS with node:sqlite inside the container (the image has node, not sqlite3).
 in_container() {
   docker exec "$CONTAINER" node -e "const { DatabaseSync } = require('node:sqlite'); $1"

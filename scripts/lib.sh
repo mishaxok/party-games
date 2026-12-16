@@ -16,3 +16,14 @@ kuma_push() {
     echo "could not report to Uptime Kuma" >&2
   return 0
 }
+
+# take_lock <seconds-to-wait>
+# Only one of deploy.sh / backup.sh / restore.sh may touch the container at a time
+# (a deploy must not start the container in the middle of a restore).
+# Returns non-zero if the lock is still busy after waiting. Released when the script exits.
+LOCK_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/party-deploy/lock"
+take_lock() {
+  mkdir -p "$(dirname "$LOCK_FILE")"
+  exec 9>"$LOCK_FILE"
+  flock -w "$1" 9
+}

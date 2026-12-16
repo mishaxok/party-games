@@ -39,6 +39,12 @@ report_to_kuma() {
 }
 trap report_to_kuma EXIT
 
+# A backup or a restore is busy with the container: skip this run, the timer comes back in 5 min.
+if ! take_lock 0; then
+  STATUS_MSG="skipped: a backup or restore is running"
+  exit 0
+fi
+
 # Both print "none" when there is no such image/container
 # (docker prints an empty line even when it fails, so don't just `|| echo none`).
 image_id() {
