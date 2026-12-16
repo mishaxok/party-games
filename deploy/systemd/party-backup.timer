@@ -1,0 +1,11 @@
+# Every day at 04:00 (see party-backup.service). Persistent: if the server was off
+# at 04:00, the backup runs right after it starts.
+[Unit]
+Description=Party Games: daily database backup
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

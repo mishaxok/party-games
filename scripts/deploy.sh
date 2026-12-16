@@ -17,11 +17,11 @@ STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/party-deploy"
 BAD_IMAGE_FILE="$STATE_DIR/bad-image"
 # Push monitor token from Uptime Kuma; set in ~/.config/party-deploy/env (not in git).
 KUMA_PUSH_TOKEN="${KUMA_PUSH_TOKEN:-}"
-KUMA_CONTAINER="${KUMA_CONTAINER:-uptime-kuma}"
 FORCE=false
 [ "${1:-}" = "--force" ] && FORCE=true
 
 cd "$(dirname "$0")/.."
+. scripts/lib.sh
 mkdir -p "$STATE_DIR"
 
 STATUS_MSG="up to date"
@@ -31,16 +31,10 @@ log() {
   STATUS_MSG="$*"
 }
 
-# Kuma is not on our network, so ask its own curl to call its push API on localhost.
 report_to_kuma() {
   local code=$? status=up
   if [ $code -ne 0 ] || ! $DEPLOY_OK; then status=down; fi
-  if [ -n "$KUMA_PUSH_TOKEN" ]; then
-    docker exec "$KUMA_CONTAINER" curl -fsS -o /dev/null -G \
-      --data-urlencode "status=$status" --data-urlencode "msg=$STATUS_MSG" \
-      "http://localhost:3001/api/push/$KUMA_PUSH_TOKEN" 2>/dev/null ||
-      echo "[deploy] could not report to Uptime Kuma"
-  fi
+  kuma_push "$KUMA_PUSH_TOKEN" "$status" "$STATUS_MSG"
   exit $code
 }
 trap report_to_kuma EXIT

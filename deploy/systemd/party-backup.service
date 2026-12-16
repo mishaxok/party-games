@@ -1,0 +1,13 @@
+# Runs scripts/backup.sh once; started by party-backup.timer.
+# A user unit: lives in ~/.config/systemd/user, runs as you (in the docker group), not root.
+[Unit]
+Description=Party Games: back up the SQLite database
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/party-games
+# Optional secrets (KUMA_BACKUP_PUSH_TOKEN=...); "-" = fine if the file does not exist.
+EnvironmentFile=-%h/.config/party-deploy/env
+ExecStart=%h/projects/party-games/scripts/backup.sh
