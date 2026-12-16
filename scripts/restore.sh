@@ -59,9 +59,8 @@ log "backup checked: integrity ok, schema version ${check#ok v}"
 
 # --- 2. is anyone playing? ---
 if ! $FORCE; then
-  rooms=$(docker exec "$CONTAINER" node -e \
-    "fetch('http://localhost:3000/health').then(r => r.json()).then(j => console.log(j.rooms ?? 0))" 2>/dev/null || echo 0)
-  [ "$rooms" -eq 0 ] || die "$rooms room(s) are open: a restart wipes them (use --force to restore anyway)"
+  rooms=$(party_rooms "$CONTAINER")
+  [ "${rooms:-0}" -eq 0 ] || die "$rooms room(s) are open: a restart wipes them (use --force to restore anyway)"
 fi
 
 if ! $YES; then

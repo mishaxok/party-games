@@ -1,9 +1,12 @@
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { openDatabase, schemaVersion } from './db/database.js';
+import { createInternalServer } from './internal.js';
 import { loadLocationCatalog } from './spy/content.js';
 
 const PORT = Number(process.env.PORT ?? 3000);
+// Not published through Cloudflare: /status for scripts/deploy.sh (and /metrics later).
+const INTERNAL_PORT = Number(process.env.INTERNAL_PORT ?? 9300);
 // server/dist/index.js (or server/src/index.ts) -> ../../web/dist
 const STATIC_DIR =
   process.env.STATIC_DIR ?? fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -18,7 +21,7 @@ const DB_PATH = process.env.DB_PATH ?? fileURLToPath(new URL('../../data/party.d
 const db = openDatabase(DB_PATH);
 console.log(`Database ${DB_PATH} at schema version ${schemaVersion(db)}`);
 
-const { httpServer, io } = createApp({
+const { httpServer, io, spy } = createApp({
   db,
   spyCatalog: loadLocationCatalog(`${CONTENT_DIR}/spy/locations.ru.json`),
   staticDir: STATIC_DIR,
@@ -29,11 +32,17 @@ httpServer.listen(PORT, () => {
   console.log(`Server listening on port ${PORT} (all interfaces)`);
 });
 
+const internalServer = createInternalServer(spy);
+internalServer.listen(INTERNAL_PORT, () => {
+  console.log(`Internal status on port ${INTERNAL_PORT}`);
+});
+
 // `docker stop` sends SIGTERM: close connections and exit right away
 // instead of being killed after a 10 s timeout.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     console.log(`${signal} received, shutting down`);
+    internalServer.close();
     void io.close(() => {
       db.close();
       process.exit(0);

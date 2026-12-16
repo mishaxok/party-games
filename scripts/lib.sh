@@ -27,3 +27,18 @@ take_lock() {
   exec 9>"$LOCK_FILE"
   flock -w "$1" 9
 }
+
+# party_rooms <container>
+# Prints how many rooms are open on the server (a restart wipes them), or nothing if it
+# does not answer. Asks the internal port (/status). Images from before the internal port
+# (until 2026-12) reported `rooms` in the public /health: used as a fallback so the first
+# deploy of the new image still waits for players.
+party_rooms() {
+  docker exec "$1" node -e "
+    const get = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject()));
+    get('http://localhost:' + (process.env.INTERNAL_PORT || 9300) + '/status')
+      .catch(() => get('http://localhost:3000/health'))
+      .then((j) => { if (typeof j.rooms === 'number') console.log(j.rooms); })
+      .catch(() => {});
+  " 2>/dev/null || true
+}

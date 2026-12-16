@@ -23,6 +23,7 @@ import {
   newPlayer,
   normalizeName,
   normalizeRoomCode,
+  phaseOf,
   removePlayer,
   setConnected,
   toRoomView,
@@ -55,6 +56,10 @@ function asString(value: unknown): string {
 export interface SpyStats {
   /** Rooms that still exist (empty rooms are removed). */
   rooms: () => number;
+  /** Rooms where a round is being played right now. */
+  roundsInProgress: () => number;
+  /** Players with a live connection (a player who lost connection keeps their place, but isn't counted). */
+  playersOnline: () => number;
 }
 
 export function registerSpy(
@@ -261,5 +266,10 @@ export function registerSpy(
     });
   });
 
-  return { rooms: () => rooms.size };
+  return {
+    rooms: () => rooms.size,
+    roundsInProgress: () => [...rooms.values()].filter((r) => phaseOf(r) === 'playing').length,
+    playersOnline: () =>
+      [...rooms.values()].reduce((sum, r) => sum + r.players.filter((p) => p.connected).length, 0),
+  };
 }

@@ -28,6 +28,16 @@ curl -fsS "http://127.0.0.1:$PORT/health" | grep -q '"ok":true'
 echo "  /health ok"
 
 curl -fsS "http://127.0.0.1:$PORT/health" | grep -q '"db":true'
+if curl -fsS "http://127.0.0.1:$PORT/health" | grep -q '"rooms"'; then
+  echo "public /health must not show room counts"
+  exit 1
+fi
+echo "  /health is public-safe"
+
+docker exec "$NAME" node -e \
+  "fetch('http://localhost:9300/status').then(r => r.json()).then(j => process.exit(j.rooms === 0 ? 0 : 1))"
+echo "  internal /status answers on 9300"
+
 docker exec "$NAME" test -s /app/data/party.db
 echo "  database created on the volume"
 

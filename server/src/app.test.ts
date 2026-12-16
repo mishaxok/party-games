@@ -27,10 +27,10 @@ describe('server app', () => {
     expect(res.status).toBe(404);
   });
 
-  it('GET /health returns ok, the database state and the number of rooms', async () => {
+  it('GET /health returns ok and the database state', async () => {
     const res = await fetch(`${baseUrl}/health`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, db: true, rooms: 0 });
+    expect(await res.json()).toEqual({ ok: true, db: true });
   });
 
   it('GET /health answers 503 when the database is gone', async () => {
@@ -42,18 +42,18 @@ describe('server app', () => {
     try {
       const res = await fetch(`http://localhost:${port}/health`);
       expect(res.status).toBe(503);
-      expect(await res.json()).toEqual({ ok: false, db: false, rooms: 0 });
+      expect(await res.json()).toEqual({ ok: false, db: false });
     } finally {
       await broken.io.close();
     }
   });
 
-  it('GET /health counts open rooms (deploy waits for zero)', async () => {
+  it('GET /health is public: it says nothing about rooms, even when there are some', async () => {
     const client = connect(`${baseUrl}${SPY_NAMESPACE}`, { transports: ['websocket'] });
     try {
       await client.emitWithAck('room:create', { name: 'Host' });
       const res = await fetch(`${baseUrl}/health`);
-      expect(await res.json()).toEqual({ ok: true, db: true, rooms: 1 });
+      expect(await res.json()).toEqual({ ok: true, db: true });
     } finally {
       client.disconnect();
     }

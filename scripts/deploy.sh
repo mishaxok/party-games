@@ -116,7 +116,7 @@ fi
 
 # --- 3. is anyone playing? ---
 if [ "$current" != none ] && ! $FORCE; then
-  rooms=$(health | sed -n 's/.*"rooms":\([0-9]*\).*/\1/p')
+  rooms=$(party_rooms "$CONTAINER")
   if [ -n "$rooms" ] && [ "$rooms" -gt 0 ]; then
     log "new image is ready, but $rooms room(s) are open: will try again later"
     exit 0

@@ -23,7 +23,7 @@ RUN npm ci --omit=dev --workspace=server
 
 # ---- 3. runtime: small image, no compilers, no dev tools, not root ----
 FROM node:26-slim
-ENV NODE_ENV=production PORT=3000 DB_PATH=/app/data/party.db
+ENV NODE_ENV=production PORT=3000 INTERNAL_PORT=9300 DB_PATH=/app/data/party.db
 WORKDIR /app
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./
@@ -38,7 +38,8 @@ COPY --from=build /app/content ./content
 RUN mkdir -p /app/data && chown node:node /app/data
 # The "node" user exists in the official image; files stay owned by root (read-only for the app).
 USER node
-EXPOSE 3000
+# 3000: the site (through Cloudflare). 9300: internal status, never published.
+EXPOSE 3000 9300
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD ["node", "-e", "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "server/dist/index.js"]
