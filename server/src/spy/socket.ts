@@ -62,11 +62,16 @@ export interface SpyStats {
   playersOnline: () => number;
 }
 
+export interface SpyGame extends SpyStats {
+  /** Tells every connected phone that the server is about to stop (SIGTERM, a deploy). */
+  announceRestart: () => void;
+}
+
 export function registerSpy(
   io: Server,
   catalog: LocationCatalog,
   options: SpyOptions = {},
-): SpyStats {
+): SpyGame {
   const nsp = io.of(SPY_NAMESPACE) as unknown as SpyNamespace;
   const graceMs = options.reconnectGraceMs ?? RECONNECT_GRACE_MS;
   const rooms = new Map<string, Room>();
@@ -267,6 +272,7 @@ export function registerSpy(
   });
 
   return {
+    announceRestart: () => void nsp.emit('server:restarting'),
     rooms: () => rooms.size,
     roundsInProgress: () => [...rooms.values()].filter((r) => phaseOf(r) === 'playing').length,
     playersOnline: () =>

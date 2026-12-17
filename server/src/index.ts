@@ -37,15 +37,25 @@ internalServer.listen(INTERNAL_PORT, () => {
   console.log(`Internal status on port ${INTERNAL_PORT}`);
 });
 
-// `docker stop` sends SIGTERM: close connections and exit right away
-// instead of being killed after a 10 s timeout.
+// How long players get to see "the server is updating" before the connection drops.
+const SHUTDOWN_NOTICE_MS = Number(process.env.SHUTDOWN_NOTICE_MS ?? 2000);
+
+// `docker stop` sends SIGTERM and kills the process 10 s later: warn the phones,
+// give the message a moment to arrive, then close everything and exit.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
-    console.log(`${signal} received, shutting down`);
+    const online = spy.playersOnline();
+    console.log(`${signal} received, shutting down (${online} player(s) online)`);
+    spy.announceRestart();
     internalServer.close();
-    void io.close(() => {
-      db.close();
-      process.exit(0);
-    });
+    // Nobody to warn (e.g. `npm run dev` reloading): don't wait.
+    setTimeout(
+      () =>
+        void io.close(() => {
+          db.close();
+          process.exit(0);
+        }),
+      online > 0 ? SHUTDOWN_NOTICE_MS : 0,
+    );
   });
 }

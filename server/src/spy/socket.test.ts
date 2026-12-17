@@ -368,4 +368,20 @@ describe('spy rooms over Socket.IO', () => {
       expect(await newClient().emitWithAck('room:resume', saved)).toEqual({ ok: false, error: 'SESSION_NOT_FOUND' });
     });
   });
+
+  it('warns every connected phone before the server stops', async () => {
+    const host = newClient();
+    const created = await host.emitWithAck('room:create', { name: 'Аня' });
+    if (!created.ok) throw new Error(created.error);
+    const lobbyGuest = newClient();
+    const onHome = newClient(); // not in a room yet: still told
+    await lobbyGuest.emitWithAck('room:join', { code: created.room.code, name: 'Борис' });
+    await new Promise((resolve) => onHome.connected ? resolve(null) : onHome.once('connect', () => resolve(null)));
+
+    const warned = [host, lobbyGuest, onHome].map(
+      (c) => new Promise<void>((resolve) => c.once('server:restarting', () => resolve())),
+    );
+    app.spy.announceRestart();
+    await Promise.all(warned);
+  });
 });

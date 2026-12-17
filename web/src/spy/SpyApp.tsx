@@ -28,6 +28,8 @@ interface Session {
 
 export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
   const [connected, setConnected] = useState(socket.connected);
+  /** The server said it is stopping for an update: explain the coming disconnect. */
+  const [restarting, setRestarting] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [resumingCode, setResumingCode] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -67,6 +69,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
 
     const onConnect = () => {
       setConnected(true);
+      setRestarting(false);
       void syncClock(() => socket.timeout(3000).emitWithAck('clock:sync'));
 
       const saved = loadSession();
@@ -80,6 +83,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     const onDisconnect = () => setConnected(false);
     const onState = (room: RoomView) =>
       setSession((current) => (current && current.room.code === room.code ? { ...current, room } : current));
+    const onRestarting = () => setRestarting(true);
     const onEnded = () => {
       replaced.current = true;
       setSession(null);
@@ -90,12 +94,14 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     socket.on('disconnect', onDisconnect);
     socket.on('room:state', onState);
     socket.on('session:ended', onEnded);
+    socket.on('server:restarting', onRestarting);
     if (socket.connected) onConnect();
     return () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('room:state', onState);
       socket.off('session:ended', onEnded);
+      socket.off('server:restarting', onRestarting);
     };
   }, []);
 
@@ -185,10 +191,16 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
 
   return (
     <main className="app">
-      {!connected && (
-        <p className="banner">
-          {session ? 'Нет связи — переподключаемся, твоё место сохранено… ⏳' : 'Нет связи с сервером… ⏳'}
+      {restarting ? (
+        <p className="banner" role="status">
+          Сервер обновляется — через минуту можно будет играть снова ⏳
         </p>
+      ) : (
+        !connected && (
+          <p className="banner">
+            {session ? 'Нет связи — переподключаемся, твоё место сохранено… ⏳' : 'Нет связи с сервером… ⏳'}
+          </p>
+        )
       )}
       {/* Offline, every button is disabled (the card still opens): actions would be lost anyway. */}
       <fieldset className="screen" disabled={!connected}>

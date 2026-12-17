@@ -191,4 +191,6 @@ export interface SpyServerToClientEvents {
   'room:state': (room: RoomView) => void;
   /** This connection no longer plays: the same player came back from another tab or device. */
   'session:ended': (reason: 'replaced') => void;
+  /** The server is stopping for an update: rooms in memory will be gone, come back in a minute. */
+  'server:restarting': () => void;
 }

@@ -2,7 +2,9 @@
 # Pull-based deploy, run every few minutes by a systemd timer (deploy/systemd/).
 #   1. Pull the newest image from GHCR (CI publishes it after every green push to main).
 #   2. Nothing new → done.
-#   3. Someone is playing → postpone (a restart wipes the rooms kept in memory).
+#   3. Someone is playing → postpone (a restart wipes the rooms kept in memory),
+#      but not forever: after FORCE_AFTER seconds (3 h) of waiting, deploy anyway.
+#      Players get a "server is updating" notice either way (the server sends it on SIGTERM).
 #   4. Restart the container and wait until it answers /health.
 #   5. It does not → roll back to the previous image and never retry that image.
 # Every run ends with a heartbeat to an Uptime Kuma push monitor (if configured),
@@ -15,6 +17,10 @@ CONTAINER=party    # container_name in compose.yaml
 IMAGE="${PARTY_IMAGE:-ghcr.io/mishaxok/party-games:latest}"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/party-deploy"
 BAD_IMAGE_FILE="$STATE_DIR/bad-image"
+# When we started waiting for the rooms to close (unix time); gone when not waiting.
+WAITING_FILE="$STATE_DIR/waiting-since"
+FORCE_AFTER="${FORCE_AFTER:-10800}" # 3 hours
+FORCED=""
 # Push monitor token from Uptime Kuma; set in ~/.config/party-deploy/env (not in git).
 KUMA_PUSH_TOKEN="${KUMA_PUSH_TOKEN:-}"
 FORCE=false
@@ -85,7 +91,7 @@ start() { docker compose up --detach --no-build --quiet-pull "$SERVICE"; }
 # --- 0. keep the running image for a rollback ---
 # The tag "party-games:last-good" keeps it: Docker may delete an image as soon as
 # it loses its last tag (the pull below moves "latest" to the new image).
-LAST_GOOD=party-games:last-good
+LAST_GOOD="${LAST_GOOD_TAG:-party-games:last-good}" # test setups pass their own tag
 current=$(running_image_id)
 if [ "$current" != none ] && [ "$(image_id "$LAST_GOOD")" = none ]; then
   docker tag "$current" "$LAST_GOOD" 2>/dev/null || true
@@ -105,6 +111,7 @@ if [ "$new" = none ]; then
   exit 1
 fi
 if [ "$new" = "$current" ]; then
+  rm -f "$WAITING_FILE"
   STATUS_MSG="up to date: $(revision "$new")"
   exit 0 # up to date: stay quiet, this runs every few minutes
 fi
@@ -118,16 +125,24 @@ fi
 if [ "$current" != none ] && ! $FORCE; then
   rooms=$(party_rooms "$CONTAINER")
   if [ -n "$rooms" ] && [ "$rooms" -gt 0 ]; then
-    log "new image is ready, but $rooms room(s) are open: will try again later"
-    exit 0
+    now=$(date +%s)
+    [ -s "$WAITING_FILE" ] || echo "$now" >"$WAITING_FILE"
+    waited=$((now - $(cat "$WAITING_FILE")))
+    if [ "$waited" -lt "$FORCE_AFTER" ]; then
+      log "new image is ready, but $rooms room(s) are open: will try again later (waiting $((waited / 60)) min)"
+      exit 0
+    fi
+    FORCED=", forced after $((waited / 60)) min of waiting ($rooms room(s) were open)"
+    log "waited $((waited / 60)) min and $rooms room(s) are still open: deploying anyway"
   fi
 fi
+rm -f "$WAITING_FILE"
 
 # --- 4. deploy ---
 log "deploying $IMAGE ($new)"
 start
 if wait_until_healthy; then
-  log "deployed $(revision "$new"), server is healthy"
+  log "deployed $(revision "$new"), server is healthy${FORCED}"
   docker tag "$new" "$LAST_GOOD"
   # Drop our old untagged images (only ours: CI puts this label on them).
   docker image prune --force \
