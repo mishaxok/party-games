@@ -1,4 +1,4 @@
-# Checks every pull request (and every push to main): types, tests, build,
+# Checks every pull request (and every push to main): known vulnerabilities, types, tests, build,
 # a full round in real browsers (E2E), and that the Docker image builds and actually starts.
 # On main the tested image is then published to GHCR; the server pulls it
 # by itself (scripts/deploy.sh, run by a systemd timer).
@@ -34,6 +34,11 @@ jobs:
 
       - name: Install dependencies (exactly as in package-lock.json)
         run: npm ci
+
+      # Fails on known high or critical vulnerabilities in any dependency (dev ones too:
+      # they run in CI and on our machines). Fix: npm audit fix, or wait for Dependabot.
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
 
       - name: Typecheck
         run: npm run typecheck

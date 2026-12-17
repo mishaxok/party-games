@@ -1,0 +1,58 @@
+# Weekly dependency updates as pull requests; CI checks each one like any other PR.
+# Small updates (minor + patch) come as one grouped PR per ecosystem, majors one by one.
+# A new version is offered only 3 days after its release (cooldown): a hijacked
+# package is usually pulled from the registry by then.
+version: 2
+updates:
+  # One lockfile at the root covers all workspaces (shared, server, web).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Kyiv
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Follows the Node.js major in .nvmrc and the Dockerfile: moved by hand, together.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Kyiv
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore(ci)
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # The node base image in the Dockerfile, pinned by digest: every rebuilt
+  # node:26-slim (security fixes in Debian or Node) arrives as a PR.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Kyiv
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore(docker)
+    ignore:
+      # A new Node.js major goes together with .nvmrc and @types/node: by hand.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
