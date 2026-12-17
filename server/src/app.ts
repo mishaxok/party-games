@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { Server } from 'socket.io';
 import { isDatabaseOk, type Database } from './db/database.js';
+import { silentLogger, type Logger } from './logger.js';
 import type { LocationCatalog } from './spy/content.js';
 import { registerSpy } from './spy/socket.js';
 import { serveStatic } from './static.js';
@@ -14,6 +15,8 @@ export interface AppOptions {
   staticDir?: string;
   /** Tests only: how long an offline player keeps their place. */
   reconnectGraceMs?: number;
+  /** Where events and errors go (logger.ts); silent if not given. */
+  log?: Logger;
 }
 
 async function handleHttp(
@@ -45,9 +48,11 @@ async function handleHttp(
 
 /** Builds the HTTP + Socket.IO server without starting to listen. */
 export function createApp(options: AppOptions) {
+  const log = options.log ?? silentLogger;
   const httpServer = createServer((req, res) => {
     handleHttp(req, res, options).catch((error: unknown) => {
-      console.error('HTTP handler failed', error);
+      // The path only, without the query string: it could carry anything.
+      log.error({ err: error, path: req.url?.split('?')[0] }, 'HTTP handler failed');
       if (!res.headersSent) res.writeHead(500);
       res.end();
     });
@@ -55,7 +60,10 @@ export function createApp(options: AppOptions) {
 
   // One Socket.IO server for the whole platform; every game gets its own namespace.
   const io = new Server(httpServer);
-  const spy = registerSpy(io, options.spyCatalog, { reconnectGraceMs: options.reconnectGraceMs });
+  const spy = registerSpy(io, options.spyCatalog, {
+    reconnectGraceMs: options.reconnectGraceMs,
+    log,
+  });
 
   // `spy`: numbers for the internal port (internal.ts).
   return { httpServer, io, spy };

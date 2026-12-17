@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@party/shared": "*",
+    "pino": "^10.4.0",
     "socket.io": "^4.8.4"
   },
   "devDependencies": {

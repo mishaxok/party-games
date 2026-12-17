@@ -1,8 +1,27 @@
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { openDatabase, schemaVersion } from './db/database.js';
+import { MIGRATIONS } from './db/migrations.js';
 import { createInternalServer } from './internal.js';
+import { createLogger } from './logger.js';
 import { loadLocationCatalog } from './spy/content.js';
+
+// JSON lines on stdout (docker logs); readable lines in development (`npm run dev`).
+// LOG_FORMAT=json|pretty overrides; LOG_LEVEL=debug|info|warn|error (default info).
+const log = createLogger({
+  level: process.env.LOG_LEVEL ?? 'info',
+  pretty: (process.env.LOG_FORMAT ?? (process.env.NODE_ENV === 'production' ? 'json' : 'pretty')) === 'pretty',
+});
+
+// A bug that escapes every handler: say what it was, then stop (Docker restarts the container).
+process.on('uncaughtException', (error) => {
+  log.fatal({ err: error }, 'uncaught exception, exiting');
+  process.exit(1);
+});
+process.on('unhandledRejection', (reason) => {
+  log.fatal({ err: reason }, 'unhandled promise rejection, exiting');
+  process.exit(1);
+});
 
 const PORT = Number(process.env.PORT ?? 3000);
 // Not published through Cloudflare: /status for scripts/deploy.sh (and /metrics later).
@@ -19,22 +38,28 @@ const CONTENT_DIR =
 // A broken database or a failed migration stops the server right here, before it serves anyone.
 const DB_PATH = process.env.DB_PATH ?? fileURLToPath(new URL('../../data/party.db', import.meta.url));
 const db = openDatabase(DB_PATH);
-console.log(`Database ${DB_PATH} at schema version ${schemaVersion(db)}`);
+const version = schemaVersion(db);
+log.info({ path: DB_PATH, schemaVersion: version }, 'database ready');
+if (version > MIGRATIONS.length) {
+  // After a rollback to an older image: fine, migrations only add things.
+  log.warn({ schemaVersion: version, codeVersion: MIGRATIONS.length }, 'database is newer than this code');
+}
 
 const { httpServer, io, spy } = createApp({
   db,
   spyCatalog: loadLocationCatalog(`${CONTENT_DIR}/spy/locations.ru.json`),
   staticDir: STATIC_DIR,
+  log,
 });
 
 httpServer.listen(PORT, () => {
   // No host given: Node listens on all interfaces (IPv4 + IPv6), not just localhost.
-  console.log(`Server listening on port ${PORT} (all interfaces)`);
+  log.info({ port: PORT }, 'server listening (all interfaces)');
 });
 
 const internalServer = createInternalServer(spy);
 internalServer.listen(INTERNAL_PORT, () => {
-  console.log(`Internal status on port ${INTERNAL_PORT}`);
+  log.info({ port: INTERNAL_PORT }, 'internal status listening');
 });
 
 // How long players get to see "the server is updating" before the connection drops.
@@ -45,7 +70,7 @@ const SHUTDOWN_NOTICE_MS = Number(process.env.SHUTDOWN_NOTICE_MS ?? 2000);
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     const online = spy.playersOnline();
-    console.log(`${signal} received, shutting down (${online} player(s) online)`);
+    log.info({ signal, playersOnline: online, rooms: spy.rooms() }, 'shutting down');
     spy.announceRestart();
     internalServer.close();
     // Nobody to warn (e.g. `npm run dev` reloading): don't wait.
@@ -53,6 +78,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
       () =>
         void io.close(() => {
           db.close();
+          log.info('stopped');
           process.exit(0);
         }),
       online > 0 ? SHUTDOWN_NOTICE_MS : 0,

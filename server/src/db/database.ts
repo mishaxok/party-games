@@ -43,8 +43,8 @@ export function migrate(db: Database, migrations: readonly Migration[] = MIGRATI
   const current = schemaVersion(db);
   if (current > migrations.length) {
     // Happens after a rollback to an older image. Migrations only add things,
-    // so older code still works with the newer schema: warn, don't refuse to start.
-    console.warn(`Database is at version ${current}, newer than this code (${migrations.length})`);
+    // so older code still works with the newer schema: don't refuse to start
+    // (index.ts logs a warning).
     return;
   }
   for (const m of migrations.slice(current)) {

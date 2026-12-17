@@ -29,6 +29,7 @@ import {
   toRoomView,
   type Room,
 } from './rooms.js';
+import { silentLogger, type Logger } from '../logger.js';
 import { toLocationSetInfo, type LocationCatalog } from './content.js';
 import { backToLobby, castVote, endRound, guessLocation, resolveVotes, startRound } from './game.js';
 import { defaultSettings, updateSettings } from './settings.js';
@@ -45,6 +46,8 @@ type SpySocket = Socket<SpyClientToServerEvents, SpyServerToClientEvents, object
 export interface SpyOptions {
   /** Override for tests; defaults to RECONNECT_GRACE_MS. */
   reconnectGraceMs?: number;
+  /** Room and round events (codes and counts only, never names). Silent by default. */
+  log?: Logger;
 }
 
 /** Clients are not trusted: payloads may be anything. */
@@ -74,6 +77,7 @@ export function registerSpy(
 ): SpyGame {
   const nsp = io.of(SPY_NAMESPACE) as unknown as SpyNamespace;
   const graceMs = options.reconnectGraceMs ?? RECONNECT_GRACE_MS;
+  const log = (options.log ?? silentLogger).child({ game: 'spy' });
   const rooms = new Map<string, Room>();
   const locationSets = toLocationSetInfo(catalog);
   /** player id -> the connection that currently plays for them. */
@@ -93,8 +97,32 @@ export function registerSpy(
   }
 
   function save(room: Room): void {
+    logChange(rooms.get(room.code), room);
     rooms.set(room.code, room);
     broadcast(room);
+  }
+
+  /**
+   * Logs what happened to a room between two states. Only the room code, counts and
+   * outcome kinds: names, tokens, the location and guesses stay out of the logs.
+   */
+  function logChange(before: Room | undefined, after: Room): void {
+    const room = after.code;
+    if (!before) {
+      log.info({ room }, 'room created');
+      return;
+    }
+    const from = phaseOf(before);
+    const to = phaseOf(after);
+    if (from === to) return;
+    if (to === 'playing') {
+      log.info({ room, round: after.roundNumber, players: after.players.length }, 'round started');
+    } else if (to === 'results' && after.result) {
+      const { winner, outcome } = after.result;
+      log.info({ room, round: after.result.roundNumber, winner, outcome: outcome.kind }, 'round finished');
+    } else if (from === 'playing') {
+      log.info({ room, players: after.players.length }, 'round aborted');
+    }
   }
 
   function cancelDrop(playerId: string): void {
@@ -138,7 +166,10 @@ export function registerSpy(
     const removed = removePlayer(room, playerId);
     const next = removed && resolveVotes(removed);
     if (next) save(next);
-    else rooms.delete(roomCode);
+    else {
+      rooms.delete(roomCode);
+      log.info({ room: roomCode }, 'room closed');
+    }
   }
 
   /** The socket leaves its room on purpose (button, or entering another room). */

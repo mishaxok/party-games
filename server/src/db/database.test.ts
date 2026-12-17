@@ -68,12 +68,10 @@ describe('migrations', () => {
     expect(() => migrate(db, [step(2, 'SELECT 1')])).toThrow(/expected 1/);
   });
 
-  it('after a rollback to older code: a newer database is used as is, with a warning', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('after a rollback to older code: a newer database is used as is', () => {
     const db = openDatabase(':memory:', [step(1, 'CREATE TABLE a (x)'), step(2, 'CREATE TABLE b (y)')]);
     expect(() => migrate(db, [step(1, 'CREATE TABLE a (x)')])).not.toThrow();
     expect(schemaVersion(db)).toBe(2);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('newer than this code'));
   });
 
   it('switches on WAL and foreign keys for a file database', () => {
