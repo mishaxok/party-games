@@ -9,16 +9,13 @@
 #   5. It does not → roll back to the previous image and never retry that image.
 # Every run ends with a heartbeat to an Uptime Kuma push monitor (if configured),
 # so a broken deploy (e.g. an expired GHCR token) does not go unnoticed.
+# Every deployed version stays tagged $REPO:sha-<commit> (the newest KEEP_VERSIONS=3),
+# so scripts/rollback.sh can put an older one back by hand.
 # Usage: scripts/deploy.sh [--force]   (--force: deploy even if rooms are open)
 set -euo pipefail
 
-SERVICE=party      # compose service name
-CONTAINER=party    # container_name in compose.yaml
-IMAGE="${PARTY_IMAGE:-ghcr.io/mishaxok/party-games:latest}"
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/party-deploy"
-BAD_IMAGE_FILE="$STATE_DIR/bad-image"
-# When we started waiting for the rooms to close (unix time); gone when not waiting.
-WAITING_FILE="$STATE_DIR/waiting-since"
+# Container, image and state paths: see scripts/lib.sh.
+KEEP_VERSIONS="${KEEP_VERSIONS:-3}" # images kept on this machine for scripts/rollback.sh
 FORCE_AFTER="${FORCE_AFTER:-10800}" # 3 hours
 FORCED=""
 # Push monitor token from Uptime Kuma; set in ~/.config/party-deploy/env (not in git).
@@ -45,56 +42,21 @@ report_to_kuma() {
 }
 trap report_to_kuma EXIT
 
-# A backup or a restore is busy with the container: skip this run, the timer comes back in 5 min.
+# A backup, restore or rollback is busy with the container: skip this run, the timer comes back in 5 min.
 if ! take_lock 0; then
-  STATUS_MSG="skipped: a backup or restore is running"
+  STATUS_MSG="skipped: a backup, restore or rollback is running"
   exit 0
 fi
-
-# Both print "none" when there is no such image/container
-# (docker prints an empty line even when it fails, so don't just `|| echo none`).
-image_id() {
-  local id
-  id=$(docker image inspect --format '{{.Id}}' "$1" 2>/dev/null) || id=none
-  echo "$id"
-}
-# Short git commit the image was built from (CI puts it in a label).
-revision() {
-  local rev
-  rev=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1" 2>/dev/null) || rev=""
-  echo "${rev:0:7}"
-}
-running_image_id() {
-  local id
-  id=$(docker container inspect --format '{{.Image}}' "$CONTAINER" 2>/dev/null) || id=none
-  echo "$id"
-}
-
-# Asks the server inside the container (the image has node, not curl).
-# Prints the JSON, or nothing if the server does not answer.
-health() {
-  docker exec "$CONTAINER" node -e \
-    "fetch('http://localhost:3000/health').then(r => r.text()).then(t => console.log(t))" \
-    2>/dev/null || true
-}
-
-wait_until_healthy() {
-  for _ in $(seq 60); do
-    if health | grep -q '"ok":true'; then return 0; fi
-    sleep 1
-  done
-  return 1
-}
-
-start() { docker compose up --detach --no-build --quiet-pull "$SERVICE"; }
 
 # --- 0. keep the running image for a rollback ---
 # The tag "party-games:last-good" keeps it: Docker may delete an image as soon as
 # it loses its last tag (the pull below moves "latest" to the new image).
-LAST_GOOD="${LAST_GOOD_TAG:-party-games:last-good}" # test setups pass their own tag
 current=$(running_image_id)
-if [ "$current" != none ] && [ "$(image_id "$LAST_GOOD")" = none ]; then
-  docker tag "$current" "$LAST_GOOD" 2>/dev/null || true
+if [ "$current" != none ]; then
+  if [ "$(image_id "$LAST_GOOD")" = none ]; then
+    docker tag "$current" "$LAST_GOOD" 2>/dev/null || true
+  fi
+  remember_version "$current"
 fi
 
 # --- 1. pull --- (quiet unless it fails: this runs every few minutes)
@@ -115,9 +77,15 @@ if [ "$new" = "$current" ]; then
   STATUS_MSG="up to date: $(revision "$new")"
   exit 0 # up to date: stay quiet, this runs every few minutes
 fi
-if [ "$new" = "$(cat "$BAD_IMAGE_FILE" 2>/dev/null)" ]; then
-  log "skipping $new: it failed the health check before, waiting for a newer image"
-  DEPLOY_OK=false
+bad_why=$(bad_image_reason "$new")
+if [ -n "$bad_why" ]; then
+  if [ "$bad_why" = rollback ]; then
+    # Rolled back by hand (scripts/rollback.sh): a known state, not an alert.
+    STATUS_MSG="skipping $(revision "$new"): rolled back by hand, waiting for a newer image"
+  else
+    log "skipping $new: it failed the health check before, waiting for a newer image"
+    DEPLOY_OK=false
+  fi
   exit 0
 fi
 
@@ -144,6 +112,8 @@ start
 if wait_until_healthy; then
   log "deployed $(revision "$new"), server is healthy${FORCED}"
   docker tag "$new" "$LAST_GOOD"
+  remember_version "$new"
+  keep_versions "$KEEP_VERSIONS"
   # Drop our old untagged images (only ours: CI puts this label on them).
   docker image prune --force \
     --filter "label=org.opencontainers.image.source=https://github.com/mishaxok/party-games" >/dev/null
@@ -153,7 +123,7 @@ fi
 # --- 5. roll back ---
 log "new image did not become healthy, rolling back"
 docker logs --tail 30 "$CONTAINER" 2>&1 | sed 's/^/[container] /' || true
-echo "$new" >"$BAD_IMAGE_FILE"
+mark_bad_image "$new" health-check
 if ! docker tag "$LAST_GOOD" "$IMAGE" 2>/dev/null; then
   log "no previous image to roll back to"
   exit 1
