@@ -53,6 +53,7 @@ log.info({ builtIn: packs.builtIn().length }, 'packs ready');
 
 const { httpServer, io, spy } = createApp({
   db,
+  packs,
   spyCatalog: locationCatalog(packs.builtIn()),
   staticDir: STATIC_DIR,
   log,

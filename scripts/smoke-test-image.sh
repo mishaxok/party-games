@@ -41,6 +41,14 @@ echo "  internal /status answers on 9300"
 docker exec "$NAME" test -s /app/data/party.db
 echo "  database created on the volume"
 
+# A pack is written to SQLite on the volume (the rest of the container is read-only) and read back.
+pack='{"type":"words","title":"Smoke","items":[{"text":"a"},{"text":"b"},{"text":"c"},{"text":"d"},{"text":"e"}]}'
+created=$(curl -fsS -X POST -H 'content-type: application/json' --data "$pack" "http://127.0.0.1:$PORT/api/packs")
+token=$(echo "$created" | sed -n 's/.*"ownerToken":"\([^"]*\)".*/\1/p')
+[ -n "$token" ] || { echo "POST /api/packs gave no owner token: $created"; exit 1; }
+curl -fsS -H "authorization: Bearer $token" "http://127.0.0.1:$PORT/api/packs" | grep -q '"title":"Smoke"'
+echo "  /api/packs creates a pack and lists it for its owner"
+
 curl -fsS "http://127.0.0.1:$PORT/spy" | grep -q '<div id="root">'
 echo "  /spy serves the app"
 

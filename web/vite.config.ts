@@ -6,10 +6,11 @@ export default defineConfig({
   server: {
     port: 5173,
     // In dev, the page is served by Vite (5173) but Socket.IO lives on the
-    // Node server (3000). The proxy forwards /socket.io there, so the browser
+    // Node server (3000). The proxy forwards /socket.io and /api there, so the browser
     // only ever talks to one origin — same as in production.
     proxy: {
       '/socket.io': { target: 'http://localhost:3000', ws: true },
+      '/api': 'http://localhost:3000',
     },
   },
 });

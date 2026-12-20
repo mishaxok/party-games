@@ -27,6 +27,13 @@ describe('server app', () => {
     expect(res.status).toBe(404);
   });
 
+  it('serves the packs API at /api/packs', async () => {
+    const res = await fetch(`${baseUrl}/api/packs`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({ packs: [] });
+  });
+
   it('GET /health returns ok and the database state', async () => {
     const res = await fetch(`${baseUrl}/health`);
     expect(res.status).toBe(200);

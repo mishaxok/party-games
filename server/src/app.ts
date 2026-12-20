@@ -2,6 +2,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { Server } from 'socket.io';
 import { isDatabaseOk, type Database } from './db/database.js';
 import { silentLogger, type Logger } from './logger.js';
+import { createPacksApi, type PacksApi } from './packs/http.js';
+import { createPackStore, type PackStore } from './packs/store.js';
 import type { LocationCatalog } from './spy/content.js';
 import { registerSpy } from './spy/socket.js';
 import { serveStatic } from './static.js';
@@ -17,12 +19,15 @@ export interface AppOptions {
   reconnectGraceMs?: number;
   /** Where events and errors go (logger.ts); silent if not given. */
   log?: Logger;
+  /** Packs for /api/packs; by default players' packs in `db`, no built-in ones. */
+  packs?: PackStore;
 }
 
 async function handleHttp(
   req: IncomingMessage,
   res: ServerResponse,
   options: AppOptions,
+  packsApi: PacksApi,
 ): Promise<void> {
   // Liveness probe for the Docker healthcheck and Uptime Kuma: 503 if the database is gone.
   // Public, so it says nothing about rooms: that is on the internal port (internal.ts).
@@ -32,6 +37,8 @@ async function handleHttp(
     res.end(JSON.stringify({ ok: db, db }));
     return;
   }
+
+  if (await packsApi.handle(req, res)) return;
 
   // Only one game so far: the site root leads straight to it.
   if (req.url === '/') {
@@ -49,8 +56,9 @@ async function handleHttp(
 /** Builds the HTTP + Socket.IO server without starting to listen. */
 export function createApp(options: AppOptions) {
   const log = options.log ?? silentLogger;
+  const packsApi = createPacksApi(options.packs ?? createPackStore(options.db, []), log);
   const httpServer = createServer((req, res) => {
-    handleHttp(req, res, options).catch((error: unknown) => {
+    handleHttp(req, res, options, packsApi).catch((error: unknown) => {
       // The path only, without the query string: it could carry anything.
       log.error({ err: error, path: req.url?.split('?')[0] }, 'HTTP handler failed');
       if (!res.headersSent) res.writeHead(500);

@@ -12,6 +12,9 @@ export const PACK_LIMITS = {
   itemsMin: 5,
   itemsMax: 200,
   packsPerOwner: 50,
+  /** Creating, changing and deleting packs from one IP address: this many per window. */
+  changesPerIp: 30,
+  changesWindowMinutes: 10,
 } as const;
 
 export const PACK_TYPES = ['locations', 'words'] as const;
@@ -128,6 +131,38 @@ export type Pack = PackInput & {
 export interface PackIssue {
   path: string;
   message: string;
+}
+
+// ---- HTTP API: /api/packs (server/src/packs/http.ts) ----
+// The owner is whoever holds the secret token (header "Authorization: Bearer <token>").
+// The first pack created without a token gets a new one: keep it, it is the only key.
+
+export const PACKS_API = '/api/packs';
+
+export type PackApiErrorCode =
+  | 'INVALID' // the schema said no: see `issues`
+  | 'TOO_MANY_PACKS'
+  | 'NOT_FOUND' // no such pack, or not yours (the API doesn't tell which)
+  | 'UNAUTHORIZED' // no token, or not one the server could have issued
+  | 'RATE_LIMITED'
+  | 'BAD_REQUEST' // not JSON, or not a JSON body
+  | 'TOO_LARGE';
+
+export interface PackApiError {
+  error: PackApiErrorCode;
+  issues?: PackIssue[];
+}
+
+/** GET /api/packs */
+export interface PackListResponse {
+  packs: Pack[];
+}
+
+/** POST /api/packs, PUT /api/packs/:id, GET /api/packs/:id */
+export interface PackResponse {
+  pack: Pack;
+  /** Only when the server has just issued a token (a first pack created without one). */
+  ownerToken?: string;
 }
 
 /** Checks a pack; on failure, every problem found, in Russian. */
