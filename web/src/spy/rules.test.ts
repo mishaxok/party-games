@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOW_TO_PLAY_SEEN_KEY, hasSeenHowToPlay, markHowToPlaySeen, spyRules } from './rules';
+import { HOW_TO_PLAY_SEEN_KEY, hasSeenHowToPlay, markHowToPlaySeen, spyHintText, spyRules } from './rules';
 
 function memoryStorage() {
   const data = new Map<string, string>();
@@ -36,18 +36,36 @@ describe('how to play: first visit', () => {
 });
 
 describe('how to play: cards', () => {
-  it.each(['locations', 'words'] as const)('has 4–5 short cards with unique titles (%s)', (mode) => {
-    const cards = spyRules(mode);
+  const all = (['locations', 'words'] as const).flatMap((mode) =>
+    (['easy', 'normal', 'hard'] as const).map((difficulty) => [mode, difficulty] as const),
+  );
+
+  it.each(all)('has 4–5 short cards with unique titles (%s, %s)', (mode, difficulty) => {
+    const cards = spyRules(mode, difficulty);
     expect(cards.length).toBeGreaterThanOrEqual(4);
     expect(cards.length).toBeLessThanOrEqual(5);
     expect(new Set(cards.map((c) => c.title)).size).toBe(cards.length);
     for (const card of cards) expect(card.text.length).toBeLessThanOrEqual(160);
   });
 
-  it("tells the rules of the room's mode", () => {
-    expect(spyRules().map((c) => c.text).join(' ')).toContain('локацию');
+  it("tells the rules of the room's mode and difficulty", () => {
+    expect(spyRules().map((c) => c.text).join(' ')).toContain('Шпион видит список локаций.');
     const words = spyRules('words').map((c) => c.text).join(' ');
     expect(words).toContain('слово');
     expect(words).not.toContain('локаци');
+    expect(spyRules('locations', 'hard').map((c) => c.text).join(' ')).toContain('вписать локацию');
+  });
+});
+
+describe('what the spy sees, in words', () => {
+  it.each([
+    ['locations', 'easy', 'Шпион видит список локаций и категорию загаданной локации.'],
+    ['locations', 'normal', 'Шпион видит список локаций.'],
+    ['locations', 'hard', 'Шпион не видит ничего и вписывает локацию сам.'],
+    ['words', 'easy', 'Шпион видит список слов и категорию слова.'],
+    ['words', 'normal', 'Шпион видит категорию слова и вписывает ответ сам.'],
+    ['words', 'hard', 'Шпион не видит ничего и вписывает слово сам.'],
+  ] as const)('%s on %s', (mode, difficulty, text) => {
+    expect(spyHintText(mode, difficulty)).toBe(text);
   });
 });

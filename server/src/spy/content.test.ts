@@ -27,8 +27,8 @@ describe('spyCatalog', () => {
     ]);
     expect(catalog).toEqual({
       sets: [
-        { id: 'city', name: 'Город', locations: [{ name: 'Парк', roles: ['Сторож', 'Турист'] }] },
-        { id: 'work', name: 'Работа', locations: [{ name: 'Парк', roles: ['Сторож', 'Турист'] }] },
+        { id: 'city', name: 'Город', locations: [{ name: 'Парк', roles: ['Сторож', 'Турист'], category: 'Город' }] },
+        { id: 'work', name: 'Работа', locations: [{ name: 'Парк', roles: ['Сторож', 'Турист'], category: 'Город' }] },
       ],
       wordSets: [
         {

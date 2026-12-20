@@ -5,6 +5,8 @@ import type { LocationSetInfo, Pack, WordSetInfo } from '@party/shared';
 export interface Location {
   name: string;
   roles: string[];
+  /** The location's `## category` in its pack, or the pack's title (the spy's hint on easy). */
+  category: string;
 }
 
 export interface LocationSet {
@@ -15,7 +17,7 @@ export interface LocationSet {
 
 export interface Word {
   text: string;
-  /** What the spy is told: the word's `## category` in its pack, or the pack's title. */
+  /** The word's `## category` in its pack, or the pack's title (the spy's hint on easy and normal). */
   category: string;
 }
 
@@ -37,7 +39,11 @@ export function toLocationSet(pack: LocationPack): LocationSet {
   return {
     id: pack.id,
     name: pack.title,
-    locations: pack.items.map((item) => ({ name: item.text, roles: [...item.roles] })),
+    locations: pack.items.map((item) => ({
+      name: item.text,
+      roles: [...item.roles],
+      category: item.category ?? pack.title,
+    })),
   };
 }
 

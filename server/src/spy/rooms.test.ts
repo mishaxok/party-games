@@ -123,11 +123,12 @@ describe('during a round', () => {
     durationMs: 480_000,
     firstAskerId: 'c',
     mode: 'locations' as const,
+    difficulty: 'normal' as const,
     location: 'A1',
     category: '',
     spyId: 'b',
     roles: { a: 'R1', c: 'R2', d: 'R3' },
-    locations: ['A1', 'A2'],
+    choices: ['A1', 'A2'],
     votes: { a: 'c', c: 'd', d: 'c' },
   };
   const dave = player('d', 'Dave');
@@ -161,7 +162,7 @@ describe('during a round', () => {
   });
 
   it('shows the spy the list of locations but not the location', () => {
-    expect(toRoomView(playing(), 'b').card).toEqual({ isSpy: true, mode: 'locations', locations: ['A1', 'A2'] });
+    expect(toRoomView(playing(), 'b').card).toEqual({ isSpy: true, mode: 'locations', category: null, choices: ['A1', 'A2'] });
   });
 
   it('shares the timer and the first asker with everyone', () => {

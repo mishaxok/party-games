@@ -104,7 +104,7 @@ describe('what a game writes to the log', () => {
       throw new Error('unexpected cards');
     }
     secrets.push(civilianCard.location, civilianCard.role);
-    const guess = spyCard.locations.find((l) => l !== civilianCard.location)!;
+    const guess = spyCard.choices!.find((l) => l !== civilianCard.location)!;
     secrets.push(guess);
     const results = stateWhere(host, (room) => room.phase === 'results');
     await everyone[spyIndex]!.emitWithAck('game:guess', { guess });

@@ -1,4 +1,4 @@
-import type { SpyMode } from '@party/shared';
+import { spyHint, type SpyDifficulty, type SpyMode } from '@party/shared';
 
 /** One card of the "how to play" screen. */
 export interface HowToPlayCard {
@@ -7,27 +7,45 @@ export interface HowToPlayCard {
   text: string;
 }
 
-/**
- * The basic rules of Spy, one idea per card, told for the room's mode (outside a room: locations).
- * Stage 6 will add a card about the difficulty; the screen just shows whatever list it gets.
- */
-export function spyRules(mode: SpyMode = 'locations'): readonly HowToPlayCard[] {
+export const DIFFICULTY_NAME: Record<SpyDifficulty, string> = {
+  easy: 'Лёгкий',
+  normal: 'Обычный',
+  hard: 'Хардкор',
+};
+
+/** What the spy sees, in one sentence (SPEC 2.2 via spyHint): for the lobby and the rules. */
+export function spyHintText(mode: SpyMode, difficulty: SpyDifficulty): string {
   const words = mode === 'words';
+  const hint = spyHint(mode, difficulty);
+  const seen: string[] = [];
+  if (hint.list) seen.push(words ? 'список слов' : 'список локаций');
+  if (hint.category) seen.push(words ? 'категорию слова' : 'категорию загаданной локации');
+  if (seen.length === 0) return `Шпион не видит ничего и вписывает ${words ? 'слово' : 'локацию'} сам.`;
+  return `Шпион видит ${seen.join(' и ')}${hint.list ? '' : ' и вписывает ответ сам'}.`;
+}
+
+/**
+ * The basic rules of Spy, one idea per card, told for the room's mode and difficulty
+ * (outside a room: locations on normal). The screen just shows whatever list it gets.
+ */
+export function spyRules(mode: SpyMode = 'locations', difficulty: SpyDifficulty = 'normal'): readonly HowToPlayCard[] {
+  const words = mode === 'words';
+  const fromList = spyHint(mode, difficulty).list;
+  const what = words ? 'слово' : 'локацию';
   return [
     {
       icon: '🕵️',
       title: 'Один из вас — шпион',
-      text: words
-        ? 'Все получают одно и то же слово. Все, кроме шпиона: он знает только категорию слова.'
-        : 'Все получают одну и ту же локацию и роль в ней. Все, кроме шпиона: он не знает, где вы.',
+      text:
+        (words
+          ? 'Все получают одно и то же слово, кроме шпиона. '
+          : 'Все получают одну и ту же локацию и роль в ней, кроме шпиона. ') + spyHintText(mode, difficulty),
     },
     ...COMMON_RULES,
     {
       icon: '🎯',
       title: 'Шпион может угадать',
-      text: words
-        ? 'В любой момент шпион может вписать слово, но только один раз. Угадал — он победил, нет — победа мирных.'
-        : 'В любой момент шпион может назвать локацию, но только один раз. Угадал — он победил, нет — победа мирных.',
+      text: `В любой момент шпион может ${fromList ? 'назвать' : 'вписать'} ${what}, но только один раз. Угадал — он победил, нет — победа мирных.`,
     },
   ];
 }

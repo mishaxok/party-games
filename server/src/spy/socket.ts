@@ -120,7 +120,10 @@ export function registerSpy(
     const to = phaseOf(after);
     if (from === to) return;
     if (to === 'playing') {
-      log.info({ room, round: after.roundNumber, players: after.players.length, mode: after.settings.mode }, 'round started');
+      log.info(
+        { room, round: after.roundNumber, players: after.players.length, mode: after.settings.mode, difficulty: after.settings.difficulty },
+        'round started',
+      );
     } else if (to === 'results' && after.result) {
       const { winner, outcome } = after.result;
       log.info({ room, round: after.result.roundNumber, winner, outcome: outcome.kind }, 'round finished');

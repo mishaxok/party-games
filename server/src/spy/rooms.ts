@@ -11,7 +11,9 @@ import {
   type RoundResult,
   type RoomSettings,
   type RoomView,
+  type SpyDifficulty,
   type SpyMode,
+  spyHint,
 } from '@party/shared';
 import { toLocationSetInfo, toWordSetInfo, type LocationSet, type SpyCatalog, type WordSet } from './content.js';
 
@@ -48,15 +50,16 @@ export interface Round {
   durationMs: number;
   firstAskerId: string;
   mode: SpyMode;
+  difficulty: SpyDifficulty;
   /** The location, or the word in words mode. */
   location: string;
-  /** Words mode: the word's category, the spy's hint. Empty for locations. */
+  /** Its category (`## category` or the pack's title): the spy sees it if spyHint says so. */
   category: string;
   spyId: string;
   /** Role of every non-spy player, by player id (none in words mode). */
   roles: Record<string, string>;
-  /** Every location of the chosen sets, alphabetical: the spy's list. Empty in words mode. */
-  locations: string[];
+  /** Every location (or word) of the chosen sets, alphabetical: the spy's list, if spyHint shows it. */
+  choices: string[];
   /** voter id -> suspect id. */
   votes: Record<string, string>;
 }
@@ -189,13 +192,17 @@ export function cardFor(room: Room, playerId: string): Card | null {
   const { round } = room;
   if (!round) return null;
   if (!room.players.some((p) => p.id === playerId)) return null;
-  const isSpy = round.spyId === playerId;
-  if (round.mode === 'words') {
-    return isSpy
-      ? { isSpy, mode: 'words', category: round.category }
-      : { isSpy, mode: 'words', word: round.location };
+  if (round.spyId === playerId) {
+    const hint = spyHint(round.mode, round.difficulty);
+    return {
+      isSpy: true,
+      mode: round.mode,
+      category: hint.category ? round.category : null,
+      choices: hint.list ? [...round.choices] : null,
+    };
   }
-  if (isSpy) return { isSpy, mode: 'locations', locations: [...round.locations] };
+  const isSpy = false;
+  if (round.mode === 'words') return { isSpy, mode: 'words', word: round.location };
   const role = round.roles[playerId];
   return role === undefined ? null : { isSpy, mode: 'locations', location: round.location, role };
 }

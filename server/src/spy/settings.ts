@@ -3,10 +3,12 @@ import {
   DEFAULT_ROUND_MINUTES,
   MAX_CUSTOM_SETS,
   ROUND_MINUTES_OPTIONS,
+  SPY_DIFFICULTIES,
   SPY_MODES,
   type RoomSettings,
   type RoundMinutes,
   type SettingsErrorCode,
+  type SpyDifficulty,
   type SpyMode,
 } from '@party/shared';
 import type { LocationSet, SpyCatalog, WordSet } from './content.js';
@@ -14,10 +16,11 @@ import { roomCatalog, type Room } from './rooms.js';
 
 export type UpdateSettingsOutcome = { ok: true; room: Room } | { ok: false; error: SettingsErrorCode };
 
-/** New rooms: locations, the default round length and every set of both kinds. */
+/** New rooms: locations on normal, the default round length and every set of both kinds. */
 export function defaultSettings(catalog: SpyCatalog): RoomSettings {
   return {
     mode: 'locations',
+    difficulty: 'normal',
     roundMinutes: DEFAULT_ROUND_MINUTES,
     locationSetIds: catalog.sets.map((set) => set.id),
     wordSetIds: catalog.wordSets.map((set) => set.id),
@@ -30,6 +33,10 @@ function isRoundMinutes(value: unknown): value is RoundMinutes {
 
 function isMode(value: unknown): value is SpyMode {
   return SPY_MODES.some((mode) => mode === value);
+}
+
+function isDifficulty(value: unknown): value is SpyDifficulty {
+  return SPY_DIFFICULTIES.some((difficulty) => difficulty === value);
 }
 
 /**
@@ -49,12 +56,17 @@ function parseSetIds(value: unknown, sets: readonly { id: string }[]): string[] 
  */
 export function parseSettingsPatch(patch: unknown, catalog: SpyCatalog): Partial<RoomSettings> | null {
   if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return null;
-  const { mode, roundMinutes, locationSetIds, wordSetIds } = patch as Record<string, unknown>;
+  const { mode, difficulty, roundMinutes, locationSetIds, wordSetIds } = patch as Record<string, unknown>;
   const result: Partial<RoomSettings> = {};
 
   if (mode !== undefined) {
     if (!isMode(mode)) return null;
     result.mode = mode;
+  }
+
+  if (difficulty !== undefined) {
+    if (!isDifficulty(difficulty)) return null;
+    result.difficulty = difficulty;
   }
 
   if (roundMinutes !== undefined) {

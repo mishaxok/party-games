@@ -27,9 +27,32 @@ export const DEFAULT_ROUND_MINUTES: RoundMinutes = 8;
 export const SPY_MODES = ['locations', 'words'] as const;
 export type SpyMode = (typeof SPY_MODES)[number];
 
+/** How much the spy is told (SPEC 2.2): see spyHint. */
+export const SPY_DIFFICULTIES = ['easy', 'normal', 'hard'] as const;
+export type SpyDifficulty = (typeof SPY_DIFFICULTIES)[number];
+
+/** What the spy's card shows. Without the list the spy types the guess. */
+export interface SpyHint {
+  /** The category of the location or word: its pack's `## category`, or the pack's title. */
+  category: boolean;
+  /** Every location (or word) the round could be about. */
+  list: boolean;
+}
+
+/**
+ * The table of SPEC 2.2. Locations: easy = list + category, normal = list, hard = nothing.
+ * Words: easy = category + list, normal = category, hard = nothing.
+ */
+export function spyHint(mode: SpyMode, difficulty: SpyDifficulty): SpyHint {
+  if (difficulty === 'hard') return { category: false, list: false };
+  if (difficulty === 'easy') return { category: true, list: true };
+  return mode === 'words' ? { category: true, list: false } : { category: false, list: true };
+}
+
 /** What the host can change in the lobby. */
 export interface RoomSettings {
   mode: SpyMode;
+  difficulty: SpyDifficulty;
   roundMinutes: RoundMinutes;
   /**
    * Sets of each mode, chosen separately (switching the mode keeps both choices). Built-in sets
@@ -43,7 +66,7 @@ export interface RoomSettings {
 /** Players' own packs (locations and words together) the host can bring into one room. */
 export const MAX_CUSTOM_SETS = 10;
 
-/** In words mode the spy types the word: at most this many characters. */
+/** A typed guess (no list on the spy's card): at most this many characters. */
 export const MAX_GUESS_LENGTH = 60;
 
 /** A location set as clients see it (no roles: those stay on the server). */
@@ -75,15 +98,14 @@ export type Card =
   | { isSpy: false; mode: 'words'; word: string }
   | {
       isSpy: true;
-      mode: 'locations';
-      /** Every location the round could be at (alphabetical), so the spy can guess. */
-      locations: string[];
-    }
-  | {
-      isSpy: true;
-      mode: 'words';
-      /** The word's category: its pack's `## category`, or the pack's title. The spy types the guess. */
-      category: string;
+      mode: SpyMode;
+      /** The category of the location or word, if the difficulty tells it (see spyHint). */
+      category: string | null;
+      /**
+       * Every location or word the round could be about (alphabetical), if the difficulty shows it:
+       * then the spy picks the guess from it. null: the spy types the guess.
+       */
+      choices: string[] | null;
     };
 
 export type RoomPhase = 'lobby' | 'playing' | 'results';
@@ -236,7 +258,8 @@ export interface SpyClientToServerEvents {
   /** Vote that `suspectId` is the spy; null withdraws the vote. */
   'game:vote': (payload: { suspectId: string | null }, ack: (result: GameActionResult) => void) => void;
   /**
-   * Spy only: name the location (one from the card's list) or type the word. Ends the round either way.
+   * Spy only: name the location or word, one from the card's `choices` or typed if there are none.
+   * Ends the round either way.
    */
   'game:guess': (payload: { guess: string }, ack: (result: GameActionResult) => void) => void;
   /** Host only: end the round without a majority (the spy wins). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_PLAYERS } from '@party/shared';
+import { MAX_PLAYERS, type SpyDifficulty, type SpyMode } from '@party/shared';
 import { player, testCatalog } from './catalog.fixture.js';
 import {
   backToLobby,
@@ -11,7 +11,7 @@ import {
   shuffle,
   startRound,
 } from './game.js';
-import { addPlayer, createRoom, phaseOf, removePlayer, type Room } from './rooms.js';
+import { addPlayer, cardFor, createRoom, phaseOf, removePlayer, type Room } from './rooms.js';
 import { addCustomSet, defaultSettings, updateSettings } from './settings.js';
 
 function lobbyWith(count: number, settings = defaultSettings(testCatalog)): Room {
@@ -91,19 +91,19 @@ describe('startRound', () => {
   });
 
   it('picks the location and roles only from the chosen sets', () => {
-    const room = lobbyWith(4, { mode: 'locations', roundMinutes: 8, locationSetIds: ['beta'], wordSetIds: ['fruit'] });
+    const room = lobbyWith(4, { mode: 'locations', difficulty: 'normal', roundMinutes: 8, locationSetIds: ['beta'], wordSetIds: ['fruit'] });
     for (let seed = 1; seed <= 20; seed++) {
       const result = startRound(room, 'p0', testCatalog, NOW, seeded(seed));
       if (!result.ok) throw new Error(result.error);
       expect(result.room.round?.location).toBe('B1');
-      expect(result.room.round?.locations).toEqual(['B1']);
+      expect(result.room.round?.choices).toEqual(['B1']);
     }
   });
 
   it('gives the spy every location of the chosen sets, sorted', () => {
-    const room = lobbyWith(3, { mode: 'locations', roundMinutes: 8, locationSetIds: ['alpha', 'gamma'], wordSetIds: ['fruit'] });
+    const room = lobbyWith(3, { mode: 'locations', difficulty: 'normal', roundMinutes: 8, locationSetIds: ['alpha', 'gamma'], wordSetIds: ['fruit'] });
     const result = startRound(room, 'p0', testCatalog, NOW, seeded());
-    expect(result.ok && result.room.round?.locations).toEqual(['A1', 'A2', 'G1']);
+    expect(result.ok && result.room.round?.choices).toEqual(['A1', 'A2', 'G1']);
   });
 
   it('sometimes makes the host the spy too', () => {
@@ -118,7 +118,7 @@ describe('startRound', () => {
 
 describe('round timer and first asker', () => {
   it.each([6, 8, 10] as const)('ends %i minutes after the start', (minutes) => {
-    const room = lobbyWith(3, { mode: 'locations', roundMinutes: minutes, locationSetIds: ['alpha'], wordSetIds: ['fruit'] });
+    const room = lobbyWith(3, { mode: 'locations', difficulty: 'normal', roundMinutes: minutes, locationSetIds: ['alpha'], wordSetIds: ['fruit'] });
     const result = startRound(room, 'p0', testCatalog, NOW, seeded());
     if (!result.ok) throw new Error(result.error);
     expect(result.room.round).toMatchObject({
@@ -144,7 +144,7 @@ describe('round timer and first asker', () => {
 
 /** 4 players p0..p3 (p0 = host) mid-round; p1 is the spy, the location is A1. */
 function playing(count = 4): Room {
-  const room = lobbyWith(count, { mode: 'locations', roundMinutes: 8, locationSetIds: ['alpha'], wordSetIds: ['fruit'] });
+  const room = lobbyWith(count, { mode: 'locations', difficulty: 'normal', roundMinutes: 8, locationSetIds: ['alpha'], wordSetIds: ['fruit'] });
   return {
     ...room,
     roundNumber: 1,
@@ -153,11 +153,12 @@ function playing(count = 4): Room {
       durationMs: 480_000,
       firstAskerId: 'p0',
       mode: 'locations',
+      difficulty: 'normal',
       location: 'A1',
       category: '',
       spyId: 'p1',
       roles: Object.fromEntries(room.players.filter((p) => p.id !== 'p1').map((p) => [p.id, 'R1'])),
-      locations: ['A1', 'A2'],
+      choices: ['A1', 'A2'],
       votes: {},
     },
   };
@@ -325,8 +326,8 @@ describe("startRound with a host's own pack", () => {
         id: 'mine',
         name: 'Мой пак',
         locations: [
-          { name: 'Чердак', roles },
-          { name: 'A1', roles }, // the same name as a built-in location
+          { name: 'Чердак', roles, category: 'Мой пак' },
+          { name: 'A1', roles, category: 'Мой пак' }, // the same name as a built-in location
         ],
       },
     });
@@ -345,14 +346,14 @@ describe("startRound with a host's own pack", () => {
       expect(['Чердак', 'A1']).toContain(round.location);
       // 4 civilians, 2 roles: each role twice.
       expect(Object.values(round.roles).sort()).toEqual(['Кот', 'Кот', 'Призрак', 'Призрак']);
-      expect(round.locations).toEqual(['Чердак', 'A1']);
+      expect(round.choices).toEqual(['Чердак', 'A1']);
     }
   });
 
   it("lists a name shared with a built-in location once in the spy's list", () => {
     const result = startRound(withOwnPack(['Призрак'], false), 'p0', testCatalog, NOW, seeded());
     if (!result.ok) throw new Error(result.error);
-    const names = result.room.round!.locations;
+    const names = result.room.round!.choices;
     expect(names.filter((n) => n === 'A1')).toHaveLength(1);
     expect(names).toEqual(['Чердак', 'A1', 'A2', 'B1', 'G1']);
   });
@@ -368,7 +369,12 @@ describe('words mode', () => {
       if (!result.ok) throw new Error(result.error);
       const round = result.room.round!;
       const word = testCatalog.wordSets.flatMap((set) => set.words).find((w) => w.text === round.location)!;
-      expect(round).toMatchObject({ mode: 'words', category: word.category, roles: {}, locations: [] });
+      expect(round).toMatchObject({
+        mode: 'words',
+        category: word.category,
+        roles: {},
+        choices: ['Ёлочная груша', 'Молоток', 'Слива', 'Яблоко'], // ё sorts with е
+      });
     }
   });
 
@@ -389,11 +395,12 @@ describe('words mode', () => {
         durationMs: 480_000,
         firstAskerId: 'p0',
         mode: 'words',
+        difficulty: 'normal',
         location: 'Ёлочная груша',
         category: 'Фрукты',
         spyId: 'p1',
         roles: {},
-        locations: [],
+        choices: ['Слива', 'Яблоко', 'Ёлочная груша'],
         votes: {},
       },
     };
@@ -421,5 +428,70 @@ describe('words mode', () => {
       expect(guessSecret(playingWords(), 'p1', guess)).toEqual({ ok: false, error: 'INVALID_GUESS' });
     }
     expect(guessSecret(playingWords(), 'p0', 'Яблоко')).toEqual({ ok: false, error: 'NOT_SPY' });
+  });
+});
+
+describe('difficulty: the spy card and the guess, for all 6 combinations', () => {
+  const combos = [
+    ['locations', 'easy', { category: true, list: true }],
+    ['locations', 'normal', { category: false, list: true }],
+    ['locations', 'hard', { category: false, list: false }],
+    ['words', 'easy', { category: true, list: true }],
+    ['words', 'normal', { category: true, list: false }],
+    ['words', 'hard', { category: false, list: false }],
+  ] as const;
+
+  function started(mode: SpyMode, difficulty: SpyDifficulty): Room {
+    const settings = { ...defaultSettings(testCatalog), mode, difficulty, locationSetIds: ['alpha'], wordSetIds: ['fruit'] };
+    const result = startRound(lobbyWith(4, settings), 'p0', testCatalog, NOW, seeded(3));
+    if (!result.ok) throw new Error(result.error);
+    return result.room;
+  }
+
+  it.each(combos)('%s on %s', (mode, difficulty, hint) => {
+    const room = started(mode, difficulty);
+    const round = room.round!;
+    const card = cardFor(room, round.spyId);
+    if (!card?.isSpy) throw new Error('the spy should get a spy card');
+
+    // What the card shows.
+    expect(card.category).toBe(hint.category ? round.category : null);
+    expect(card.choices).toEqual(hint.list ? round.choices : null);
+    // Without a list the card says nothing about the answer.
+    if (!hint.list) expect(JSON.stringify(card)).not.toContain(round.location);
+
+    // How the spy guesses: from the list, or typed (any case, ё/е, spaces).
+    const typed = ` ${round.location.toUpperCase().replace(/Ё/g, 'Е')} `;
+    if (hint.list) {
+      expect(guessSecret(room, round.spyId, typed)).toEqual({ ok: false, error: 'INVALID_GUESS' });
+      const result = guessSecret(room, round.spyId, round.location);
+      expect(result.ok && result.room.result?.winner).toBe('spy');
+    } else {
+      const result = guessSecret(room, round.spyId, typed);
+      expect(result.ok && result.room.result?.winner).toBe('spy');
+      expect(result.ok && result.room.result?.outcome.kind).toBe('spy-guessed');
+    }
+  });
+
+  it('gives the category of the location itself on easy: its "## category", else the pack title', () => {
+    const settings = { ...defaultSettings(testCatalog), difficulty: 'easy' as const, locationSetIds: ['alpha'] };
+    // "Random" 0 picks the first location (A1, no category: the pack's title), 0.99 the last (A2).
+    for (const [random, location, category] of [
+      [0, 'A1', 'Альфа'],
+      [0.99, 'A2', 'Двойка'],
+    ] as const) {
+      const result = startRound(lobbyWith(3, settings), 'p0', testCatalog, NOW, () => random);
+      if (!result.ok) throw new Error(result.error);
+      expect(result.room.round).toMatchObject({ location, category });
+    }
+  });
+
+  it('refuses an unknown difficulty', () => {
+    expect(updateSettings(lobbyWith(3), 'p0', { difficulty: 'nightmare' }, testCatalog)).toEqual({
+      ok: false,
+      error: 'INVALID_SETTINGS',
+    });
+    const hard = updateSettings(lobbyWith(3), 'p0', { difficulty: 'hard' }, testCatalog);
+    expect(hard.ok && hard.room.settings.difficulty).toBe('hard');
   });
 });

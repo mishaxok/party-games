@@ -15,25 +15,31 @@ interface Props {
 }
 
 export function CardFace({ card }: { card: Card }) {
-  if (card.isSpy && card.mode === 'words') {
-    return (
-      <>
-        <p className="card-title">Ты шпион 🕵️</p>
-        <p className="muted">Все знают слово, кроме тебя. Его категория:</p>
-        <p className="card-role">{card.category}</p>
-      </>
-    );
-  }
   if (card.isSpy) {
+    // What the spy is told depends on the difficulty (spyHint): a category, a list, both, or nothing.
+    const words = card.mode === 'words';
     return (
       <>
         <p className="card-title">Ты шпион 🕵️</p>
-        <p className="muted">Угадай локацию. Возможные варианты:</p>
-        <ul className="location-grid">
-          {card.locations.map((name) => (
-            <li key={name}>{name}</li>
-          ))}
-        </ul>
+        <p className="muted">{words ? 'Все знают слово, кроме тебя.' : 'Все знают, где вы, кроме тебя.'}</p>
+        {card.category !== null && (
+          <>
+            <p className="muted">Категория</p>
+            <p className="card-role">{card.category}</p>
+          </>
+        )}
+        {card.choices !== null ? (
+          <>
+            <p className="muted">{words ? 'Возможные слова:' : 'Возможные локации:'}</p>
+            <ul className="location-grid">
+              {card.choices.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          card.category === null && <p className="muted">Подсказок нет — слушай вопросы и ответы.</p>
+        )}
       </>
     );
   }

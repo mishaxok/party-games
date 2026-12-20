@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { MAX_GUESS_LENGTH, type Card } from '@party/shared';
 
 interface Props {
-  /** The spy's card: a list of locations to pick from, or a word's category (then the spy types). */
+  /** The spy's card: with `choices` the spy picks from them, without them types the guess. */
   card: Extract<Card, { isSpy: true }>;
   busy: boolean;
   onGuess: (answer: string) => void;
@@ -19,7 +19,12 @@ export function GuessSheet({ card, busy, onGuess, onClose }: Props) {
       <div className="sheet-body">
         <h2>{isWords ? 'Какое слово? 🕵️' : 'Где мы? 🕵️'}</h2>
         <p className="muted">Угадаешь — победа твоя. Ошибёшься — победят мирные. Попытка одна.</p>
-        {card.mode === 'words' ? (
+        {card.category !== null && (
+          <p>
+            Категория: <b>{card.category}</b>
+          </p>
+        )}
+        {card.choices === null ? (
           <form
             className="guess-form"
             onSubmit={(e) => {
@@ -27,9 +32,6 @@ export function GuessSheet({ card, busy, onGuess, onClose }: Props) {
               if (typed.trim()) onGuess(typed.trim());
             }}
           >
-            <p>
-              Категория: <b>{card.category}</b>
-            </p>
             <label className="field">
               <span>Твой ответ</span>
               <input
@@ -48,7 +50,7 @@ export function GuessSheet({ card, busy, onGuess, onClose }: Props) {
           </form>
         ) : (
           <ul className="guess-list">
-            {card.locations.map((name) => (
+            {card.choices.map((name) => (
               <li key={name}>
                 <button type="button" disabled={busy} onClick={() => onGuess(name)}>
                   {name}

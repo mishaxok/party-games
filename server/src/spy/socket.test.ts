@@ -105,6 +105,7 @@ describe('spy rooms over Socket.IO', () => {
     ]);
     expect(created.room.settings).toEqual({
       mode: 'locations',
+      difficulty: 'normal',
       roundMinutes: 8,
       locationSetIds: ['alpha', 'beta', 'gamma'],
       wordSetIds: ['fruit', 'tools'],
@@ -254,13 +255,13 @@ describe('spy rooms over Socket.IO', () => {
       throw new Error('unexpected cards');
     }
 
-    expect(await civilian.emitWithAck('game:guess', { guess: card.locations[0]! })).toEqual({
+    expect(await civilian.emitWithAck('game:guess', { guess: card.choices![0]! })).toEqual({
       ok: false,
       error: 'NOT_SPY',
     });
 
     const results = stateWhere(civilian, (room) => room.phase === 'results');
-    expect(await everyone[spyIndex]!.emitWithAck('game:guess', { guess: card.locations[0]! })).toEqual({
+    expect(await everyone[spyIndex]!.emitWithAck('game:guess', { guess: card.choices![0]! })).toEqual({
       ok: true,
     });
     const { result } = await results;
@@ -433,7 +434,7 @@ describe('spy rooms over Socket.IO', () => {
         const card = room.card!;
         if (card.mode !== 'locations') throw new Error('a locations round expected');
         if (card.isSpy) {
-          expect(card.locations).toEqual(['Баня', 'Гараж', 'Подвал', 'Сарай', 'Чердак']);
+          expect(card.choices).toEqual(['Баня', 'Гараж', 'Подвал', 'Сарай', 'Чердак']);
         } else {
           expect(['Чердак', 'Подвал', 'Сарай', 'Гараж', 'Баня']).toContain(card.location);
           expect(roles).toContain(card.role);
@@ -479,7 +480,7 @@ describe('spy rooms over Socket.IO', () => {
 
       const spyIndex = views.findIndex((v) => v.card?.isSpy);
       const spyCard = views[spyIndex]!.card!;
-      expect(spyCard).toEqual({ isSpy: true, mode: 'words', category: 'Дача' });
+      expect(spyCard).toEqual({ isSpy: true, mode: 'words', category: 'Дача', choices: null });
       const civilianCards = views.filter((_, i) => i !== spyIndex).map((v) => v.card!);
       const word = civilianCards[0]!.mode === 'words' && !civilianCards[0]!.isSpy ? civilianCards[0]!.word : '';
       expect(['Чердак', 'Подвал', 'Сарай', 'Гараж', 'Баня']).toContain(word);

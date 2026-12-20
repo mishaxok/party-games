@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   ROUND_MINUTES_OPTIONS,
+  SPY_DIFFICULTIES,
   type LocationSetInfo,
   type PackType,
   type RoomSettings,
@@ -9,6 +10,7 @@ import {
 } from '@party/shared';
 import { listPacks, loadOwnerToken } from '../packs/api';
 import { SETTINGS_ERROR_TEXT, type SettingsOutcome } from './errors';
+import { DIFFICULTY_NAME, spyHintText } from './rules';
 
 interface Props {
   settings: RoomSettings;
@@ -147,6 +149,11 @@ export function SettingsPanel(props: Props) {
           Режим: <b>{MODE_TEXT[mode].name}</b>
         </p>
         <p>
+          Сложность: <b>{DIFFICULTY_NAME[settings.difficulty]}</b>
+          <br />
+          <span className="muted hint-left">{spyHintText(mode, settings.difficulty)}</span>
+        </p>
+        <p>
           Раунд: <b>{settings.roundMinutes} мин</b>
         </p>
         <p>
@@ -179,10 +186,27 @@ export function SettingsPanel(props: Props) {
           ))}
         </div>
         <p className="muted hint-left">
-          {mode === 'words'
-            ? 'Мирные знают слово, шпион — только его категорию.'
-            : 'Мирные знают локацию и свою роль, шпион — список возможных локаций.'}
+          {mode === 'words' ? 'Мирные знают слово.' : 'Мирные знают локацию и свою роль в ней.'}
         </p>
+      </div>
+
+      <div className="setting">
+        <span>Сложность для шпиона</span>
+        <div className="segmented" role="radiogroup" aria-label="Сложность">
+          {SPY_DIFFICULTIES.map((difficulty) => (
+            <button
+              key={difficulty}
+              type="button"
+              role="radio"
+              aria-checked={settings.difficulty === difficulty}
+              className={settings.difficulty === difficulty ? 'selected' : ''}
+              onClick={() => void run(() => onUpdate({ difficulty }))}
+            >
+              {DIFFICULTY_NAME[difficulty]}
+            </button>
+          ))}
+        </div>
+        <p className="muted hint-left">{spyHintText(mode, settings.difficulty)}</p>
       </div>
 
       <div className="setting">

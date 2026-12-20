@@ -16,6 +16,7 @@ describe('defaultSettings', () => {
   it('uses locations, 8 minutes and every set of both kinds', () => {
     expect(defaultSettings(testCatalog)).toEqual({
       mode: 'locations',
+      difficulty: 'normal',
       roundMinutes: 8,
       locationSetIds: ['alpha', 'beta', 'gamma'],
       wordSetIds: ['fruit', 'tools'],
@@ -55,6 +56,7 @@ describe('updateSettings', () => {
     const result = updateSettings(lobby(), 'host', { roundMinutes: 10, locationSetIds: ['beta'] }, testCatalog);
     expect(result.ok && result.room.settings).toEqual({
       mode: 'locations',
+      difficulty: 'normal',
       roundMinutes: 10,
       locationSetIds: ['beta'],
       wordSetIds: ['fruit', 'tools'],
@@ -83,7 +85,7 @@ describe('updateSettings', () => {
   it('refuses changes during a round', () => {
     const room: Room = {
       ...lobby(),
-      round: { endsAt: 1, durationMs: 1, firstAskerId: 'host', mode: 'locations', location: 'A1', category: '', spyId: 'guest', roles: { host: 'R1' }, locations: ['A1'], votes: {} },
+      round: { endsAt: 1, durationMs: 1, firstAskerId: 'host', mode: 'locations', difficulty: 'normal', location: 'A1', category: 'Альфа', spyId: 'guest', roles: { host: 'R1' }, choices: ['A1'], votes: {} },
     };
     expect(updateSettings(room, 'host', { roundMinutes: 6 }, testCatalog)).toEqual({
       ok: false,
@@ -103,7 +105,7 @@ describe("addCustomSet (a host's own pack in the room)", () => {
   const own = (id: string, name = 'Мой пак'): LocationSet => ({
     id,
     name,
-    locations: [{ name: 'Чердак', roles: ['Призрак'] }],
+    locations: [{ name: 'Чердак', roles: ['Призрак'], category: 'Мой пак' }],
   });
 
   it('copies the pack into the room and chooses it, after the built-in sets', () => {
@@ -201,7 +203,7 @@ describe('words mode settings', () => {
     for (let i = 1; i < MAX_CUSTOM_SETS; i++) {
       const result = addCustomSet(room, 'host', {
         type: 'locations',
-        set: { id: `l${i}`, name: 'Л', locations: [{ name: 'X', roles: ['Y'] }] },
+        set: { id: `l${i}`, name: 'Л', locations: [{ name: 'X', roles: ['Y'], category: 'Л' }] },
       });
       if (!result.ok) throw new Error(result.error);
       room = result.room;
