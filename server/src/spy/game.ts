@@ -1,6 +1,9 @@
 // Pure round logic: dealing the cards, voting, the spy's guess and results.
 import {
+  MAX_FEED_ENTRIES,
   MAX_GUESS_LENGTH,
+  MAX_MESSAGE_LENGTH,
+  MESSAGE_INTERVAL_MS,
   MIN_PLAYERS,
   spyHint,
   textKey,
@@ -125,6 +128,10 @@ export function startRound(
     askerId: firstAskerId,
     askedById: null,
     turns: [],
+    online: room.settings.online,
+    feed: [],
+    waitingForId: null,
+    lastMessageAt: {},
     ...secret,
     spyId,
     votes: {},
@@ -183,13 +190,104 @@ export function resolveVotes(room: Room): Room {
 export function passTurn(room: Room, playerId: string, targetId: unknown, now: number): GameOutcome {
   const { round } = room;
   if (!round) return { ok: false, error: 'NO_GAME' };
-  if (round.askerId !== playerId) return { ok: false, error: 'NOT_YOUR_TURN' };
+  // Online, the turn passes with an answer (answerQuestion), not with a tap.
+  if (round.online) return { ok: false, error: 'NOT_IN_THIS_MODE' };
+  const error = turnError(room, round, playerId, targetId);
+  if (error) return { ok: false, error };
+  return { ok: true, room: { ...room, round: nextTurn(round, playerId, targetId as string, now) } };
+}
+
+/** Why `playerId` can't ask `targetId` now, or null if they can. */
+function turnError(room: Room, round: Round, playerId: string, targetId: unknown): GameErrorCode | null {
+  if (round.askerId !== playerId) return 'NOT_YOUR_TURN';
   const isPlayer = room.players.some((p) => p.id === targetId);
   if (typeof targetId !== 'string' || !isPlayer || targetId === playerId || targetId === round.askedById) {
-    return { ok: false, error: 'INVALID_TARGET' };
+    return 'INVALID_TARGET';
   }
-  const turns = [...round.turns, { askerId: playerId, targetId, at: now }];
-  return { ok: true, room: { ...room, round: { ...round, askerId: targetId, askedById: playerId, turns } } };
+  return null;
+}
+
+/** The turn passes to the player asked; the question is written down for the statistics. */
+function nextTurn(round: Round, askerId: string, targetId: string, at: number): Round {
+  const turns = [...round.turns, { askerId, targetId, at }];
+  return { ...round, askerId: targetId, askedById: askerId, turns };
+}
+
+/**
+ * A question or an answer as it will be shown: one line, spaces collapsed, no control
+ * characters. null if it is empty or longer than MAX_MESSAGE_LENGTH.
+ */
+export function cleanMessage(text: unknown): string | null {
+  if (typeof text !== 'string') return null;
+  const clean = text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  return clean.length > 0 && clean.length <= MAX_MESSAGE_LENGTH ? clean : null;
+}
+
+/** The checks every online message goes through: online mode and the rate limit. */
+function messageError(round: Round, playerId: string, now: number): GameErrorCode | null {
+  if (!round.online) return 'NOT_IN_THIS_MODE';
+  const last = round.lastMessageAt[playerId];
+  if (last !== undefined && now - last < MESSAGE_INTERVAL_MS) return 'TOO_FAST';
+  return null;
+}
+
+/**
+ * Online mode, the asker: writes a question to a player (the same rules as passTurn). The turn
+ * passes once they answer. The text lives only in the room's memory.
+ */
+export function askQuestion(room: Room, playerId: string, targetId: unknown, text: unknown, now: number): GameOutcome {
+  const { round } = room;
+  if (!round) return { ok: false, error: 'NO_GAME' };
+  const error = messageError(round, playerId, now) ?? turnError(room, round, playerId, targetId);
+  if (error) return { ok: false, error };
+  if (round.waitingForId) return { ok: false, error: 'AWAITING_ANSWER' };
+  if (round.feed.length >= MAX_FEED_ENTRIES) return { ok: false, error: 'FEED_FULL' };
+  const question = cleanMessage(text);
+  if (!question) return { ok: false, error: 'INVALID_TEXT' };
+
+  const nameOf = (id: string) => room.players.find((p) => p.id === id)!.name;
+  const entry = {
+    askerId: playerId,
+    askerName: nameOf(playerId),
+    targetId: targetId as string,
+    targetName: nameOf(targetId as string),
+    question,
+    answer: null,
+  };
+  return {
+    ok: true,
+    room: {
+      ...room,
+      round: {
+        ...round,
+        feed: [...round.feed, entry],
+        waitingForId: entry.targetId,
+        lastMessageAt: { ...round.lastMessageAt, [playerId]: now },
+      },
+    },
+  };
+}
+
+/** Online mode, the player asked: answers the last question, and the turn passes to them. */
+export function answerQuestion(room: Room, playerId: string, text: unknown, now: number): GameOutcome {
+  const { round } = room;
+  if (!round) return { ok: false, error: 'NO_GAME' };
+  const error = messageError(round, playerId, now);
+  if (error) return { ok: false, error };
+  if (round.waitingForId !== playerId) return { ok: false, error: 'NOT_ASKED' };
+  const answer = cleanMessage(text);
+  if (!answer) return { ok: false, error: 'INVALID_TEXT' };
+
+  const feed = [...round.feed];
+  const last = feed.length - 1;
+  feed[last] = { ...feed[last]!, answer };
+  const answered: Round = {
+    ...round,
+    feed,
+    waitingForId: null,
+    lastMessageAt: { ...round.lastMessageAt, [playerId]: now },
+  };
+  return { ok: true, room: { ...room, round: nextTurn(answered, round.askerId, playerId, now) } };
 }
 
 /** Any player: vote that `suspectId` is the spy, or withdraw the vote with null. */

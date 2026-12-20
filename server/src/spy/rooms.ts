@@ -6,6 +6,7 @@ import {
   MIN_PLAYERS,
   ROOM_CODE_LENGTH,
   type Card,
+  type FeedEntry,
   type RoomErrorCode,
   type RoomPhase,
   type RoundResult,
@@ -62,6 +63,14 @@ export interface Round {
   askedById: string | null;
   /** Every question of the round, in order. */
   turns: Turn[];
+  /** Online mode: questions and answers are written in the game. */
+  online: boolean;
+  /** Online mode: the texts. Only in memory, only during the round. */
+  feed: FeedEntry[];
+  /** Online mode: who has to answer the last question, or null. */
+  waitingForId: string | null;
+  /** Online mode: when each player last sent a message (server time, ms), for the rate limit. */
+  lastMessageAt: Record<string, number>;
   mode: SpyMode;
   difficulty: SpyDifficulty;
   /** The location, or the word in words mode. */
@@ -184,20 +193,23 @@ function roundWithout(room: Room, playerId: string, playersLeft: number): Round 
   const roles = { ...round.roles };
   delete roles[playerId];
   // The asker left: the turn goes to the next player in join order (the list wraps around).
-  let { askerId, askedById } = round;
+  let { askerId, askedById, waitingForId } = round;
   if (askerId === playerId) {
     const order = room.players.map((p) => p.id);
     const at = order.indexOf(playerId);
     askerId = [...order.slice(at + 1), ...order.slice(0, at)][0]!;
     askedById = null;
+    waitingForId = null; // a new asker, a new question
   } else if (askedById === playerId) {
     askedById = null;
   }
+  // The player asked left: the question stays unanswered, the asker asks someone else.
+  if (waitingForId === playerId) waitingForId = null;
   // Drop the player's own vote and every vote against them.
   const votes = Object.fromEntries(
     Object.entries(round.votes).filter(([voter, suspect]) => voter !== playerId && suspect !== playerId),
   );
-  return { ...round, roles, votes, askerId, askedById };
+  return { ...round, roles, votes, askerId, askedById, waitingForId };
 }
 
 /** More than half of all players. */
@@ -257,6 +269,8 @@ export function toRoomView(room: Room, viewerId: string): RoomView {
           askerId: room.round.askerId,
           askedById: room.round.askedById,
           turnCount: room.round.turns.length,
+          feed: room.round.feed.map((entry) => ({ ...entry })),
+          waitingForId: room.round.waitingForId,
           votes: { ...room.round.votes },
           votesNeeded: votesNeeded(room.players.length),
         }

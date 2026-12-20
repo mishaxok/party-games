@@ -32,7 +32,17 @@ import {
 import { silentLogger, type Logger } from '../logger.js';
 import type { PackStore } from '../packs/store.js';
 import { toLocationSet, toLocationSetInfo, toWordSet, toWordSetInfo, type SpyCatalog } from './content.js';
-import { backToLobby, castVote, endRound, guessSecret, passTurn, resolveVotes, startRound } from './game.js';
+import {
+  answerQuestion,
+  askQuestion,
+  backToLobby,
+  castVote,
+  endRound,
+  guessSecret,
+  passTurn,
+  resolveVotes,
+  startRound,
+} from './game.js';
 import { addCustomSet, defaultSettings, updateSettings, type CustomSet } from './settings.js';
 
 /** What the server remembers about each connection. */
@@ -289,6 +299,21 @@ export function registerSpy(
     socket.on('game:ask', (payload, ack) => {
       if (typeof ack !== 'function') return;
       ack(applyToRoom(socket, (room, playerId) => passTurn(room, playerId, payload?.targetId, Date.now())));
+    });
+
+    // Online mode. The texts stay in the room's memory: never logged, never stored.
+    socket.on('game:question', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      ack(
+        applyToRoom(socket, (room, playerId) =>
+          askQuestion(room, playerId, payload?.targetId, payload?.text, Date.now()),
+        ),
+      );
+    });
+
+    socket.on('game:answer', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      ack(applyToRoom(socket, (room, playerId) => answerQuestion(room, playerId, payload?.text, Date.now())));
     });
 
     socket.on('game:vote', (payload, ack) => {

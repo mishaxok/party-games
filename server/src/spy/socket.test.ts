@@ -106,6 +106,7 @@ describe('spy rooms over Socket.IO', () => {
     expect(created.room.settings).toEqual({
       mode: 'locations',
       difficulty: 'normal',
+      online: false,
       roundMinutes: 8,
       locationSetIds: ['alpha', 'beta', 'gamma'],
       wordSetIds: ['fruit', 'tools'],
@@ -255,6 +256,52 @@ describe('spy rooms over Socket.IO', () => {
       ok: false,
       error: 'INVALID_TARGET',
     });
+  });
+
+  it('online: everyone sees the question and the answer, then the turn passes', async () => {
+    const { host, guests } = await roomOfThree();
+    const everyone = [host, ...guests];
+    expect(await host.emitWithAck('room:updateSettings', { online: true })).toEqual({ ok: true });
+    const playing = everyone.map((c) => stateWhere(c, (room) => room.phase === 'playing'));
+    await host.emitWithAck('game:start');
+    const views = await Promise.all(playing);
+    const playerIds = views[0]!.players.map((p) => p.id);
+    const askerIndex = playerIds.indexOf(views[0]!.round!.askerId);
+    const targetIndex = (askerIndex + 1) % 3;
+    const otherIndex = (askerIndex + 2) % 3;
+    const [asker, target, other] = [everyone[askerIndex]!, everyone[targetIndex]!, everyone[otherIndex]!];
+
+    // Live taps don't work online.
+    expect(await asker.emitWithAck('game:ask', { targetId: playerIds[targetIndex]! })).toEqual({
+      ok: false,
+      error: 'NOT_IN_THIS_MODE',
+    });
+
+    const asked = everyone.map((c) => stateWhere(c, (room) => room.round?.feed.length === 1));
+    const question = { targetId: playerIds[targetIndex]!, text: 'Что у тебя под ногами?' };
+    expect(await asker.emitWithAck('game:question', question)).toEqual({ ok: true });
+    for (const view of await Promise.all(asked)) {
+      expect(view.round).toMatchObject({
+        waitingForId: playerIds[targetIndex],
+        feed: [{ question: 'Что у тебя под ногами?', answer: null }],
+      });
+    }
+
+    expect(await other.emitWithAck('game:answer', { text: 'Песок' })).toEqual({ ok: false, error: 'NOT_ASKED' });
+    const answered = everyone.map((c) => stateWhere(c, (room) => room.round?.turnCount === 1));
+    expect(await target.emitWithAck('game:answer', { text: 'Песок' })).toEqual({ ok: true });
+    for (const view of await Promise.all(answered)) {
+      expect(view.round).toMatchObject({
+        askerId: playerIds[targetIndex],
+        waitingForId: null,
+        feed: [{ question: 'Что у тебя под ногами?', answer: 'Песок' }],
+      });
+    }
+
+    // The round ends: the texts are gone.
+    const results = stateWhere(host, (room) => room.phase === 'results');
+    await host.emitWithAck('game:end');
+    expect(JSON.stringify(await results)).not.toContain('Песок');
   });
 
   it('ends the round with results when a majority votes for the spy', async () => {

@@ -49,10 +49,22 @@ export function spyHint(mode: SpyMode, difficulty: SpyDifficulty): SpyHint {
   return mode === 'words' ? { category: true, list: false } : { category: false, list: true };
 }
 
+/** Online mode: a question or an answer is at most this long (after trimming). */
+export const MAX_MESSAGE_LENGTH = 200;
+/** Online mode: one player sends at most one message per this many ms. */
+export const MESSAGE_INTERVAL_MS = 2000;
+/** Online mode: at most this many questions per round (they live in the server's memory). */
+export const MAX_FEED_ENTRIES = 300;
+
 /** What the host can change in the lobby. */
 export interface RoomSettings {
   mode: SpyMode;
   difficulty: SpyDifficulty;
+  /**
+   * false: "Вживую", questions are asked aloud and the asker taps whom they asked.
+   * true: "Онлайн", questions and answers are written in the game (game:question / game:answer).
+   */
+  online: boolean;
   roundMinutes: RoundMinutes;
   /**
    * Sets of each mode, chosen separately (switching the mode keeps both choices). Built-in sets
@@ -110,6 +122,20 @@ export type Card =
 
 export type RoomPhase = 'lobby' | 'playing' | 'results';
 
+/**
+ * Online mode: one question and its answer. Lives only in the room's memory during the round:
+ * never in the results, the database or the logs. Names are copied, so they survive players leaving.
+ */
+export interface FeedEntry {
+  askerId: string;
+  askerName: string;
+  targetId: string;
+  targetName: string;
+  question: string;
+  /** null while waiting for it, or for good if the player asked has left. */
+  answer: string | null;
+}
+
 /** Public facts about the round in progress: the same for every player. */
 export interface RoundInfo {
   /** Server time (ms since epoch) when the round's time runs out. */
@@ -123,6 +149,10 @@ export interface RoundInfo {
   askedById: string | null;
   /** Questions asked so far this round. */
   turnCount: number;
+  /** Online mode: the questions and answers, oldest first (empty when playing live). */
+  feed: FeedEntry[];
+  /** Online mode: the player who has to answer the last question now, or null. */
+  waitingForId: string | null;
   /** Current votes: voter id -> suspect id. A vote can be changed or withdrawn. */
   votes: Record<string, string>;
   /** Votes one suspect needs to end the round (more than half of the players). */
@@ -237,7 +267,19 @@ export type GameErrorCode =
   /** Only the player whose turn it is passes it on. */
   | 'NOT_YOUR_TURN'
   /** Not a player of the room, yourself, or the one who just asked you. */
-  | 'INVALID_TARGET';
+  | 'INVALID_TARGET'
+  /** game:ask in an online room, or game:question / game:answer in a live one. */
+  | 'NOT_IN_THIS_MODE'
+  /** An empty or too long question or answer. */
+  | 'INVALID_TEXT'
+  /** The last question has no answer yet. */
+  | 'AWAITING_ANSWER'
+  /** Nobody asked you anything. */
+  | 'NOT_ASKED'
+  /** Messages too close to each other (MESSAGE_INTERVAL_MS). */
+  | 'TOO_FAST'
+  /** MAX_FEED_ENTRIES questions this round already. */
+  | 'FEED_FULL';
 
 export type GameActionResult = { ok: true } | { ok: false; error: GameErrorCode };
 
@@ -270,6 +312,13 @@ export interface SpyClientToServerEvents {
    * right back to whoever just asked you.
    */
   'game:ask': (payload: { targetId: string }, ack: (result: GameActionResult) => void) => void;
+  /** Online mode, the asker: write a question to a player (the same rules as game:ask). */
+  'game:question': (
+    payload: { targetId: string; text: string },
+    ack: (result: GameActionResult) => void,
+  ) => void;
+  /** Online mode, the player asked: answer. Then it's their turn to ask. */
+  'game:answer': (payload: { text: string }, ack: (result: GameActionResult) => void) => void;
   /** Vote that `suspectId` is the spy; null withdraws the vote. */
   'game:vote': (payload: { suspectId: string | null }, ack: (result: GameActionResult) => void) => void;
   /**

@@ -125,6 +125,10 @@ describe('during a round', () => {
     askerId: 'c',
     askedById: null,
     turns: [],
+    online: false,
+    feed: [],
+    waitingForId: null,
+    lastMessageAt: {},
     mode: 'locations' as const,
     difficulty: 'normal' as const,
     location: 'A1',
@@ -153,6 +157,16 @@ describe('during a round', () => {
 
   it('ends when the spy leaves', () => {
     expect(removePlayer(playing(), 'b')?.round).toBeNull();
+  });
+
+  it('online: a question to a player who left stays unanswered, and the asker asks again', () => {
+    const entry = { askerId: 'c', askerName: 'Carol', targetId: 'd', targetName: 'Dave', question: 'Где?', answer: null };
+    const waiting = (): Room => ({ ...playing(), round: { ...round, online: true, feed: [entry], waitingForId: 'd' } });
+    expect(removePlayer(waiting(), 'd')?.round).toMatchObject({ askerId: 'c', waitingForId: null, feed: [entry] });
+    // The asker left: the next player asks, nobody waits.
+    expect(removePlayer(waiting(), 'c')?.round).toMatchObject({ askerId: 'd', waitingForId: null });
+    // Someone else left: still waiting.
+    expect(removePlayer(waiting(), 'a')?.round?.waitingForId).toBe('d');
   });
 
   it('passes the turn on when the asker leaves, and forgets a leaver who just asked', () => {
@@ -189,6 +203,8 @@ describe('during a round', () => {
         askerId: 'c',
         askedById: null,
         turnCount: 0,
+        feed: [],
+        waitingForId: null,
         votes: { a: 'c', c: 'd', d: 'c' },
         votesNeeded: 3,
       });

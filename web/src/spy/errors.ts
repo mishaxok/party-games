@@ -1,5 +1,6 @@
 import {
   MAX_CUSTOM_SETS,
+  MAX_MESSAGE_LENGTH,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -47,5 +48,11 @@ export const GAME_ERROR_TEXT: Record<GameErrorCode | 'NO_RESPONSE', string> = {
   INVALID_GUESS: 'Не получилось — назови локацию из списка или впиши слово',
   NOT_YOUR_TURN: 'Сейчас спрашивает другой игрок',
   INVALID_TARGET: 'Этого игрока сейчас спросить нельзя',
+  NOT_IN_THIS_MODE: 'В этом режиме так нельзя',
+  INVALID_TEXT: `Напиши что-нибудь — до ${MAX_MESSAGE_LENGTH} символов`,
+  AWAITING_ANSWER: 'Сначала дождись ответа на свой вопрос',
+  NOT_ASKED: 'Тебя сейчас никто не спрашивал',
+  TOO_FAST: 'Не так быстро — подожди пару секунд',
+  FEED_FULL: 'В этом раунде уже слишком много вопросов',
   NO_RESPONSE: 'Сервер не ответил — попробуй ещё раз',
 };

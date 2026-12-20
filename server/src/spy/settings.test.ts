@@ -17,6 +17,7 @@ describe('defaultSettings', () => {
     expect(defaultSettings(testCatalog)).toEqual({
       mode: 'locations',
       difficulty: 'normal',
+      online: false,
       roundMinutes: 8,
       locationSetIds: ['alpha', 'beta', 'gamma'],
       wordSetIds: ['fruit', 'tools'],
@@ -57,6 +58,7 @@ describe('updateSettings', () => {
     expect(result.ok && result.room.settings).toEqual({
       mode: 'locations',
       difficulty: 'normal',
+      online: false,
       roundMinutes: 10,
       locationSetIds: ['beta'],
       wordSetIds: ['fruit', 'tools'],
@@ -85,7 +87,7 @@ describe('updateSettings', () => {
   it('refuses changes during a round', () => {
     const room: Room = {
       ...lobby(),
-      round: { endsAt: 1, durationMs: 1, firstAskerId: 'host', askerId: 'host', askedById: null, turns: [], mode: 'locations', difficulty: 'normal', location: 'A1', category: 'Альфа', spyId: 'guest', roles: { host: 'R1' }, choices: ['A1'], votes: {} },
+      round: { endsAt: 1, durationMs: 1, firstAskerId: 'host', askerId: 'host', askedById: null, turns: [], online: false, feed: [], waitingForId: null, lastMessageAt: {}, mode: 'locations', difficulty: 'normal', location: 'A1', category: 'Альфа', spyId: 'guest', roles: { host: 'R1' }, choices: ['A1'], votes: {} },
     };
     expect(updateSettings(room, 'host', { roundMinutes: 6 }, testCatalog)).toEqual({
       ok: false,

@@ -21,6 +21,7 @@ export function defaultSettings(catalog: SpyCatalog): RoomSettings {
   return {
     mode: 'locations',
     difficulty: 'normal',
+    online: false,
     roundMinutes: DEFAULT_ROUND_MINUTES,
     locationSetIds: catalog.sets.map((set) => set.id),
     wordSetIds: catalog.wordSets.map((set) => set.id),
@@ -56,7 +57,7 @@ function parseSetIds(value: unknown, sets: readonly { id: string }[]): string[] 
  */
 export function parseSettingsPatch(patch: unknown, catalog: SpyCatalog): Partial<RoomSettings> | null {
   if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return null;
-  const { mode, difficulty, roundMinutes, locationSetIds, wordSetIds } = patch as Record<string, unknown>;
+  const { mode, difficulty, online, roundMinutes, locationSetIds, wordSetIds } = patch as Record<string, unknown>;
   const result: Partial<RoomSettings> = {};
 
   if (mode !== undefined) {
@@ -67,6 +68,11 @@ export function parseSettingsPatch(patch: unknown, catalog: SpyCatalog): Partial
   if (difficulty !== undefined) {
     if (!isDifficulty(difficulty)) return null;
     result.difficulty = difficulty;
+  }
+
+  if (online !== undefined) {
+    if (typeof online !== 'boolean') return null;
+    result.online = online;
   }
 
   if (roundMinutes !== undefined) {

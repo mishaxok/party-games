@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_PLAYERS, type SpyDifficulty, type SpyMode } from '@party/shared';
+import {
+  MAX_FEED_ENTRIES,
+  MAX_MESSAGE_LENGTH,
+  MAX_PLAYERS,
+  MESSAGE_INTERVAL_MS,
+  type SpyDifficulty,
+  type SpyMode,
+} from '@party/shared';
 import { player, testCatalog } from './catalog.fixture.js';
 import {
+  answerQuestion,
+  askQuestion,
   backToLobby,
   castVote,
   dealRoles,
@@ -92,7 +101,7 @@ describe('startRound', () => {
   });
 
   it('picks the location and roles only from the chosen sets', () => {
-    const room = lobbyWith(4, { mode: 'locations', difficulty: 'normal', roundMinutes: 8, locationSetIds: ['beta'], wordSetIds: ['fruit'] });
+    const room = lobbyWith(4, { mode: 'locations', difficulty: 'normal', online: false, roundMinutes: 8, locationSetIds: ['beta'], wordSetIds: ['fruit'] });
     for (let seed = 1; seed <= 20; seed++) {
       const result = startRound(room, 'p0', testCatalog, NOW, seeded(seed));
       if (!result.ok) throw new Error(result.error);
@@ -102,7 +111,7 @@ describe('startRound', () => {
   });
 
   it('gives the spy every location of the chosen sets, sorted', () => {
-    const room = lobbyWith(3, { mode: 'locations', difficulty: 'normal', roundMinutes: 8, locationSetIds: ['alpha', 'gamma'], wordSetIds: ['fruit'] });
+    const room = lobbyWith(3, { mode: 'locations', difficulty: 'normal', online: false, roundMinutes: 8, locationSetIds: ['alpha', 'gamma'], wordSetIds: ['fruit'] });
     const result = startRound(room, 'p0', testCatalog, NOW, seeded());
     expect(result.ok && result.room.round?.choices).toEqual(['A1', 'A2', 'G1']);
   });
@@ -119,7 +128,7 @@ describe('startRound', () => {
 
 describe('round timer and first asker', () => {
   it.each([6, 8, 10] as const)('ends %i minutes after the start', (minutes) => {
-    const room = lobbyWith(3, { mode: 'locations', difficulty: 'normal', roundMinutes: minutes, locationSetIds: ['alpha'], wordSetIds: ['fruit'] });
+    const room = lobbyWith(3, { mode: 'locations', difficulty: 'normal', online: false, roundMinutes: minutes, locationSetIds: ['alpha'], wordSetIds: ['fruit'] });
     const result = startRound(room, 'p0', testCatalog, NOW, seeded());
     if (!result.ok) throw new Error(result.error);
     expect(result.room.round).toMatchObject({
@@ -145,7 +154,7 @@ describe('round timer and first asker', () => {
 
 /** 4 players p0..p3 (p0 = host) mid-round; p1 is the spy, the location is A1. */
 function playing(count = 4): Room {
-  const room = lobbyWith(count, { mode: 'locations', difficulty: 'normal', roundMinutes: 8, locationSetIds: ['alpha'], wordSetIds: ['fruit'] });
+  const room = lobbyWith(count, { mode: 'locations', difficulty: 'normal', online: false, roundMinutes: 8, locationSetIds: ['alpha'], wordSetIds: ['fruit'] });
   return {
     ...room,
     roundNumber: 1,
@@ -156,6 +165,10 @@ function playing(count = 4): Room {
       askerId: 'p0',
       askedById: null,
       turns: [],
+      online: false,
+      feed: [],
+      waitingForId: null,
+      lastMessageAt: {},
       mode: 'locations',
       difficulty: 'normal',
       location: 'A1',
@@ -401,6 +414,10 @@ describe('words mode', () => {
         askerId: 'p0',
         askedById: null,
         turns: [],
+        online: false,
+        feed: [],
+        waitingForId: null,
+        lastMessageAt: {},
         mode: 'words',
         difficulty: 'normal',
         location: 'Ёлочная груша',
@@ -549,5 +566,99 @@ describe('passTurn ("Чей ход")', () => {
     const room = playing();
     passTurn(room, 'p0', 'p2', NOW);
     expect(room.round).toMatchObject({ askerId: 'p0', turns: [] });
+  });
+});
+
+describe('online mode: questions and answers', () => {
+  // p0..p3, p0 asks first, p1 is the spy.
+  const online = (): Room => ({ ...playing(), round: { ...playing().round!, online: true } });
+
+  function asked(text = 'Где ты сейчас?'): Room {
+    const result = askQuestion(online(), 'p0', 'p2', text, NOW);
+    if (!result.ok) throw new Error(result.error);
+    return result.room;
+  }
+
+  it('copies the setting into the round when it starts', () => {
+    const settings = { ...defaultSettings(testCatalog), online: true };
+    const result = startRound(lobbyWith(3, settings), 'p0', testCatalog, NOW, seeded());
+    expect(result.ok && result.room.round).toMatchObject({ online: true, feed: [], waitingForId: null });
+  });
+
+  it('writes the question to the feed and waits for that player to answer', () => {
+    const room = asked('  Где   ты\nсейчас? ');
+    expect(room.round).toMatchObject({
+      askerId: 'p0', // the turn passes only with the answer
+      waitingForId: 'p2',
+      feed: [{ askerId: 'p0', askerName: 'P0', targetId: 'p2', targetName: 'P2', question: 'Где ты сейчас?', answer: null }],
+      turns: [],
+    });
+  });
+
+  it('passes the turn with the answer and writes the turn down', () => {
+    const result = answerQuestion(asked(), 'p2', 'Дома', NOW + 5000);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.room.round).toMatchObject({
+      askerId: 'p2',
+      askedById: 'p0',
+      waitingForId: null,
+      feed: [{ question: 'Где ты сейчас?', answer: 'Дома' }],
+      turns: [{ askerId: 'p0', targetId: 'p2', at: NOW + 5000 }],
+    });
+    // The new asker can't write straight back to p0.
+    expect(askQuestion(result.room, 'p2', 'p0', 'А ты?', NOW + 9000)).toEqual({ ok: false, error: 'INVALID_TARGET' });
+    expect(askQuestion(result.room, 'p2', 'p3', 'А ты?', NOW + 9000).ok).toBe(true);
+  });
+
+  it('follows the turn rules: only the asker, a player, not yourself, one question at a time', () => {
+    expect(askQuestion(online(), 'p2', 'p3', 'Вопрос', NOW)).toEqual({ ok: false, error: 'NOT_YOUR_TURN' });
+    for (const target of ['p0', 'nobody', 7]) {
+      expect(askQuestion(online(), 'p0', target, 'Вопрос', NOW)).toEqual({ ok: false, error: 'INVALID_TARGET' });
+    }
+    expect(askQuestion(asked(), 'p0', 'p3', 'Ещё вопрос', NOW + 9000)).toEqual({ ok: false, error: 'AWAITING_ANSWER' });
+  });
+
+  it('takes an answer only from the player asked', () => {
+    expect(answerQuestion(online(), 'p2', 'Ответ', NOW)).toEqual({ ok: false, error: 'NOT_ASKED' });
+    expect(answerQuestion(asked(), 'p3', 'Ответ', NOW)).toEqual({ ok: false, error: 'NOT_ASKED' });
+    expect(answerQuestion(asked(), 'p0', 'Ответ', NOW + 9000)).toEqual({ ok: false, error: 'NOT_ASKED' });
+  });
+
+  it(`refuses empty texts and texts over ${MAX_MESSAGE_LENGTH} characters`, () => {
+    for (const text of ['', '   \n ', 'я'.repeat(MAX_MESSAGE_LENGTH + 1), 42, null]) {
+      expect(askQuestion(online(), 'p0', 'p2', text, NOW)).toEqual({ ok: false, error: 'INVALID_TEXT' });
+      expect(answerQuestion(asked(), 'p2', text, NOW)).toEqual({ ok: false, error: 'INVALID_TEXT' });
+    }
+    expect(askQuestion(online(), 'p0', 'p2', 'я'.repeat(MAX_MESSAGE_LENGTH), NOW).ok).toBe(true);
+  });
+
+  it(`lets one player send at most one message per ${MESSAGE_INTERVAL_MS} ms`, () => {
+    const answered = answerQuestion(asked(), 'p2', 'Дома', NOW + 100); // p2 hasn't written yet: fine
+    if (!answered.ok) throw new Error(answered.error);
+    expect(askQuestion(answered.room, 'p2', 'p3', 'Вопрос', NOW + 1000)).toEqual({ ok: false, error: 'TOO_FAST' });
+    expect(askQuestion(answered.room, 'p2', 'p3', 'Вопрос', NOW + 100 + MESSAGE_INTERVAL_MS).ok).toBe(true);
+  });
+
+  it(`stops at ${MAX_FEED_ENTRIES} questions a round`, () => {
+    const room = online();
+    const entry = { askerId: 'p3', askerName: 'P3', targetId: 'p0', targetName: 'P0', question: '?', answer: '!' };
+    const full: Room = { ...room, round: { ...room.round!, feed: Array.from({ length: MAX_FEED_ENTRIES }, () => entry) } };
+    expect(askQuestion(full, 'p0', 'p2', 'Вопрос', NOW)).toEqual({ ok: false, error: 'FEED_FULL' });
+  });
+
+  it('keeps the two ways apart: taps when live, texts when online', () => {
+    expect(passTurn(online(), 'p0', 'p2', NOW)).toEqual({ ok: false, error: 'NOT_IN_THIS_MODE' });
+    expect(askQuestion(playing(), 'p0', 'p2', 'Вопрос', NOW)).toEqual({ ok: false, error: 'NOT_IN_THIS_MODE' });
+    expect(answerQuestion(playing(), 'p2', 'Ответ', NOW)).toEqual({ ok: false, error: 'NOT_IN_THIS_MODE' });
+  });
+
+  it('forgets the texts when the round ends: nothing of them in the results', () => {
+    const answered = answerQuestion(asked('Секретный вопрос'), 'p2', 'Секретный ответ', NOW + 5000);
+    if (!answered.ok) throw new Error(answered.error);
+    const ended = endRound(answered.room, 'p0');
+    if (!ended.ok) throw new Error(ended.error);
+    expect(ended.room.round).toBeNull();
+    const kept = JSON.stringify(ended.room);
+    expect(kept).not.toContain('Секретный');
   });
 });

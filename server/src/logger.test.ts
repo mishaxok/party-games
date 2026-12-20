@@ -93,10 +93,24 @@ describe('what a game writes to the log', () => {
       everyone.push(guest);
     }
 
-    // A round: the spy guesses a location (the guess and the location are secrets too).
+    // An online round: a question and an answer, then the spy guesses a location
+    // (the texts, the guess and the location are secrets too).
+    await host.emitWithAck('room:updateSettings', { online: true });
     const playing = everyone.map((c) => stateWhere(c, (room) => room.phase === 'playing'));
     await host.emitWithAck('game:start');
     const views = await Promise.all(playing);
+    const playerIds = views[0]!.players.map((p) => p.id);
+    const askerIndex = playerIds.indexOf(views[0]!.round!.askerId);
+    const targetIndex = (askerIndex + 1) % 3;
+    const question = 'Тайный-вопрос: что ты видишь вокруг?';
+    const answer = 'Тайный-ответ: много людей';
+    secrets.push(question, answer, 'Тайный-вопрос', 'Тайный-ответ');
+    const answered = stateWhere(host, (room) => room.round?.feed[0]?.answer !== null && room.round?.feed.length === 1);
+    expect(
+      await everyone[askerIndex]!.emitWithAck('game:question', { targetId: playerIds[targetIndex]!, text: question }),
+    ).toEqual({ ok: true });
+    expect(await everyone[targetIndex]!.emitWithAck('game:answer', { text: answer })).toEqual({ ok: true });
+    await answered;
     const spyIndex = views.findIndex((v) => v.card?.isSpy);
     const spyCard = views[spyIndex]!.card;
     const civilianCard = views[(spyIndex + 1) % 3]!.card;
@@ -118,7 +132,7 @@ describe('what a game writes to the log', () => {
     expect(entries()).toEqual([
       expect.objectContaining({ level: 'info', game: 'spy', room: code }),
       expect.objectContaining({ room: code, round: 1, players: 3 }),
-      expect.objectContaining({ room: code, round: 1, winner: 'civilians', outcome: 'spy-missed' }),
+      expect.objectContaining({ room: code, round: 1, winner: 'civilians', outcome: 'spy-missed', turns: 1 }),
       expect.objectContaining({ room: code }),
     ]);
     const all = lines.join('');
