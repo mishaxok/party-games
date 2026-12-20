@@ -2,3 +2,4 @@
 // Both sides import the same event contracts, so a mismatch becomes a compile error.
 export * from './spy.js';
 export * from './packs.js';
+export * from './packText.js';

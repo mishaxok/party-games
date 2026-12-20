@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { packToText, parsePackText } from '@party/shared';
 import { loadBuiltinPacks } from './builtin.js';
 
 const CONTENT_PACKS = fileURLToPath(new URL('../../../content/packs', import.meta.url));
@@ -27,6 +28,14 @@ describe('content/packs (the built-in packs)', () => {
       for (const item of pack.items) {
         expect(new Set(item.roles).size, `${pack.id} / ${item.text}`).toBe(7);
       }
+    }
+  });
+
+  it('survive export to text and import back unchanged', () => {
+    for (const { id, builtIn: _b, createdAt: _c, updatedAt: _u, ...pack } of packs) {
+      const parsed = parsePackText(packToText(pack));
+      expect(parsed.errors, id).toEqual([]);
+      expect(parsed.pack, id).toEqual(pack);
     }
   });
 
