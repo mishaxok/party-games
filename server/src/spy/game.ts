@@ -1,6 +1,13 @@
 // Pure round logic: dealing the cards, voting, the spy's guess and results.
-import { MIN_PLAYERS, type GameErrorCode, type RoundOutcome, type RoundResult } from '@party/shared';
-import type { LocationCatalog } from './content.js';
+import {
+  MAX_GUESS_LENGTH,
+  MIN_PLAYERS,
+  textKey,
+  type GameErrorCode,
+  type RoundOutcome,
+  type RoundResult,
+} from '@party/shared';
+import type { SpyCatalog } from './content.js';
 import { roomCatalog, votesNeeded, type Room, type Round } from './rooms.js';
 
 export type GameOutcome = { ok: true; room: Room } | { ok: false; error: GameErrorCode };
@@ -41,14 +48,51 @@ export function dealRoles(
   return dealt;
 }
 
+/** The secret part of a round: what civilians know and the spy has to find out. */
+type Secret = Pick<Round, 'mode' | 'location' | 'category' | 'roles' | 'locations'>;
+
 /**
- * Host only: picks a location from the chosen sets, a spy, the roles and who
- * asks first, and sets the time the round ends (`now` = server time in ms).
+ * Locations: a location from the chosen sets, a role for every civilian, the list for the spy.
+ * Words: a word from the chosen sets (civilians all get it), its category for the spy.
+ */
+function dealSecret(room: Room, catalog: SpyCatalog, random: Random): { secret: Secret; spyId: string } {
+  const sets = roomCatalog(room, catalog);
+  const pickSpy = () => pick(room.players, random).id;
+
+  if (room.settings.mode === 'words') {
+    const chosen = new Set(room.settings.wordSetIds);
+    const word = pick(
+      sets.wordSets.filter((set) => chosen.has(set.id)).flatMap((set) => set.words),
+      random,
+    );
+    const secret: Secret = { mode: 'words', location: word.text, category: word.category, roles: {}, locations: [] };
+    return { secret, spyId: pickSpy() };
+  }
+
+  const chosen = new Set(room.settings.locationSetIds);
+  const candidates = sets.sets.filter((set) => chosen.has(set.id)).flatMap((set) => set.locations);
+  const location = pick(candidates, random);
+  const spyId = pickSpy();
+  const civilianIds = room.players.map((p) => p.id).filter((id) => id !== spyId);
+  const secret: Secret = {
+    mode: 'locations',
+    location: location.name,
+    category: '',
+    roles: dealRoles(civilianIds, location.roles, random),
+    // A player's pack may repeat a built-in name ("Пляж"): the spy's list shows it once.
+    locations: [...new Set(candidates.map((l) => l.name))].sort((a, b) => a.localeCompare(b, 'ru')),
+  };
+  return { secret, spyId };
+}
+
+/**
+ * Host only: picks the secret (a location with roles, or a word) from the chosen sets, a spy
+ * and who asks first, and sets the time the round ends (`now` = server time in ms).
  */
 export function startRound(
   room: Room,
   playerId: string,
-  catalog: LocationCatalog,
+  catalog: SpyCatalog,
   now: number,
   random: Random = Math.random,
 ): GameOutcome {
@@ -56,26 +100,15 @@ export function startRound(
   if (room.round) return { ok: false, error: 'GAME_IN_PROGRESS' };
   if (room.players.length < MIN_PLAYERS) return { ok: false, error: 'NOT_ENOUGH_PLAYERS' };
 
-  const chosen = new Set(room.settings.locationSetIds);
-  const candidates = roomCatalog(room, catalog)
-    .sets.filter((set) => chosen.has(set.id))
-    .flatMap((set) => set.locations);
-  const location = pick(candidates, random);
-
-  const spyId = pick(room.players, random).id;
-  const civilianIds = room.players.map((p) => p.id).filter((id) => id !== spyId);
-
+  const { secret, spyId } = dealSecret(room, catalog, random);
   const durationMs = room.settings.roundMinutes * 60_000;
   const round: Round = {
     endsAt: now + durationMs,
     durationMs,
     // Anyone may ask first, the spy included: otherwise it would be a hint.
     firstAskerId: pick(room.players, random).id,
-    location: location.name,
+    ...secret,
     spyId,
-    roles: dealRoles(civilianIds, location.roles, random),
-    // A player's pack may repeat a built-in name ("Пляж"): the spy's list shows it once.
-    locations: [...new Set(candidates.map((l) => l.name))].sort((a, b) => a.localeCompare(b, 'ru')),
     votes: {},
   };
   return { ok: true, room: { ...room, round, result: null, roundNumber: room.roundNumber + 1 } };
@@ -93,6 +126,7 @@ function finishRound(room: Room, round: Round, outcome: RoundOutcome): Room {
     outcome,
     spyId: round.spyId,
     spyName: nameOf(round.spyId),
+    mode: round.mode,
     location: round.location,
     votes: room.players.map((p) => {
       const suspectId = round.votes[p.id];
@@ -142,16 +176,27 @@ export function castVote(room: Room, voterId: string, suspectId: unknown): GameO
   return { ok: true, room: resolveVotes({ ...room, round: { ...round, votes } }) };
 }
 
-/** Spy only: name the location. Right or wrong, the round ends. */
-export function guessLocation(room: Room, playerId: string, guess: unknown): GameOutcome {
+/**
+ * Spy only: name the location (one from the list) or, in words mode, type the word. Right or
+ * wrong, the round ends. A typed word counts regardless of case, extra spaces and ё/е.
+ */
+export function guessSecret(room: Room, playerId: string, guess: unknown): GameOutcome {
   const { round } = room;
   if (!round) return { ok: false, error: 'NO_GAME' };
   if (round.spyId !== playerId) return { ok: false, error: 'NOT_SPY' };
-  if (typeof guess !== 'string' || !round.locations.includes(guess)) {
-    return { ok: false, error: 'INVALID_GUESS' };
+  if (typeof guess !== 'string') return { ok: false, error: 'INVALID_GUESS' };
+
+  let right: boolean;
+  let named = guess;
+  if (round.mode === 'words') {
+    named = guess.trim().replace(/\s+/g, ' ');
+    if (named.length === 0 || named.length > MAX_GUESS_LENGTH) return { ok: false, error: 'INVALID_GUESS' };
+    right = textKey(named) === textKey(round.location);
+  } else {
+    if (!round.locations.includes(guess)) return { ok: false, error: 'INVALID_GUESS' };
+    right = guess === round.location;
   }
-  const outcome: RoundOutcome =
-    guess === round.location ? { kind: 'spy-guessed', guess } : { kind: 'spy-missed', guess };
+  const outcome: RoundOutcome = right ? { kind: 'spy-guessed', guess: named } : { kind: 'spy-missed', guess: named };
   return { ok: true, room: finishRound(room, round, outcome) };
 }
 

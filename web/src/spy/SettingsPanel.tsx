@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ROUND_MINUTES_OPTIONS, type LocationSetInfo, type RoomSettings } from '@party/shared';
+import {
+  ROUND_MINUTES_OPTIONS,
+  type LocationSetInfo,
+  type PackType,
+  type RoomSettings,
+  type SpyMode,
+  type WordSetInfo,
+} from '@party/shared';
 import { listPacks, loadOwnerToken } from '../packs/api';
 import { SETTINGS_ERROR_TEXT, type SettingsOutcome } from './errors';
 
@@ -7,17 +14,35 @@ interface Props {
   settings: RoomSettings;
   /** Built-in sets: the same in every room. */
   locationSets: LocationSetInfo[];
+  wordSets: WordSetInfo[];
   /** Own packs the host has brought into this room. */
   customSets: LocationSetInfo[];
+  customWordSets: WordSetInfo[];
   isHost: boolean;
   onUpdate: (patch: Partial<RoomSettings>) => Promise<SettingsOutcome>;
   /** Copies one of the host's own packs into the room and chooses it. */
   onAddPack: (packId: string, ownerToken: string) => Promise<SettingsOutcome>;
 }
 
-/** The host's own location packs, from /api/packs; refreshed when they come back to this tab. */
-function useOwnPacks(enabled: boolean): { packs: LocationSetInfo[]; failed: boolean } {
-  const [packs, setPacks] = useState<LocationSetInfo[]>([]);
+/** A set of either kind, as this screen shows it. */
+interface SetRow {
+  id: string;
+  name: string;
+  size: number;
+}
+
+const MODE_TEXT: Record<SpyMode, { name: string; sets: string; ownEmpty: string }> = {
+  locations: { name: 'Локации', sets: 'Наборы локаций', ownEmpty: 'Своих локаций пока нет.' },
+  words: { name: 'Слова', sets: 'Паки слов', ownEmpty: 'Своих паков слов пока нет.' },
+};
+
+const fromLocations = (sets: LocationSetInfo[]): SetRow[] =>
+  sets.map((s) => ({ id: s.id, name: s.name, size: s.locationCount }));
+const fromWords = (sets: WordSetInfo[]): SetRow[] => sets.map((s) => ({ id: s.id, name: s.name, size: s.wordCount }));
+
+/** The host's own packs, from /api/packs; refreshed when they come back to this tab. */
+function useOwnPacks(enabled: boolean): { packs: (SetRow & { type: PackType })[]; failed: boolean } {
+  const [packs, setPacks] = useState<(SetRow & { type: PackType })[]>([]);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -28,11 +53,7 @@ function useOwnPacks(enabled: boolean): { packs: LocationSetInfo[]; failed: bool
         .then((all) => {
           if (cancelled) return;
           setFailed(false);
-          setPacks(
-            all
-              .filter((pack) => pack.type === 'locations')
-              .map((pack) => ({ id: pack.id, name: pack.title, locationCount: pack.items.length })),
-          );
+          setPacks(all.map((pack) => ({ id: pack.id, name: pack.title, size: pack.items.length, type: pack.type })));
         })
         .catch(() => {
           if (!cancelled) setFailed(true);
@@ -53,24 +74,30 @@ function useOwnPacks(enabled: boolean): { packs: LocationSetInfo[]; failed: bool
   return { packs, failed };
 }
 
-export function SettingsPanel({ settings, locationSets, customSets, isHost, onUpdate, onAddPack }: Props) {
+export function SettingsPanel(props: Props) {
+  const { settings, isHost, onUpdate, onAddPack } = props;
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const own = useOwnPacks(isHost);
 
+  // Everything below is about the sets of the current mode.
+  const { mode } = settings;
+  const field = mode === 'words' ? 'wordSetIds' : 'locationSetIds';
+  const chosenIds = settings[field];
+  const builtIn = mode === 'words' ? fromWords(props.wordSets) : fromLocations(props.locationSets);
+  const custom = mode === 'words' ? fromWords(props.customWordSets) : fromLocations(props.customSets);
+  const ownPacks = own.packs.filter((pack) => pack.type === mode);
+
   // What the room plays with: the server's copies, so the counts match the dealing.
-  const inRoom = [...locationSets, ...customSets];
-  const chosen = inRoom.filter((set) => settings.locationSetIds.includes(set.id));
-  const locationCount = chosen.reduce((sum, set) => sum + set.locationCount, 0);
+  const chosen = [...builtIn, ...custom].filter((set) => chosenIds.includes(set.id));
+  const total = chosen.reduce((sum, set) => sum + set.size, 0);
 
   // The host's own packs: those already in the room (even if deleted since), then the rest.
   // A chosen one shows the room's copy (what is dealt); an unchosen one shows the pack as it is
   // now, since switching it on takes a fresh copy.
   const ownSets = [
-    ...customSets.map((set) =>
-      settings.locationSetIds.includes(set.id) ? set : (own.packs.find((p) => p.id === set.id) ?? set),
-    ),
-    ...own.packs.filter((pack) => !customSets.some((set) => set.id === pack.id)),
+    ...custom.map((set) => (chosenIds.includes(set.id) ? set : (ownPacks.find((p) => p.id === set.id) ?? set))),
+    ...ownPacks.filter((pack) => !custom.some((set) => set.id === pack.id)),
   ];
 
   async function run(action: () => Promise<SettingsOutcome>) {
@@ -80,16 +107,14 @@ export function SettingsPanel({ settings, locationSets, customSets, isHost, onUp
   }
 
   function toggleSet(id: string) {
-    const ids = settings.locationSetIds.includes(id)
-      ? settings.locationSetIds.filter((x) => x !== id)
-      : [...settings.locationSetIds, id];
-    void run(() => onUpdate({ locationSetIds: ids }));
+    const ids = chosenIds.includes(id) ? chosenIds.filter((x) => x !== id) : [...chosenIds, id];
+    void run(() => onUpdate(field === 'wordSetIds' ? { wordSetIds: ids } : { locationSetIds: ids }));
   }
 
   async function toggleOwn(id: string) {
     const token = loadOwnerToken();
     // Switching off, or a pack this browser doesn't own (anymore): an ordinary setting.
-    if (settings.locationSetIds.includes(id) || !token || !own.packs.some((p) => p.id === id)) {
+    if (chosenIds.includes(id) || !token || !ownPacks.some((p) => p.id === id)) {
       toggleSet(id);
       return;
     }
@@ -99,16 +124,16 @@ export function SettingsPanel({ settings, locationSets, customSets, isHost, onUp
     setBusyId(null);
   }
 
-  function setRow(set: LocationSetInfo, onToggle: () => void, disabled = false) {
-    const checked = settings.locationSetIds.includes(set.id);
-    // The last chosen set can't be switched off: a game needs locations.
-    const isLast = checked && settings.locationSetIds.length === 1;
+  function setRow(set: SetRow, onToggle: () => void, disabled = false) {
+    const checked = chosenIds.includes(set.id);
+    // The last chosen set can't be switched off: a game needs something to deal.
+    const isLast = checked && chosenIds.length === 1;
     return (
       <li key={set.id}>
         <label className={isLast ? 'locked' : ''}>
           <input type="checkbox" checked={checked} disabled={isLast || disabled} onChange={onToggle} />
           <span className="toggle-name">{set.name}</span>
-          <span className="muted">{set.locationCount}</span>
+          <span className="muted">{set.size}</span>
         </label>
       </li>
     );
@@ -119,11 +144,14 @@ export function SettingsPanel({ settings, locationSets, customSets, isHost, onUp
       <section className="settings">
         <h2>Настройки</h2>
         <p>
+          Режим: <b>{MODE_TEXT[mode].name}</b>
+        </p>
+        <p>
           Раунд: <b>{settings.roundMinutes} мин</b>
         </p>
         <p>
-          Локации: <b>{chosen.map((set) => set.name).join(', ')}</b>{' '}
-          <span className="muted">({locationCount})</span>
+          {mode === 'words' ? 'Слова' : 'Локации'}: <b>{chosen.map((set) => set.name).join(', ')}</b>{' '}
+          <span className="muted">({total})</span>
         </p>
         <p className="muted hint-left">Настройки выбирает хост 👑</p>
       </section>
@@ -133,6 +161,29 @@ export function SettingsPanel({ settings, locationSets, customSets, isHost, onUp
   return (
     <section className="settings">
       <h2>Настройки</h2>
+
+      <div className="setting">
+        <span>Режим</span>
+        <div className="segmented two" role="radiogroup" aria-label="Режим">
+          {(['locations', 'words'] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={mode === option}
+              className={mode === option ? 'selected' : ''}
+              onClick={() => void run(() => onUpdate({ mode: option }))}
+            >
+              {MODE_TEXT[option].name}
+            </button>
+          ))}
+        </div>
+        <p className="muted hint-left">
+          {mode === 'words'
+            ? 'Мирные знают слово, шпион — только его категорию.'
+            : 'Мирные знают локацию и свою роль, шпион — список возможных локаций.'}
+        </p>
+      </div>
 
       <div className="setting">
         <span>Длина раунда</span>
@@ -154,9 +205,9 @@ export function SettingsPanel({ settings, locationSets, customSets, isHost, onUp
 
       <div className="setting">
         <span>
-          Наборы локаций <span className="muted">· всего {locationCount}</span>
+          {MODE_TEXT[mode].sets} <span className="muted">· всего {total}</span>
         </span>
-        <ul className="toggle-list">{locationSets.map((set) => setRow(set, () => toggleSet(set.id)))}</ul>
+        <ul className="toggle-list">{builtIn.map((set) => setRow(set, () => toggleSet(set.id)))}</ul>
       </div>
 
       <div className="setting">
@@ -168,7 +219,7 @@ export function SettingsPanel({ settings, locationSets, customSets, isHost, onUp
         )}
         {own.failed && <p className="muted hint-left">Не удалось загрузить твои паки</p>}
         <p className="muted hint-left">
-          {ownSets.length === 0 && !own.failed && 'Своих локаций пока нет. '}
+          {ownSets.length === 0 && !own.failed && `${MODE_TEXT[mode].ownEmpty} `}
           <a className="pack-link" href="/packs" target="_blank" rel="noopener">
             {ownSets.length === 0 ? 'Создай свой пак' : 'Открыть «Мои паки»'}
           </a>

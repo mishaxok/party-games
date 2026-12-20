@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MIN_PLAYERS, type RoomView, type RoundOutcome } from '@party/shared';
+import { MIN_PLAYERS, type RoomView, type RoundOutcome, type SpyMode } from '@party/shared';
 import type { GameActions } from './actions';
 import { GAME_ERROR_TEXT, type GameOutcome } from './errors';
 
@@ -10,14 +10,15 @@ interface Props {
   onLeave: () => void;
 }
 
-function explain(outcome: RoundOutcome): string {
+function explain(outcome: RoundOutcome, mode: SpyMode): string {
+  const what = mode === 'words' ? 'слово' : 'локацию';
   switch (outcome.kind) {
     case 'spy-caught':
       return 'Большинство вычислило шпиона';
     case 'wrong-accusation':
       return `Обвинили мирного игрока — ${outcome.accusedName}`;
     case 'spy-guessed':
-      return `Шпион угадал локацию: «${outcome.guess}»`;
+      return `Шпион угадал ${what}: «${outcome.guess}»`;
     case 'spy-missed':
       return `Шпион ошибся и назвал «${outcome.guess}»`;
     case 'no-decision':
@@ -51,7 +52,7 @@ export function ResultsScreen({ room, playerId, actions, onLeave }: Props) {
 
       <div className={`result-banner ${result.winner}`}>
         <p className="result-title">{result.winner === 'spy' ? 'Шпион победил 🕵️' : 'Мирные победили 🎉'}</p>
-        <p>{explain(result.outcome)}</p>
+        <p>{explain(result.outcome, result.mode)}</p>
       </div>
 
       {iPlayed && (
@@ -67,7 +68,7 @@ export function ResultsScreen({ room, playerId, actions, onLeave }: Props) {
           {iWasSpy && <span className="muted"> (ты)</span>}
         </p>
         <p>
-          <span className="muted">Локация: </span>
+          <span className="muted">{result.mode === 'words' ? 'Слово: ' : 'Локация: '}</span>
           <b>{result.location}</b>
         </p>
       </div>

@@ -100,12 +100,14 @@ describe('what a game writes to the log', () => {
     const spyIndex = views.findIndex((v) => v.card?.isSpy);
     const spyCard = views[spyIndex]!.card;
     const civilianCard = views[(spyIndex + 1) % 3]!.card;
-    if (!spyCard?.isSpy || !civilianCard || civilianCard.isSpy) throw new Error('unexpected cards');
+    if (spyCard?.mode !== 'locations' || !spyCard.isSpy || civilianCard?.mode !== 'locations' || civilianCard.isSpy) {
+      throw new Error('unexpected cards');
+    }
     secrets.push(civilianCard.location, civilianCard.role);
     const guess = spyCard.locations.find((l) => l !== civilianCard.location)!;
     secrets.push(guess);
     const results = stateWhere(host, (room) => room.phase === 'results');
-    await everyone[spyIndex]!.emitWithAck('game:guess', { location: guess });
+    await everyone[spyIndex]!.emitWithAck('game:guess', { guess });
     await results;
 
     // Everybody leaves: the room closes.

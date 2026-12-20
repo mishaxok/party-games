@@ -3,6 +3,7 @@ import {
   spyRoomPath,
   type EnterRoomResult,
   type LocationSetInfo,
+  type WordSetInfo,
   type RoomSettings,
   type RoomView,
   type SavedSession,
@@ -15,7 +16,7 @@ import { HomeScreen } from './HomeScreen';
 import { HowToPlay } from './HowToPlay';
 import { LobbyScreen } from './LobbyScreen';
 import { ResultsScreen } from './ResultsScreen';
-import { hasSeenHowToPlay, markHowToPlaySeen, SPY_RULES } from './rules';
+import { hasSeenHowToPlay, markHowToPlaySeen, spyRules } from './rules';
 import { clearSession, loadSession, saveSession, shouldResume } from './session';
 import { socket } from './socket';
 import { useWakeLock } from './useWakeLock';
@@ -24,6 +25,7 @@ interface Session {
   playerId: string;
   room: RoomView;
   locationSets: LocationSetInfo[];
+  wordSets: WordSetInfo[];
 }
 
 export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
@@ -49,7 +51,12 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
       try {
         const result: EnterRoomResult = await socket.timeout(5000).emitWithAck('room:resume', saved);
         if (result.ok) {
-          setSession({ playerId: result.playerId, room: result.room, locationSets: result.locationSets });
+          setSession({
+            playerId: result.playerId,
+            room: result.room,
+            locationSets: result.locationSets,
+            wordSets: result.wordSets,
+          });
           setError('');
         } else {
           clearSession();
@@ -128,7 +135,12 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
       if (result.ok) {
         replaced.current = false;
         saveSession({ code: result.room.code, playerId: result.playerId, sessionToken: result.sessionToken });
-        setSession({ playerId: result.playerId, room: result.room, locationSets: result.locationSets });
+        setSession({
+          playerId: result.playerId,
+          room: result.room,
+          locationSets: result.locationSets,
+          wordSets: result.wordSets,
+        });
       } else {
         setError(ROOM_ERROR_TEXT[result.error]);
       }
@@ -180,6 +192,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
         room={session.room}
         playerId={session.playerId}
         locationSets={session.locationSets}
+        wordSets={session.wordSets}
         onUpdateSettings={updateSettings}
         onAddPack={addPack}
         onStartRound={gameActions.start}
@@ -219,7 +232,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
       <button type="button" className="help-btn" aria-label="Как играть" onClick={() => setShowRules(true)}>
         ?
       </button>
-      {showRules && <HowToPlay cards={SPY_RULES} onClose={closeRules} />}
+      {showRules && <HowToPlay cards={spyRules(session?.room.settings.mode)} onClose={closeRules} />}
     </main>
   );
 }

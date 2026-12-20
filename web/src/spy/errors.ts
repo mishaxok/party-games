@@ -26,10 +26,9 @@ export type SettingsOutcome = UpdateSettingsResult | { ok: false; error: 'NO_RES
 export const SETTINGS_ERROR_TEXT: Record<SettingsErrorCode | 'NO_RESPONSE', string> = {
   NOT_IN_ROOM: 'Ты уже не в комнате — зайди снова',
   NOT_HOST: 'Настройки меняет только хост',
-  INVALID_SETTINGS: 'Нужен хотя бы один набор локаций',
+  INVALID_SETTINGS: 'Нужен хотя бы один набор',
   GAME_IN_PROGRESS: 'Во время раунда настройки не меняются',
   PACK_NOT_FOUND: 'Пак не найден — возможно, его удалили',
-  WRONG_PACK_TYPE: 'В «Шпиона» играют паками локаций, а это пак слов',
   TOO_MANY_PACKS: `В комнату можно взять не больше ${MAX_CUSTOM_SETS} своих паков`,
   NO_RESPONSE: 'Сервер не ответил — попробуй ещё раз',
 };
@@ -45,6 +44,6 @@ export const GAME_ERROR_TEXT: Record<GameErrorCode | 'NO_RESPONSE', string> = {
   NO_RESULTS: 'Итогов уже нет',
   NOT_SPY: 'Ты не шпион 🙂 Эта кнопка — для шпиона',
   INVALID_VOTE: 'За этого игрока проголосовать нельзя',
-  INVALID_GUESS: 'Такой локации нет в списке',
+  INVALID_GUESS: 'Не получилось — назови локацию из списка или впиши слово',
   NO_RESPONSE: 'Сервер не ответил — попробуй ещё раз',
 };

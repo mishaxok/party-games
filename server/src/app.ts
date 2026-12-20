@@ -4,7 +4,7 @@ import { isDatabaseOk, type Database } from './db/database.js';
 import { silentLogger, type Logger } from './logger.js';
 import { createPacksApi, type PacksApi } from './packs/http.js';
 import { createPackStore, type PackStore } from './packs/store.js';
-import type { LocationCatalog } from './spy/content.js';
+import type { SpyCatalog } from './spy/content.js';
 import { registerSpy } from './spy/socket.js';
 import { serveStatic } from './static.js';
 
@@ -12,7 +12,7 @@ export interface AppOptions {
   /** Open, migrated database (see db/database.ts). */
   db: Database;
   /** Locations of the "Spy" game (built from the location packs, see spy/content.ts). */
-  spyCatalog: LocationCatalog;
+  spyCatalog: SpyCatalog;
   /** Folder with the built frontend (web/dist). Without it only the API works. */
   staticDir?: string;
   /** Tests only: how long an offline player keeps their place. */

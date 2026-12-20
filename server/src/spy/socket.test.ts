@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
-import type { RoomView, SpyClientToServerEvents, SpyServerToClientEvents } from '@party/shared';
+import type { RoomSettings, RoomView, SpyClientToServerEvents, SpyServerToClientEvents } from '@party/shared';
 import { createApp } from '../app.js';
 import { openDatabase } from '../db/database.js';
 import { createPackStore, type PackStore } from '../packs/store.js';
@@ -95,11 +95,20 @@ describe('spy rooms over Socket.IO', () => {
     ]);
   });
 
-  it('sends the location sets on entering a room', async () => {
+  it('sends the location and word sets on entering a room', async () => {
     const created = await newClient().emitWithAck('room:create', { name: 'Alice' });
     if (!created.ok) throw new Error(created.error);
     expect(created.locationSets.map((set) => set.id)).toEqual(['alpha', 'beta', 'gamma']);
-    expect(created.room.settings).toEqual({ roundMinutes: 8, locationSetIds: ['alpha', 'beta', 'gamma'] });
+    expect(created.wordSets).toEqual([
+      { id: 'fruit', name: 'Фрукты', wordCount: 3 },
+      { id: 'tools', name: 'Инструменты', wordCount: 1 },
+    ]);
+    expect(created.room.settings).toEqual({
+      mode: 'locations',
+      roundMinutes: 8,
+      locationSetIds: ['alpha', 'beta', 'gamma'],
+      wordSetIds: ['fruit', 'tools'],
+    });
   });
 
   it('broadcasts settings changed by the host and refuses other players', async () => {
@@ -112,7 +121,7 @@ describe('spy rooms over Socket.IO', () => {
     const guestSees = nextState(guest);
     const update = await host.emitWithAck('room:updateSettings', { roundMinutes: 6, locationSetIds: ['beta'] });
     expect(update).toEqual({ ok: true });
-    expect((await guestSees).settings).toEqual({ roundMinutes: 6, locationSetIds: ['beta'] });
+    expect((await guestSees).settings).toMatchObject({ roundMinutes: 6, locationSetIds: ['beta'] });
 
     expect(await guest.emitWithAck('room:updateSettings', { roundMinutes: 10 })).toEqual({
       ok: false,
@@ -149,7 +158,7 @@ describe('spy rooms over Socket.IO', () => {
 
     expect(views.every((v) => v.phase === 'playing' && v.roundNumber === 1)).toBe(true);
     const spies = views.filter((v) => v.card?.isSpy);
-    const civilians = views.flatMap((v) => (v.card && !v.card.isSpy ? [v.card] : []));
+    const civilians = views.flatMap((v) => (v.card?.mode === 'locations' && !v.card.isSpy ? [v.card] : []));
     expect(spies).toHaveLength(1);
     expect(civilians).toHaveLength(2);
     expect(new Set(civilians.map((c) => c.location)).size).toBe(1);
@@ -241,15 +250,17 @@ describe('spy rooms over Socket.IO', () => {
     const civilian = everyone[civilianIndex]!;
     const card = views[spyIndex]!.card;
     const civilianCard = views[civilianIndex]!.card;
-    if (!card?.isSpy || !civilianCard || civilianCard.isSpy) throw new Error('unexpected cards');
+    if (card?.mode !== 'locations' || !card.isSpy || civilianCard?.mode !== 'locations' || civilianCard.isSpy) {
+      throw new Error('unexpected cards');
+    }
 
-    expect(await civilian.emitWithAck('game:guess', { location: card.locations[0]! })).toEqual({
+    expect(await civilian.emitWithAck('game:guess', { guess: card.locations[0]! })).toEqual({
       ok: false,
       error: 'NOT_SPY',
     });
 
     const results = stateWhere(civilian, (room) => room.phase === 'results');
-    expect(await everyone[spyIndex]!.emitWithAck('game:guess', { location: card.locations[0]! })).toEqual({
+    expect(await everyone[spyIndex]!.emitWithAck('game:guess', { guess: card.locations[0]! })).toEqual({
       ok: true,
     });
     const { result } = await results;
@@ -420,6 +431,7 @@ describe('spy rooms over Socket.IO', () => {
       expect(await host.emitWithAck('game:start')).toEqual({ ok: true });
       for (const room of await cards) {
         const card = room.card!;
+        if (card.mode !== 'locations') throw new Error('a locations round expected');
         if (card.isSpy) {
           expect(card.locations).toEqual(['Баня', 'Гараж', 'Подвал', 'Сарай', 'Чердак']);
         } else {
@@ -429,9 +441,8 @@ describe('spy rooms over Socket.IO', () => {
       }
     });
 
-    it('refuses a stranger, a words pack and a guest', async () => {
+    it('refuses a stranger and a guest', async () => {
       const pack = ownPack();
-      const words = ownPack('words');
       const { host, guests } = await roomOfThree();
 
       expect(await host.emitWithAck('room:addPack', { packId: pack.id, ownerToken: STRANGER })).toEqual({
@@ -442,13 +453,52 @@ describe('spy rooms over Socket.IO', () => {
         ok: false,
         error: 'PACK_NOT_FOUND',
       });
-      expect(await host.emitWithAck('room:addPack', { packId: words.id, ownerToken: OWNER })).toEqual({
-        ok: false,
-        error: 'WRONG_PACK_TYPE',
-      });
       expect(await guests[0]!.emitWithAck('room:addPack', { packId: pack.id, ownerToken: OWNER })).toEqual({
         ok: false,
         error: 'NOT_HOST',
+      });
+    });
+
+    it('plays words: civilians share the word, the spy gets its category and types a guess', async () => {
+      const words = ownPack('words');
+      const { host, guests } = await roomOfThree();
+      const everyone = [host, ...guests];
+
+      const guestSees = stateWhere(guests[0]!, (room) => room.customWordSets.length > 0);
+      expect(await host.emitWithAck('room:addPack', { packId: words.id, ownerToken: OWNER })).toEqual({ ok: true });
+      const lobby = await guestSees;
+      expect(lobby.customWordSets).toEqual([{ id: words.id, name: 'Дача', wordCount: 5 }]);
+      expect(lobby.customSets).toEqual([]);
+      expect(JSON.stringify(lobby)).not.toContain('Чердак');
+
+      const update: Partial<RoomSettings> = { mode: 'words', wordSetIds: [words.id] };
+      expect(await host.emitWithAck('room:updateSettings', update)).toEqual({ ok: true });
+      const cards = Promise.all(everyone.map((c) => stateWhere(c, (room) => room.card !== null)));
+      expect(await host.emitWithAck('game:start')).toEqual({ ok: true });
+      const views = await cards;
+
+      const spyIndex = views.findIndex((v) => v.card?.isSpy);
+      const spyCard = views[spyIndex]!.card!;
+      expect(spyCard).toEqual({ isSpy: true, mode: 'words', category: 'Дача' });
+      const civilianCards = views.filter((_, i) => i !== spyIndex).map((v) => v.card!);
+      const word = civilianCards[0]!.mode === 'words' && !civilianCards[0]!.isSpy ? civilianCards[0]!.word : '';
+      expect(['Чердак', 'Подвал', 'Сарай', 'Гараж', 'Баня']).toContain(word);
+      expect(civilianCards).toEqual([
+        { isSpy: false, mode: 'words', word },
+        { isSpy: false, mode: 'words', word },
+      ]);
+      expect(JSON.stringify(views[spyIndex])).not.toContain(word);
+
+      // The spy types it in their own way: other case, extra spaces.
+      const typed = `  ${word.toUpperCase()} `;
+      const results = stateWhere(host, (room) => room.phase === 'results');
+      expect(await everyone[spyIndex]!.emitWithAck('game:guess', { guess: typed })).toEqual({ ok: true });
+      const { result } = await results;
+      expect(result).toMatchObject({
+        winner: 'spy',
+        mode: 'words',
+        location: word,
+        outcome: { kind: 'spy-guessed', guess: word.toUpperCase() },
       });
     });
   });

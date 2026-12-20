@@ -11,8 +11,9 @@ import {
   type RoundResult,
   type RoomSettings,
   type RoomView,
+  type SpyMode,
 } from '@party/shared';
-import type { LocationCatalog, LocationSet } from './content.js';
+import { toLocationSetInfo, toWordSetInfo, type LocationSet, type SpyCatalog, type WordSet } from './content.js';
 
 export interface Player {
   /** Public: every player in the room sees it. */
@@ -46,11 +47,15 @@ export interface Round {
   endsAt: number;
   durationMs: number;
   firstAskerId: string;
+  mode: SpyMode;
+  /** The location, or the word in words mode. */
   location: string;
+  /** Words mode: the word's category, the spy's hint. Empty for locations. */
+  category: string;
   spyId: string;
-  /** Role of every non-spy player, by player id. */
+  /** Role of every non-spy player, by player id (none in words mode). */
   roles: Record<string, string>;
-  /** Every location of the chosen sets, alphabetical: the spy's list. */
+  /** Every location of the chosen sets, alphabetical: the spy's list. Empty in words mode. */
   locations: string[];
   /** voter id -> suspect id. */
   votes: Record<string, string>;
@@ -69,11 +74,15 @@ export interface Room {
   roundNumber: number;
   /** The host's own packs brought into this room: copies, so later edits of a pack don't reach it. */
   customSets: LocationSet[];
+  customWordSets: WordSet[];
 }
 
 /** Everything this room can play: the built-in sets, then its own packs. */
-export function roomCatalog(room: Room, catalog: LocationCatalog): LocationCatalog {
-  return { sets: [...catalog.sets, ...room.customSets] };
+export function roomCatalog(room: Room, catalog: SpyCatalog): SpyCatalog {
+  return {
+    sets: [...catalog.sets, ...room.customSets],
+    wordSets: [...catalog.wordSets, ...room.customWordSets],
+  };
 }
 
 export type RoomResult = { ok: true; room: Room } | { ok: false; error: RoomErrorCode };
@@ -123,6 +132,7 @@ export function createRoom(code: string, host: Player, settings: RoomSettings): 
     result: null,
     roundNumber: 0,
     customSets: [],
+    customWordSets: [],
   };
 }
 
@@ -178,9 +188,16 @@ export function phaseOf(room: Room): RoomPhase {
 export function cardFor(room: Room, playerId: string): Card | null {
   const { round } = room;
   if (!round) return null;
-  if (round.spyId === playerId) return { isSpy: true, locations: [...round.locations] };
+  if (!room.players.some((p) => p.id === playerId)) return null;
+  const isSpy = round.spyId === playerId;
+  if (round.mode === 'words') {
+    return isSpy
+      ? { isSpy, mode: 'words', category: round.category }
+      : { isSpy, mode: 'words', word: round.location };
+  }
+  if (isSpy) return { isSpy, mode: 'locations', locations: [...round.locations] };
   const role = round.roles[playerId];
-  return role === undefined ? null : { isSpy: false, location: round.location, role };
+  return role === undefined ? null : { isSpy, mode: 'locations', location: round.location, role };
 }
 
 /** The room as `viewerId` may see it: everything public plus their own card. */
@@ -194,7 +211,11 @@ export function toRoomView(room: Room, viewerId: string): RoomView {
       isHost: p.id === room.hostId,
       connected: p.connected,
     })),
-    settings: { ...room.settings, locationSetIds: [...room.settings.locationSetIds] },
+    settings: {
+      ...room.settings,
+      locationSetIds: [...room.settings.locationSetIds],
+      wordSetIds: [...room.settings.wordSetIds],
+    },
     phase: phaseOf(room),
     roundNumber: room.roundNumber,
     round: room.round
@@ -208,11 +229,8 @@ export function toRoomView(room: Room, viewerId: string): RoomView {
       : null,
     result: room.result ? structuredClone(room.result) : null,
     card: cardFor(room, viewerId),
-    // Names and sizes only: the locations and roles stay on the server.
-    customSets: room.customSets.map((set) => ({
-      id: set.id,
-      name: set.name,
-      locationCount: set.locations.length,
-    })),
+    // Names and sizes only: the locations, roles and words stay on the server.
+    customSets: toLocationSetInfo(room.customSets),
+    customWordSets: toWordSetInfo(room.customWordSets),
   };
 }

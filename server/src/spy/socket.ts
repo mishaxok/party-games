@@ -31,9 +31,9 @@ import {
 } from './rooms.js';
 import { silentLogger, type Logger } from '../logger.js';
 import type { PackStore } from '../packs/store.js';
-import { locationCatalog, toLocationSetInfo, type LocationCatalog } from './content.js';
-import { backToLobby, castVote, endRound, guessLocation, resolveVotes, startRound } from './game.js';
-import { addCustomSet, defaultSettings, updateSettings } from './settings.js';
+import { toLocationSet, toLocationSetInfo, toWordSet, toWordSetInfo, type SpyCatalog } from './content.js';
+import { backToLobby, castVote, endRound, guessSecret, resolveVotes, startRound } from './game.js';
+import { addCustomSet, defaultSettings, updateSettings, type CustomSet } from './settings.js';
 
 /** What the server remembers about each connection. */
 interface SpySocketData {
@@ -75,14 +75,15 @@ export interface SpyGame extends SpyStats {
 
 export function registerSpy(
   io: Server,
-  catalog: LocationCatalog,
+  catalog: SpyCatalog,
   options: SpyOptions = {},
 ): SpyGame {
   const nsp = io.of(SPY_NAMESPACE) as unknown as SpyNamespace;
   const graceMs = options.reconnectGraceMs ?? RECONNECT_GRACE_MS;
   const log = (options.log ?? silentLogger).child({ game: 'spy' });
   const rooms = new Map<string, Room>();
-  const locationSets = toLocationSetInfo(catalog);
+  const locationSets = toLocationSetInfo(catalog.sets);
+  const wordSets = toWordSetInfo(catalog.wordSets);
   /** player id -> the connection that currently plays for them. */
   const activeSocket = new Map<string, SpySocket>();
   /** player id -> pending removal of a player who went offline. */
@@ -119,7 +120,7 @@ export function registerSpy(
     const to = phaseOf(after);
     if (from === to) return;
     if (to === 'playing') {
-      log.info({ room, round: after.roundNumber, players: after.players.length }, 'round started');
+      log.info({ room, round: after.roundNumber, players: after.players.length, mode: after.settings.mode }, 'round started');
     } else if (to === 'results' && after.result) {
       const { winner, outcome } = after.result;
       log.info({ room, round: after.result.roundNumber, winner, outcome: outcome.kind }, 'round finished');
@@ -189,6 +190,7 @@ export function registerSpy(
       sessionToken: player.token,
       room: toRoomView(room, playerId),
       locationSets,
+      wordSets,
     };
   }
 
@@ -268,10 +270,10 @@ export function registerSpy(
       // Only the owner's token finds the pack: knowing its id is not enough.
       const pack = ownerToken ? options.packs?.listOwned(ownerToken).find((p) => p.id === packId) : undefined;
       if (!pack) return ack({ ok: false, error: 'PACK_NOT_FOUND' });
-      if (pack.type !== 'locations') return ack({ ok: false, error: 'WRONG_PACK_TYPE' });
-      const [set] = locationCatalog([pack]).sets;
-      const result = applyToRoom(socket, (room, playerId) => addCustomSet(room, playerId, set!));
-      if (result.ok) log.info({ room: socket.data.roomCode, locations: set!.locations.length }, 'pack added to room');
+      const custom: CustomSet =
+        pack.type === 'locations' ? { type: 'locations', set: toLocationSet(pack) } : { type: 'words', set: toWordSet(pack) };
+      const result = applyToRoom(socket, (room, playerId) => addCustomSet(room, playerId, custom));
+      if (result.ok) log.info({ room: socket.data.roomCode, type: pack.type, items: pack.items.length }, 'pack added to room');
       ack(result);
     });
 
@@ -287,7 +289,7 @@ export function registerSpy(
 
     socket.on('game:guess', (payload, ack) => {
       if (typeof ack !== 'function') return;
-      ack(applyToRoom(socket, (room, playerId) => guessLocation(room, playerId, payload?.location)));
+      ack(applyToRoom(socket, (room, playerId) => guessSecret(room, playerId, payload?.guess)));
     });
 
     socket.on('game:end', (ack) => {

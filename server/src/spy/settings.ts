@@ -3,20 +3,24 @@ import {
   DEFAULT_ROUND_MINUTES,
   MAX_CUSTOM_SETS,
   ROUND_MINUTES_OPTIONS,
+  SPY_MODES,
   type RoomSettings,
   type RoundMinutes,
   type SettingsErrorCode,
+  type SpyMode,
 } from '@party/shared';
-import type { LocationCatalog, LocationSet } from './content.js';
+import type { LocationSet, SpyCatalog, WordSet } from './content.js';
 import { roomCatalog, type Room } from './rooms.js';
 
 export type UpdateSettingsOutcome = { ok: true; room: Room } | { ok: false; error: SettingsErrorCode };
 
-/** New rooms: default round length and every location set. */
-export function defaultSettings(catalog: LocationCatalog): RoomSettings {
+/** New rooms: locations, the default round length and every set of both kinds. */
+export function defaultSettings(catalog: SpyCatalog): RoomSettings {
   return {
+    mode: 'locations',
     roundMinutes: DEFAULT_ROUND_MINUTES,
     locationSetIds: catalog.sets.map((set) => set.id),
+    wordSetIds: catalog.wordSets.map((set) => set.id),
   };
 }
 
@@ -24,17 +28,34 @@ function isRoundMinutes(value: unknown): value is RoundMinutes {
   return ROUND_MINUTES_OPTIONS.some((option) => option === value);
 }
 
+function isMode(value: unknown): value is SpyMode {
+  return SPY_MODES.some((mode) => mode === value);
+}
+
+/**
+ * A non-empty list of known set ids, deduplicated and in catalog order; null if it is anything else.
+ */
+function parseSetIds(value: unknown, sets: readonly { id: string }[]): string[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const known = new Set(sets.map((set) => set.id));
+  if (!value.every((id) => typeof id === 'string' && known.has(id))) return null;
+  const chosen = new Set<unknown>(value);
+  return sets.map((set) => set.id).filter((id) => chosen.has(id));
+}
+
 /**
  * Turns a patch from the client (which may be anything) into a valid one,
  * or null if any field is wrong. Set ids come back deduplicated, in catalog order.
  */
-export function parseSettingsPatch(
-  patch: unknown,
-  catalog: LocationCatalog,
-): Partial<RoomSettings> | null {
+export function parseSettingsPatch(patch: unknown, catalog: SpyCatalog): Partial<RoomSettings> | null {
   if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return null;
-  const { roundMinutes, locationSetIds } = patch as Record<string, unknown>;
+  const { mode, roundMinutes, locationSetIds, wordSetIds } = patch as Record<string, unknown>;
   const result: Partial<RoomSettings> = {};
+
+  if (mode !== undefined) {
+    if (!isMode(mode)) return null;
+    result.mode = mode;
+  }
 
   if (roundMinutes !== undefined) {
     if (!isRoundMinutes(roundMinutes)) return null;
@@ -42,11 +63,15 @@ export function parseSettingsPatch(
   }
 
   if (locationSetIds !== undefined) {
-    if (!Array.isArray(locationSetIds) || locationSetIds.length === 0) return null;
-    const known = new Set(catalog.sets.map((set) => set.id));
-    if (!locationSetIds.every((id) => typeof id === 'string' && known.has(id))) return null;
-    const chosen = new Set<unknown>(locationSetIds);
-    result.locationSetIds = catalog.sets.map((set) => set.id).filter((id) => chosen.has(id));
+    const ids = parseSetIds(locationSetIds, catalog.sets);
+    if (!ids) return null;
+    result.locationSetIds = ids;
+  }
+
+  if (wordSetIds !== undefined) {
+    const ids = parseSetIds(wordSetIds, catalog.wordSets);
+    if (!ids) return null;
+    result.wordSetIds = ids;
   }
 
   return result;
@@ -56,13 +81,30 @@ export function updateSettings(
   room: Room,
   playerId: string,
   patch: unknown,
-  catalog: LocationCatalog,
+  catalog: SpyCatalog,
 ): UpdateSettingsOutcome {
   if (room.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
   if (room.round) return { ok: false, error: 'GAME_IN_PROGRESS' };
   const valid = parseSettingsPatch(patch, roomCatalog(room, catalog));
   if (!valid) return { ok: false, error: 'INVALID_SETTINGS' };
-  return { ok: true, room: { ...room, settings: { ...room.settings, ...valid } } };
+  const settings = { ...room.settings, ...valid };
+  // Words without a single word set (none built in, none brought) would have nothing to deal.
+  if (settings.mode === 'words' && settings.wordSetIds.length === 0) {
+    return { ok: false, error: 'INVALID_SETTINGS' };
+  }
+  return { ok: true, room: { ...room, settings } };
+}
+
+/** A copy of one of the host's own packs, ready for the room. */
+export type CustomSet = { type: 'locations'; set: LocationSet } | { type: 'words'; set: WordSet };
+
+/** A fresh copy keeps its place; a new set goes last. */
+function withSet<T extends { id: string }>(sets: readonly T[], set: T): T[] {
+  return sets.some((s) => s.id === set.id) ? sets.map((s) => (s.id === set.id ? set : s)) : [...sets, set];
+}
+
+function withId(ids: readonly string[], id: string): string[] {
+  return ids.includes(id) ? [...ids] : [...ids, id];
 }
 
 /**
@@ -70,16 +112,31 @@ export function updateSettings(
  * chooses it. (Checking that the pack really is the host's is the socket's job: it has the token.)
  * Adding a pack that is already here takes its fresh copy.
  */
-export function addCustomSet(room: Room, playerId: string, set: LocationSet): UpdateSettingsOutcome {
+export function addCustomSet(room: Room, playerId: string, custom: CustomSet): UpdateSettingsOutcome {
   if (room.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
   if (room.round) return { ok: false, error: 'GAME_IN_PROGRESS' };
-  const known = room.customSets.some((s) => s.id === set.id);
-  if (!known && room.customSets.length >= MAX_CUSTOM_SETS) return { ok: false, error: 'TOO_MANY_PACKS' };
+  const { id } = custom.set;
+  const known = [...room.customSets, ...room.customWordSets].some((s) => s.id === id);
+  if (!known && room.customSets.length + room.customWordSets.length >= MAX_CUSTOM_SETS) {
+    return { ok: false, error: 'TOO_MANY_PACKS' };
+  }
 
-  // A fresh copy keeps its place; a new pack goes last.
-  const customSets = known ? room.customSets.map((s) => (s.id === set.id ? set : s)) : [...room.customSets, set];
-  const ids = room.settings.locationSetIds.includes(set.id)
-    ? room.settings.locationSetIds
-    : [...room.settings.locationSetIds, set.id];
-  return { ok: true, room: { ...room, customSets, settings: { ...room.settings, locationSetIds: ids } } };
+  if (custom.type === 'locations') {
+    return {
+      ok: true,
+      room: {
+        ...room,
+        customSets: withSet(room.customSets, custom.set),
+        settings: { ...room.settings, locationSetIds: withId(room.settings.locationSetIds, id) },
+      },
+    };
+  }
+  return {
+    ok: true,
+    room: {
+      ...room,
+      customWordSets: withSet(room.customWordSets, custom.set),
+      settings: { ...room.settings, wordSetIds: withId(room.settings.wordSetIds, id) },
+    },
+  };
 }

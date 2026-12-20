@@ -468,6 +468,16 @@ button:disabled {
   line-height: 1.2;
 }
 
+.guess-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.guess-form p {
+  margin: 0;
+}
+
 /* ---- Results ---- */
 .result-banner {
   padding: 20px 16px;

@@ -122,7 +122,9 @@ describe('during a round', () => {
     endsAt: 1_800_000_480_000,
     durationMs: 480_000,
     firstAskerId: 'c',
+    mode: 'locations' as const,
     location: 'A1',
+    category: '',
     spyId: 'b',
     roles: { a: 'R1', c: 'R2', d: 'R3' },
     locations: ['A1', 'A2'],
@@ -155,11 +157,11 @@ describe('during a round', () => {
   });
 
   it("shows a civilian only their own role and the location", () => {
-    expect(toRoomView(playing(), 'a').card).toEqual({ isSpy: false, location: 'A1', role: 'R1' });
+    expect(toRoomView(playing(), 'a').card).toEqual({ isSpy: false, mode: 'locations', location: 'A1', role: 'R1' });
   });
 
   it('shows the spy the list of locations but not the location', () => {
-    expect(toRoomView(playing(), 'b').card).toEqual({ isSpy: true, locations: ['A1', 'A2'] });
+    expect(toRoomView(playing(), 'b').card).toEqual({ isSpy: true, mode: 'locations', locations: ['A1', 'A2'] });
   });
 
   it('shares the timer and the first asker with everyone', () => {

@@ -7,6 +7,7 @@ import {
   type LocationSetInfo,
   type RoomSettings,
   type RoomView,
+  type WordSetInfo,
 } from '@party/shared';
 import { GAME_ERROR_TEXT, type GameOutcome, type SettingsOutcome } from './errors';
 import { SettingsPanel } from './SettingsPanel';
@@ -15,6 +16,7 @@ interface Props {
   room: RoomView;
   playerId: string;
   locationSets: LocationSetInfo[];
+  wordSets: WordSetInfo[];
   onUpdateSettings: (patch: Partial<RoomSettings>) => Promise<SettingsOutcome>;
   onAddPack: (packId: string, ownerToken: string) => Promise<SettingsOutcome>;
   onStartRound: () => Promise<GameOutcome>;
@@ -27,6 +29,7 @@ export function LobbyScreen({
   room,
   playerId,
   locationSets,
+  wordSets,
   onUpdateSettings,
   onAddPack,
   onStartRound,
@@ -121,7 +124,9 @@ export function LobbyScreen({
       <SettingsPanel
         settings={room.settings}
         locationSets={locationSets}
+        wordSets={wordSets}
         customSets={room.customSets}
+        customWordSets={room.customWordSets}
         isHost={isHost}
         onUpdate={onUpdateSettings}
         onAddPack={onAddPack}

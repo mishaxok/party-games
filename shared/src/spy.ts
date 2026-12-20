@@ -20,21 +20,44 @@ export const ROUND_MINUTES_OPTIONS = [6, 8, 10] as const;
 export type RoundMinutes = (typeof ROUND_MINUTES_OPTIONS)[number];
 export const DEFAULT_ROUND_MINUTES: RoundMinutes = 8;
 
+/**
+ * What civilians get: a location with a role in it, or just a word.
+ * Either way the spy gets a hint (a list of locations, the word's category) and guesses.
+ */
+export const SPY_MODES = ['locations', 'words'] as const;
+export type SpyMode = (typeof SPY_MODES)[number];
+
 /** What the host can change in the lobby. */
 export interface RoomSettings {
+  mode: SpyMode;
   roundMinutes: RoundMinutes;
-  /** At least one: built-in sets in catalog order, then the room's own packs in the order added. */
+  /**
+   * Sets of each mode, chosen separately (switching the mode keeps both choices). Built-in sets
+   * in catalog order, then the room's own packs in the order added. The current mode's list is
+   * never empty.
+   */
   locationSetIds: string[];
+  wordSetIds: string[];
 }
 
-/** Players' own location packs the host can bring into one room. */
+/** Players' own packs (locations and words together) the host can bring into one room. */
 export const MAX_CUSTOM_SETS = 10;
+
+/** In words mode the spy types the word: at most this many characters. */
+export const MAX_GUESS_LENGTH = 60;
 
 /** A location set as clients see it (no roles: those stay on the server). */
 export interface LocationSetInfo {
   id: string;
   name: string;
   locationCount: number;
+}
+
+/** A word set as clients see it (no words: those stay on the server). */
+export interface WordSetInfo {
+  id: string;
+  name: string;
+  wordCount: number;
 }
 
 /** A player as every client sees them. */
@@ -48,11 +71,19 @@ export interface PlayerView {
 
 /** The secret card of one player. Only its owner ever receives it. */
 export type Card =
-  | { isSpy: false; location: string; role: string }
+  | { isSpy: false; mode: 'locations'; location: string; role: string }
+  | { isSpy: false; mode: 'words'; word: string }
   | {
       isSpy: true;
+      mode: 'locations';
       /** Every location the round could be at (alphabetical), so the spy can guess. */
       locations: string[];
+    }
+  | {
+      isSpy: true;
+      mode: 'words';
+      /** The word's category: its pack's `## category`, or the pack's title. The spy types the guess. */
+      category: string;
     };
 
 export type RoomPhase = 'lobby' | 'playing' | 'results';
@@ -76,9 +107,9 @@ export type RoundOutcome =
   | { kind: 'spy-caught' }
   /** The majority accused a civilian: the spy wins. */
   | { kind: 'wrong-accusation'; accusedId: string; accusedName: string }
-  /** The spy named the location: the spy wins. */
+  /** The spy named the location (or the word): the spy wins. */
   | { kind: 'spy-guessed'; guess: string }
-  /** The spy named a wrong location: civilians win. */
+  /** The spy named a wrong location (or word): civilians win. */
   | { kind: 'spy-missed'; guess: string }
   /** The host ended the round with no majority: the spy got away and wins. */
   | { kind: 'no-decision' };
@@ -92,6 +123,8 @@ export interface RoundResult {
   outcome: RoundOutcome;
   spyId: string;
   spyName: string;
+  mode: SpyMode;
+  /** The location, or the word in words mode. */
   location: string;
   /** Every player of the round, in join order, with their final vote. */
   votes: { voterId: string; voterName: string; suspectName: string | null }[];
@@ -116,10 +149,11 @@ export interface RoomView {
   /** Your card while a round is on, otherwise null. */
   card: Card | null;
   /**
-   * The host's own packs brought into this room (names and sizes only, never the locations).
-   * The built-in sets come once, in EnterRoomResult.locationSets.
+   * The host's own packs brought into this room (names and sizes only, never the contents).
+   * The built-in sets come once, in EnterRoomResult.locationSets and wordSets.
    */
   customSets: LocationSetInfo[];
+  customWordSets: WordSetInfo[];
 }
 
 export type RoomErrorCode =
@@ -140,6 +174,7 @@ export type EnterRoomResult =
       sessionToken: string;
       room: RoomView;
       locationSets: LocationSetInfo[];
+      wordSets: WordSetInfo[];
     }
   | { ok: false; error: RoomErrorCode };
 
@@ -157,8 +192,6 @@ export type SettingsErrorCode =
   | 'GAME_IN_PROGRESS'
   /** No such pack, or the token isn't its owner's (the server doesn't say which). */
   | 'PACK_NOT_FOUND'
-  /** A words pack: the Spy plays locations. */
-  | 'WRONG_PACK_TYPE'
   | 'TOO_MANY_PACKS';
 
 export type UpdateSettingsResult = { ok: true } | { ok: false; error: SettingsErrorCode };
@@ -190,7 +223,7 @@ export interface SpyClientToServerEvents {
     ack: (result: UpdateSettingsResult) => void,
   ) => void;
   /**
-   * Host only, in the lobby: bring one of your own location packs into the room and choose it.
+   * Host only, in the lobby: bring one of your own packs (locations or words) into the room and choose it.
    * The token proves the pack is yours; the server copies the pack into the room (later edits
    * of the pack don't touch this room until it is added again).
    */
@@ -202,8 +235,10 @@ export interface SpyClientToServerEvents {
   'game:start': (ack: (result: GameActionResult) => void) => void;
   /** Vote that `suspectId` is the spy; null withdraws the vote. */
   'game:vote': (payload: { suspectId: string | null }, ack: (result: GameActionResult) => void) => void;
-  /** Spy only: name the location. Ends the round either way. */
-  'game:guess': (payload: { location: string }, ack: (result: GameActionResult) => void) => void;
+  /**
+   * Spy only: name the location (one from the card's list) or type the word. Ends the round either way.
+   */
+  'game:guess': (payload: { guess: string }, ack: (result: GameActionResult) => void) => void;
   /** Host only: end the round without a majority (the spy wins). */
   'game:end': (ack: (result: GameActionResult) => void) => void;
   /** Host only: from the results back to the lobby (to change settings). */

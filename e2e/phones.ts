@@ -8,7 +8,11 @@ export interface Phone {
   frames: string[];
 }
 
-export type SeenCard = { isSpy: true } | { isSpy: false; location: string; role: string };
+/**
+ * What a player saw. Locations: the location and a role. Words: the word as `location` and no
+ * role (''); the spy sees the word's category.
+ */
+export type SeenCard = { isSpy: true; category: string } | { isSpy: false; location: string; role: string };
 
 export async function openPhone(browser: Browser, name: string): Promise<Phone> {
   const context = await browser.newContext();
@@ -53,13 +57,11 @@ export async function peekCard(page: Page): Promise<SeenCard> {
   const content = page.locator('.reveal-content');
   await expect(content).toBeVisible();
   const spy = await content.getByText('Ты шпион').count();
+  const role = content.locator('.card-role');
+  const roleText = (await role.count()) ? (await role.innerText()).trim() : '';
   const seen: SeenCard = spy
-    ? { isSpy: true }
-    : {
-        isSpy: false,
-        location: (await content.locator('.card-title').innerText()).trim(),
-        role: (await content.locator('.card-role').innerText()).trim(),
-      };
+    ? { isSpy: true, category: roleText }
+    : { isSpy: false, location: (await content.locator('.card-title').innerText()).trim(), role: roleText };
   await page.mouse.up();
   await expect(content).toBeHidden(); // let go = the card is covered again
   return seen;

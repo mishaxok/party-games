@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { packToText, parsePackText } from '@party/shared';
+import { packToText, parsePackText, textKey } from '@party/shared';
 import { loadBuiltinPacks } from './builtin.js';
 
 const CONTENT_PACKS = fileURLToPath(new URL('../../../content/packs', import.meta.url));
@@ -11,10 +11,14 @@ const CONTENT_PACKS = fileURLToPath(new URL('../../../content/packs', import.met
 describe('content/packs (the built-in packs)', () => {
   const packs = loadBuiltinPacks(CONTENT_PACKS);
 
-  it('are the four location sets of the Spy, in file name order, read-only', () => {
+  it('are four location and four word packs, in file name order, read-only', () => {
     expect(packs.map((p) => [p.id, p.title, p.type, p.items.length])).toEqual([
+      ['animals', 'Животные', 'words', 25],
       ['city', 'Город', 'locations', 10],
+      ['food', 'Еда', 'words', 25],
+      ['jobs', 'Профессии', 'words', 25],
       ['leisure', 'Отдых', 'locations', 10],
+      ['things', 'Предметы', 'words', 25],
       ['unusual', 'Необычное', 'locations', 10],
       ['work', 'Работа', 'locations', 10],
     ]);
@@ -39,8 +43,9 @@ describe('content/packs (the built-in packs)', () => {
     }
   });
 
-  it('have unique location names across all packs', () => {
-    const names = packs.flatMap((p) => p.items.map((i) => i.text));
+  // A word that is also a location, or is in two packs, would make the spy's category a lie.
+  it('have unique locations and words across all packs', () => {
+    const names = packs.flatMap((p) => p.items.map((i) => textKey(i.text)));
     expect(new Set(names).size).toBe(names.length);
   });
 });

@@ -6,7 +6,7 @@ import { createInternalServer } from './internal.js';
 import { createLogger } from './logger.js';
 import { loadBuiltinPacks } from './packs/builtin.js';
 import { createPackStore } from './packs/store.js';
-import { locationCatalog } from './spy/content.js';
+import { spyCatalog } from './spy/content.js';
 
 // JSON lines on stdout (docker logs); readable lines in development (`npm run dev`).
 // LOG_FORMAT=json|pretty overrides; LOG_LEVEL=debug|info|warn|error (default info).
@@ -54,7 +54,7 @@ log.info({ builtIn: packs.builtIn().length }, 'packs ready');
 const { httpServer, io, spy } = createApp({
   db,
   packs,
-  spyCatalog: locationCatalog(packs.builtIn()),
+  spyCatalog: spyCatalog(packs.builtIn()),
   staticDir: STATIC_DIR,
   log,
 });

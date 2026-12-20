@@ -6,7 +6,7 @@ import {
   castVote,
   dealRoles,
   endRound,
-  guessLocation,
+  guessSecret,
   resolveVotes,
   shuffle,
   startRound,
@@ -91,7 +91,7 @@ describe('startRound', () => {
   });
 
   it('picks the location and roles only from the chosen sets', () => {
-    const room = lobbyWith(4, { roundMinutes: 8, locationSetIds: ['beta'] });
+    const room = lobbyWith(4, { mode: 'locations', roundMinutes: 8, locationSetIds: ['beta'], wordSetIds: ['fruit'] });
     for (let seed = 1; seed <= 20; seed++) {
       const result = startRound(room, 'p0', testCatalog, NOW, seeded(seed));
       if (!result.ok) throw new Error(result.error);
@@ -101,7 +101,7 @@ describe('startRound', () => {
   });
 
   it('gives the spy every location of the chosen sets, sorted', () => {
-    const room = lobbyWith(3, { roundMinutes: 8, locationSetIds: ['alpha', 'gamma'] });
+    const room = lobbyWith(3, { mode: 'locations', roundMinutes: 8, locationSetIds: ['alpha', 'gamma'], wordSetIds: ['fruit'] });
     const result = startRound(room, 'p0', testCatalog, NOW, seeded());
     expect(result.ok && result.room.round?.locations).toEqual(['A1', 'A2', 'G1']);
   });
@@ -118,7 +118,7 @@ describe('startRound', () => {
 
 describe('round timer and first asker', () => {
   it.each([6, 8, 10] as const)('ends %i minutes after the start', (minutes) => {
-    const room = lobbyWith(3, { roundMinutes: minutes, locationSetIds: ['alpha'] });
+    const room = lobbyWith(3, { mode: 'locations', roundMinutes: minutes, locationSetIds: ['alpha'], wordSetIds: ['fruit'] });
     const result = startRound(room, 'p0', testCatalog, NOW, seeded());
     if (!result.ok) throw new Error(result.error);
     expect(result.room.round).toMatchObject({
@@ -144,7 +144,7 @@ describe('round timer and first asker', () => {
 
 /** 4 players p0..p3 (p0 = host) mid-round; p1 is the spy, the location is A1. */
 function playing(count = 4): Room {
-  const room = lobbyWith(count, { roundMinutes: 8, locationSetIds: ['alpha'] });
+  const room = lobbyWith(count, { mode: 'locations', roundMinutes: 8, locationSetIds: ['alpha'], wordSetIds: ['fruit'] });
   return {
     ...room,
     roundNumber: 1,
@@ -152,7 +152,9 @@ function playing(count = 4): Room {
       endsAt: NOW + 480_000,
       durationMs: 480_000,
       firstAskerId: 'p0',
+      mode: 'locations',
       location: 'A1',
+      category: '',
       spyId: 'p1',
       roles: Object.fromEntries(room.players.filter((p) => p.id !== 'p1').map((p) => [p.id, 'R1'])),
       locations: ['A1', 'A2'],
@@ -238,9 +240,9 @@ describe('resolveVotes after a player leaves', () => {
   });
 });
 
-describe('guessLocation', () => {
+describe('guessSecret', () => {
   it('the spy wins by naming the location', () => {
-    const result = guessLocation(playing(), 'p1', 'A1');
+    const result = guessSecret(playing(), 'p1', 'A1');
     expect(result.ok && result.room.result).toMatchObject({
       winner: 'spy',
       outcome: { kind: 'spy-guessed', guess: 'A1' },
@@ -249,7 +251,7 @@ describe('guessLocation', () => {
   });
 
   it('civilians win when the spy names a wrong location', () => {
-    const result = guessLocation(playing(), 'p1', 'A2');
+    const result = guessSecret(playing(), 'p1', 'A2');
     expect(result.ok && result.room.result).toMatchObject({
       winner: 'civilians',
       outcome: { kind: 'spy-missed', guess: 'A2' },
@@ -257,12 +259,12 @@ describe('guessLocation', () => {
   });
 
   it('is for the spy only', () => {
-    expect(guessLocation(playing(), 'p0', 'A1')).toEqual({ ok: false, error: 'NOT_SPY' });
+    expect(guessSecret(playing(), 'p0', 'A1')).toEqual({ ok: false, error: 'NOT_SPY' });
   });
 
   it('accepts only locations from the spy list', () => {
-    expect(guessLocation(playing(), 'p1', 'Луна')).toEqual({ ok: false, error: 'INVALID_GUESS' });
-    expect(guessLocation(playing(), 'p1', 7)).toEqual({ ok: false, error: 'INVALID_GUESS' });
+    expect(guessSecret(playing(), 'p1', 'Луна')).toEqual({ ok: false, error: 'INVALID_GUESS' });
+    expect(guessSecret(playing(), 'p1', 7)).toEqual({ ok: false, error: 'INVALID_GUESS' });
   });
 });
 
@@ -318,12 +320,15 @@ describe('after the results', () => {
 describe("startRound with a host's own pack", () => {
   function withOwnPack(roles: string[], only = true): Room {
     const added = addCustomSet(lobbyWith(5), 'p0', {
-      id: 'mine',
-      name: 'Мой пак',
-      locations: [
-        { name: 'Чердак', roles },
-        { name: 'A1', roles }, // the same name as a built-in location
-      ],
+      type: 'locations',
+      set: {
+        id: 'mine',
+        name: 'Мой пак',
+        locations: [
+          { name: 'Чердак', roles },
+          { name: 'A1', roles }, // the same name as a built-in location
+        ],
+      },
     });
     if (!added.ok) throw new Error(added.error);
     if (!only) return added.room;
@@ -350,5 +355,71 @@ describe("startRound with a host's own pack", () => {
     const names = result.room.round!.locations;
     expect(names.filter((n) => n === 'A1')).toHaveLength(1);
     expect(names).toEqual(['Чердак', 'A1', 'A2', 'B1', 'G1']);
+  });
+});
+
+describe('words mode', () => {
+  const words = (wordSetIds = ['fruit', 'tools']) =>
+    lobbyWith(4, { ...defaultSettings(testCatalog), mode: 'words', wordSetIds });
+
+  it('gives every civilian the same word and the spy only its category', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const result = startRound(words(), 'p0', testCatalog, NOW, seeded(seed));
+      if (!result.ok) throw new Error(result.error);
+      const round = result.room.round!;
+      const word = testCatalog.wordSets.flatMap((set) => set.words).find((w) => w.text === round.location)!;
+      expect(round).toMatchObject({ mode: 'words', category: word.category, roles: {}, locations: [] });
+    }
+  });
+
+  it('picks the word only from the chosen word sets, whatever the location sets are', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const result = startRound(words(['tools']), 'p0', testCatalog, NOW, seeded(seed));
+      expect(result.ok && result.room.round?.location).toBe('Молоток');
+    }
+  });
+
+  /** p1 is the spy; the word is "Ёлочная груша". */
+  function playingWords(): Room {
+    return {
+      ...words(),
+      roundNumber: 1,
+      round: {
+        endsAt: NOW + 480_000,
+        durationMs: 480_000,
+        firstAskerId: 'p0',
+        mode: 'words',
+        location: 'Ёлочная груша',
+        category: 'Фрукты',
+        spyId: 'p1',
+        roles: {},
+        locations: [],
+        votes: {},
+      },
+    };
+  }
+
+  it('takes a typed guess regardless of case, extra spaces and ё/е', () => {
+    const result = guessSecret(playingWords(), 'p1', '  елочная   ГРУША ');
+    if (!result.ok) throw new Error(result.error);
+    expect(result.room.result).toMatchObject({
+      winner: 'spy',
+      mode: 'words',
+      location: 'Ёлочная груша',
+      outcome: { kind: 'spy-guessed', guess: 'елочная ГРУША' },
+    });
+  });
+
+  it('lets civilians win when the spy types another word', () => {
+    const result = guessSecret(playingWords(), 'p1', 'Груша');
+    expect(result.ok && result.room.result?.winner).toBe('civilians');
+    expect(result.ok && result.room.result?.outcome).toEqual({ kind: 'spy-missed', guess: 'Груша' });
+  });
+
+  it('refuses an empty or too long guess without ending the round', () => {
+    for (const guess of ['', '   ', 'я'.repeat(61), 42, null]) {
+      expect(guessSecret(playingWords(), 'p1', guess)).toEqual({ ok: false, error: 'INVALID_GUESS' });
+    }
+    expect(guessSecret(playingWords(), 'p0', 'Яблоко')).toEqual({ ok: false, error: 'NOT_SPY' });
   });
 });

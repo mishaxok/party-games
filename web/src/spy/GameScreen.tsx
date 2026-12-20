@@ -15,6 +15,15 @@ interface Props {
 }
 
 export function CardFace({ card }: { card: Card }) {
+  if (card.isSpy && card.mode === 'words') {
+    return (
+      <>
+        <p className="card-title">Ты шпион 🕵️</p>
+        <p className="muted">Все знают слово, кроме тебя. Его категория:</p>
+        <p className="card-role">{card.category}</p>
+      </>
+    );
+  }
   if (card.isSpy) {
     return (
       <>
@@ -25,6 +34,14 @@ export function CardFace({ card }: { card: Card }) {
             <li key={name}>{name}</li>
           ))}
         </ul>
+      </>
+    );
+  }
+  if (card.mode === 'words') {
+    return (
+      <>
+        <p className="muted">Слово</p>
+        <p className="card-title">{card.word}</p>
       </>
     );
   }
@@ -77,10 +94,10 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
     setGuessing(true);
   }
 
-  async function guess(location: string) {
-    if (!window.confirm(`Назвать «${location}»? Попытка одна.`)) return;
+  async function guess(answer: string) {
+    if (!window.confirm(`Назвать «${answer}»? Попытка одна.`)) return;
     setGuessing(false);
-    await run(() => actions.guess(location));
+    await run(() => actions.guess(answer));
   }
 
   function endRound() {
@@ -160,7 +177,7 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
       </ul>
 
       <button type="button" disabled={busy} onClick={openGuess}>
-        🕵️ Я шпион — назвать локацию
+        {room.settings.mode === 'words' ? '🕵️ Я шпион — назвать слово' : '🕵️ Я шпион — назвать локацию'}
       </button>
 
       {isHost && (
@@ -176,7 +193,7 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
 
       {guessing && room.card?.isSpy && (
         <GuessSheet
-          locations={room.card.locations}
+          card={room.card}
           busy={busy}
           onGuess={(location) => void guess(location)}
           onClose={() => setGuessing(false)}

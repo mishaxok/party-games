@@ -18,7 +18,7 @@ export const gameActions = {
   start: () => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:start')),
   vote: (suspectId: string | null) =>
     call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:vote', { suspectId })),
-  guess: (location: string) => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:guess', { location })),
+  guess: (guess: string) => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:guess', { guess })),
   end: () => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:end')),
   toLobby: () => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:toLobby')),
 };

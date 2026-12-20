@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOW_TO_PLAY_SEEN_KEY, hasSeenHowToPlay, markHowToPlaySeen, SPY_RULES } from './rules';
+import { HOW_TO_PLAY_SEEN_KEY, hasSeenHowToPlay, markHowToPlaySeen, spyRules } from './rules';
 
 function memoryStorage() {
   const data = new Map<string, string>();
@@ -36,10 +36,18 @@ describe('how to play: first visit', () => {
 });
 
 describe('how to play: cards', () => {
-  it('has 4–5 short cards with unique titles', () => {
-    expect(SPY_RULES.length).toBeGreaterThanOrEqual(4);
-    expect(SPY_RULES.length).toBeLessThanOrEqual(5);
-    expect(new Set(SPY_RULES.map((c) => c.title)).size).toBe(SPY_RULES.length);
-    for (const card of SPY_RULES) expect(card.text.length).toBeLessThanOrEqual(160);
+  it.each(['locations', 'words'] as const)('has 4–5 short cards with unique titles (%s)', (mode) => {
+    const cards = spyRules(mode);
+    expect(cards.length).toBeGreaterThanOrEqual(4);
+    expect(cards.length).toBeLessThanOrEqual(5);
+    expect(new Set(cards.map((c) => c.title)).size).toBe(cards.length);
+    for (const card of cards) expect(card.text.length).toBeLessThanOrEqual(160);
+  });
+
+  it("tells the rules of the room's mode", () => {
+    expect(spyRules().map((c) => c.text).join(' ')).toContain('локацию');
+    const words = spyRules('words').map((c) => c.text).join(' ');
+    expect(words).toContain('слово');
+    expect(words).not.toContain('локаци');
   });
 });
