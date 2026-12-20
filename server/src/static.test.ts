@@ -64,6 +64,8 @@ describe('isAppRoute', () => {
     expect(isAppRoute('/spy')).toBe(true);
     expect(isAppRoute('/spy/ABCD')).toBe(true);
     expect(isAppRoute('/spyware')).toBe(false);
+    expect(isAppRoute('/packs')).toBe(true);
+    expect(isAppRoute('/packsX')).toBe(false);
     expect(isAppRoute('/')).toBe(false);
   });
 });

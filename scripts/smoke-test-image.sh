@@ -52,6 +52,9 @@ echo "  /api/packs creates a pack and lists it for its owner"
 curl -fsS "http://127.0.0.1:$PORT/spy" | grep -q '<div id="root">'
 echo "  /spy serves the app"
 
+curl -fsS "http://127.0.0.1:$PORT/packs" | grep -q '<div id="root">'
+echo "  /packs serves the app"
+
 curl -fsS -o /dev/null "http://127.0.0.1:$PORT/manifest.webmanifest"
 echo "  static files are served"
 

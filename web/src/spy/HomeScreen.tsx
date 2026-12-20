@@ -71,6 +71,12 @@ export function HomeScreen({ initialCode, busy, error, onCreate, onJoin }: Props
       )}
 
       {error && <p className="error">{error}</p>}
+
+      {!invited && (
+        <a className="hint muted pack-link" href="/packs">
+          Мои паки — свои локации и слова
+        </a>
+      )}
     </>
   );
 }

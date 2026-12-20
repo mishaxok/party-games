@@ -20,7 +20,7 @@ const MIME_TYPES: Record<string, string> = {
 };
 
 /** URL prefixes rendered by the single-page app (index.html). */
-const APP_PREFIXES = ['/spy'];
+const APP_PREFIXES = ['/spy', '/packs'];
 
 export function isAppRoute(pathname: string): boolean {
   return APP_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
