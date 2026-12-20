@@ -6,6 +6,7 @@ import { GuessSheet } from './GuessSheet';
 import { plural, VOTES } from './plural';
 import { RevealCard } from './RevealCard';
 import { RoundTimer } from './RoundTimer';
+import { OnlinePanel } from './OnlinePanel';
 import { TurnPanel } from './TurnPanel';
 
 interface Props {
@@ -80,12 +81,13 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
     errorTimer.current = setTimeout(() => setError(''), 4000);
   }
 
-  async function run(action: () => Promise<GameOutcome>) {
+  async function run(action: () => Promise<GameOutcome>): Promise<GameOutcome> {
     setBusy(true);
     setError('');
     const result = await action();
     if (!result.ok) showError(GAME_ERROR_TEXT[result.error]);
     setBusy(false);
+    return result;
   }
 
   function vote(suspectId: string, name: string) {
@@ -116,7 +118,7 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
       <p className="muted round-label">Раунд {room.roundNumber}</p>
       {round && <RoundTimer round={round} />}
 
-      {round && (
+      {round && !room.settings.online && (
         <TurnPanel
           round={round}
           players={room.players}
@@ -136,6 +138,17 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
       )}
 
       <p className="muted hint">Не показывай карточку другим.</p>
+
+      {round && room.settings.online && (
+        <OnlinePanel
+          round={round}
+          players={room.players}
+          playerId={playerId}
+          busy={busy}
+          onQuestion={(targetId, text) => run(() => actions.question(targetId, text))}
+          onAnswer={(text) => run(() => actions.answer(text))}
+        />
+      )}
 
       <h2>Кто шпион?</h2>
       {round && (

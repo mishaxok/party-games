@@ -38,6 +38,12 @@ const MODE_TEXT: Record<SpyMode, { name: string; sets: string; ownEmpty: string 
   words: { name: 'Слова', sets: 'Паки слов', ownEmpty: 'Своих паков слов пока нет.' },
 };
 
+/** "Вживую" or "Онлайн": what it means for the players. */
+const PLAY_HINT = {
+  false: 'Вопросы задаёте вслух, а ход передаёте нажатием.',
+  true: 'Вопросы и ответы пишете в игре: можно играть по видеосвязи.',
+} as const;
+
 const fromLocations = (sets: LocationSetInfo[]): SetRow[] =>
   sets.map((s) => ({ id: s.id, name: s.name, size: s.locationCount }));
 const fromWords = (sets: WordSetInfo[]): SetRow[] => sets.map((s) => ({ id: s.id, name: s.name, size: s.wordCount }));
@@ -149,6 +155,11 @@ export function SettingsPanel(props: Props) {
           Режим: <b>{MODE_TEXT[mode].name}</b>
         </p>
         <p>
+          Игра: <b>{settings.online ? 'Онлайн' : 'Вживую'}</b>
+          <br />
+          <span className="muted hint-left">{PLAY_HINT[String(settings.online) as 'true' | 'false']}</span>
+        </p>
+        <p>
           Сложность: <b>{DIFFICULTY_NAME[settings.difficulty]}</b>
           <br />
           <span className="muted hint-left">{spyHintText(mode, settings.difficulty)}</span>
@@ -188,6 +199,25 @@ export function SettingsPanel(props: Props) {
         <p className="muted hint-left">
           {mode === 'words' ? 'Мирные знают слово.' : 'Мирные знают локацию и свою роль в ней.'}
         </p>
+      </div>
+
+      <div className="setting">
+        <span>Как играем</span>
+        <div className="segmented two" role="radiogroup" aria-label="Как играем">
+          {([false, true] as const).map((online) => (
+            <button
+              key={String(online)}
+              type="button"
+              role="radio"
+              aria-checked={settings.online === online}
+              className={settings.online === online ? 'selected' : ''}
+              onClick={() => void run(() => onUpdate({ online }))}
+            >
+              {online ? 'Онлайн' : 'Вживую'}
+            </button>
+          ))}
+        </div>
+        <p className="muted hint-left">{PLAY_HINT[String(settings.online) as 'true' | 'false']}</p>
       </div>
 
       <div className="setting">

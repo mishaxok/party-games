@@ -427,6 +427,65 @@ button:disabled {
   opacity: 0.85;
 }
 
+.turn-targets button.selected {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  background: color-mix(in srgb, #fff 80%, var(--accent));
+}
+
+/* ---- Online mode: the feed of questions and answers ---- */
+.online {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 40vh;
+  margin: 0;
+  padding: 12px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.feed p {
+  margin: 0;
+}
+
+.feed-answer {
+  padding-left: 12px;
+  border-left: 3px solid color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.message-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.message-box .row {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.turn.me .pack-text {
+  border-color: #fff;
+  background: color-mix(in srgb, #000 12%, transparent);
+}
+
+.turn.me button.primary {
+  border-color: #fff;
+  background: #fff;
+  color: var(--accent);
+}
+
 /* ---- Voting ---- */
 .vote-hint {
   margin-top: -8px;

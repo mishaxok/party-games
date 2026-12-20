@@ -40,13 +40,16 @@ describe('how to play: cards', () => {
     (['easy', 'normal', 'hard'] as const).map((difficulty) => [mode, difficulty] as const),
   );
 
-  it.each(all)('has 4–5 short cards with unique titles (%s, %s)', (mode, difficulty) => {
-    const cards = spyRules(mode, difficulty);
-    expect(cards.length).toBeGreaterThanOrEqual(4);
-    expect(cards.length).toBeLessThanOrEqual(5);
-    expect(new Set(cards.map((c) => c.title)).size).toBe(cards.length);
-    for (const card of cards) expect(card.text.length).toBeLessThanOrEqual(160);
-  });
+  it.each(all.flatMap(([m, d]) => [[m, d, false], [m, d, true]] as const))(
+    'has 4–5 short cards with unique titles (%s, %s, online: %s)',
+    (mode, difficulty, online) => {
+      const cards = spyRules(mode, difficulty, online);
+      expect(cards.length).toBeGreaterThanOrEqual(4);
+      expect(cards.length).toBeLessThanOrEqual(5);
+      expect(new Set(cards.map((c) => c.title)).size).toBe(cards.length);
+      for (const card of cards) expect(card.text.length).toBeLessThanOrEqual(160);
+    },
+  );
 
   it("tells the rules of the room's mode and difficulty", () => {
     expect(spyRules().map((c) => c.text).join(' ')).toContain('Шпион видит список локаций.');
@@ -54,6 +57,8 @@ describe('how to play: cards', () => {
     expect(words).toContain('слово');
     expect(words).not.toContain('локаци');
     expect(spyRules('locations', 'hard').map((c) => c.text).join(' ')).toContain('вписать локацию');
+    expect(spyRules('locations', 'normal', true).map((c) => c.text).join(' ')).toContain('напиши вопрос');
+    expect(spyRules('locations', 'normal', false).map((c) => c.text).join(' ')).toContain('вслух');
   });
 });
 

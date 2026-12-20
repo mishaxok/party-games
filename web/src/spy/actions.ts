@@ -17,6 +17,9 @@ async function call(send: () => Promise<GameActionResult>): Promise<GameOutcome>
 export const gameActions = {
   start: () => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:start')),
   ask: (targetId: string) => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:ask', { targetId })),
+  question: (targetId: string, text: string) =>
+    call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:question', { targetId, text })),
+  answer: (text: string) => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:answer', { text })),
   vote: (suspectId: string | null) =>
     call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:vote', { suspectId })),
   guess: (guess: string) => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:guess', { guess })),

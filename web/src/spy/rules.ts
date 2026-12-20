@@ -28,7 +28,11 @@ export function spyHintText(mode: SpyMode, difficulty: SpyDifficulty): string {
  * The basic rules of Spy, one idea per card, told for the room's mode and difficulty
  * (outside a room: locations on normal). The screen just shows whatever list it gets.
  */
-export function spyRules(mode: SpyMode = 'locations', difficulty: SpyDifficulty = 'normal'): readonly HowToPlayCard[] {
+export function spyRules(
+  mode: SpyMode = 'locations',
+  difficulty: SpyDifficulty = 'normal',
+  online = false,
+): readonly HowToPlayCard[] {
   const words = mode === 'words';
   const fromList = spyHint(mode, difficulty).list;
   const what = words ? 'слово' : 'локацию';
@@ -41,7 +45,9 @@ export function spyRules(mode: SpyMode = 'locations', difficulty: SpyDifficulty 
           ? 'Все получают одно и то же слово, кроме шпиона. '
           : 'Все получают одну и ту же локацию и роль в ней, кроме шпиона. ') + spyHintText(mode, difficulty),
     },
-    ...COMMON_RULES,
+    LOOK_RULE,
+    online ? ONLINE_TURNS_RULE : LIVE_TURNS_RULE,
+    VOTE_RULE,
     {
       icon: '🎯',
       title: 'Шпион может угадать',
@@ -50,23 +56,29 @@ export function spyRules(mode: SpyMode = 'locations', difficulty: SpyDifficulty 
   ];
 }
 
-const COMMON_RULES: readonly HowToPlayCard[] = [
-  {
-    icon: '👆',
-    title: 'Посмотри карточку тайком',
-    text: 'Держи палец на карточке — она откроется. Отпусти — закроется. Никому её не показывай.',
-  },
-  {
-    icon: '🎤',
-    title: 'Спрашивайте по очереди',
-    text: 'Первого выберет игра. Задал вопрос — нажми, кого спросил: теперь его очередь. Сразу спросить в ответ нельзя. Спрашивай так, чтобы шпион не понял.',
-  },
-  {
-    icon: '🗳',
-    title: 'Голосуйте за подозреваемого',
-    text: 'Голосовать можно в любой момент. Большинство поймало шпиона — победа мирных. Обвинили мирного — победил шпион.',
-  },
-];
+const LOOK_RULE: HowToPlayCard = {
+  icon: '👆',
+  title: 'Посмотри карточку тайком',
+  text: 'Держи палец на карточке — она откроется. Отпусти — закроется. Никому её не показывай.',
+};
+
+const LIVE_TURNS_RULE: HowToPlayCard = {
+  icon: '🎤',
+  title: 'Спрашивайте по очереди',
+  text: 'Первого выберет игра. Задай вопрос вслух и нажми на того, кого спрашиваешь: теперь его очередь. Сразу спросить в ответ нельзя.',
+};
+
+const ONLINE_TURNS_RULE: HowToPlayCard = {
+  icon: '💬',
+  title: 'Пишите вопросы по очереди',
+  text: 'Первого выберет игра. Выбери игрока и напиши вопрос, он отвечает — и теперь его очередь. Сразу спросить в ответ нельзя.',
+};
+
+const VOTE_RULE: HowToPlayCard = {
+  icon: '🗳',
+  title: 'Голосуйте за подозреваемого',
+  text: 'Голосовать можно в любой момент. Большинство поймало шпиона — победа мирных. Обвинили мирного — победил шпион.',
+};
 
 export const HOW_TO_PLAY_SEEN_KEY = 'spy:howToPlaySeen';
 

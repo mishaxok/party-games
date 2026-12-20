@@ -232,7 +232,10 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
       <button type="button" className="help-btn" aria-label="Как играть" onClick={() => setShowRules(true)}>
         ?
       </button>
-      {showRules && <HowToPlay cards={spyRules(session?.room.settings.mode, session?.room.settings.difficulty)} onClose={closeRules} />}
+      {showRules && <HowToPlay
+          cards={spyRules(session?.room.settings.mode, session?.room.settings.difficulty, session?.room.settings.online)}
+          onClose={closeRules}
+        />}
     </main>
   );
 }
