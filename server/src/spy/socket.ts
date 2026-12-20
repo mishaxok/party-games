@@ -32,7 +32,7 @@ import {
 import { silentLogger, type Logger } from '../logger.js';
 import type { PackStore } from '../packs/store.js';
 import { toLocationSet, toLocationSetInfo, toWordSet, toWordSetInfo, type SpyCatalog } from './content.js';
-import { backToLobby, castVote, endRound, guessSecret, resolveVotes, startRound } from './game.js';
+import { backToLobby, castVote, endRound, guessSecret, passTurn, resolveVotes, startRound } from './game.js';
 import { addCustomSet, defaultSettings, updateSettings, type CustomSet } from './settings.js';
 
 /** What the server remembers about each connection. */
@@ -126,7 +126,8 @@ export function registerSpy(
       );
     } else if (to === 'results' && after.result) {
       const { winner, outcome } = after.result;
-      log.info({ room, round: after.result.roundNumber, winner, outcome: outcome.kind }, 'round finished');
+      const turns = before.round?.turns.length ?? 0;
+      log.info({ room, round: after.result.roundNumber, winner, outcome: outcome.kind, turns }, 'round finished');
     } else if (from === 'playing') {
       log.info({ room, players: after.players.length }, 'round aborted');
     }
@@ -283,6 +284,11 @@ export function registerSpy(
     socket.on('game:start', (ack) => {
       if (typeof ack !== 'function') return;
       ack(applyToRoom(socket, (room, playerId) => startRound(room, playerId, catalog, Date.now())));
+    });
+
+    socket.on('game:ask', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      ack(applyToRoom(socket, (room, playerId) => passTurn(room, playerId, payload?.targetId, Date.now())));
     });
 
     socket.on('game:vote', (payload, ack) => {

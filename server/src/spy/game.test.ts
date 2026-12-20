@@ -7,6 +7,7 @@ import {
   dealRoles,
   endRound,
   guessSecret,
+  passTurn,
   resolveVotes,
   shuffle,
   startRound,
@@ -152,6 +153,9 @@ function playing(count = 4): Room {
       endsAt: NOW + 480_000,
       durationMs: 480_000,
       firstAskerId: 'p0',
+      askerId: 'p0',
+      askedById: null,
+      turns: [],
       mode: 'locations',
       difficulty: 'normal',
       location: 'A1',
@@ -394,6 +398,9 @@ describe('words mode', () => {
         endsAt: NOW + 480_000,
         durationMs: 480_000,
         firstAskerId: 'p0',
+        askerId: 'p0',
+        askedById: null,
+        turns: [],
         mode: 'words',
         difficulty: 'normal',
         location: 'Ёлочная груша',
@@ -493,5 +500,54 @@ describe('difficulty: the spy card and the guess, for all 6 combinations', () =>
     });
     const hard = updateSettings(lobbyWith(3), 'p0', { difficulty: 'hard' }, testCatalog);
     expect(hard.ok && hard.room.settings.difficulty).toBe('hard');
+  });
+});
+
+describe('passTurn ("Чей ход")', () => {
+  // playing(): 4 players p0..p3, p0 asks first, p1 is the spy.
+  it('starts with the first asker and nobody to avoid', () => {
+    expect(playing().round).toMatchObject({ askerId: 'p0', askedById: null, turns: [] });
+  });
+
+  it('passes the turn to whoever was asked and writes the turn down', () => {
+    const first = passTurn(playing(), 'p0', 'p2', NOW + 1000);
+    if (!first.ok) throw new Error(first.error);
+    expect(first.room.round).toMatchObject({
+      askerId: 'p2',
+      askedById: 'p0',
+      turns: [{ askerId: 'p0', targetId: 'p2', at: NOW + 1000 }],
+    });
+
+    const second = passTurn(first.room, 'p2', 'p1', NOW + 5000);
+    if (!second.ok) throw new Error(second.error);
+    expect(second.room.round?.turns).toEqual([
+      { askerId: 'p0', targetId: 'p2', at: NOW + 1000 },
+      { askerId: 'p2', targetId: 'p1', at: NOW + 5000 },
+    ]);
+    expect(second.room.round).toMatchObject({ askerId: 'p1', askedById: 'p2' });
+  });
+
+  it('does not let you ask right back whoever just asked you, but later you may', () => {
+    const asked = passTurn(playing(), 'p0', 'p2', NOW);
+    if (!asked.ok) throw new Error(asked.error);
+    expect(passTurn(asked.room, 'p2', 'p0', NOW)).toEqual({ ok: false, error: 'INVALID_TARGET' });
+
+    const third = passTurn(asked.room, 'p2', 'p3', NOW);
+    if (!third.ok) throw new Error(third.error);
+    expect(passTurn(third.room, 'p3', 'p0', NOW).ok).toBe(true); // p0 didn't ask p3
+  });
+
+  it('lets only the asker pass the turn, to another player of the room', () => {
+    expect(passTurn(playing(), 'p2', 'p3', NOW)).toEqual({ ok: false, error: 'NOT_YOUR_TURN' });
+    for (const target of ['p0', 'nobody', 42, null]) {
+      expect(passTurn(playing(), 'p0', target, NOW)).toEqual({ ok: false, error: 'INVALID_TARGET' });
+    }
+    expect(passTurn(lobbyWith(3), 'p0', 'p1', NOW)).toEqual({ ok: false, error: 'NO_GAME' });
+  });
+
+  it('does not change the original room', () => {
+    const room = playing();
+    passTurn(room, 'p0', 'p2', NOW);
+    expect(room.round).toMatchObject({ askerId: 'p0', turns: [] });
   });
 });

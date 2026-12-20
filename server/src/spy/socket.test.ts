@@ -233,6 +233,30 @@ describe('spy rooms over Socket.IO', () => {
     return { everyone, views, spyIndex, playerIds };
   }
 
+  it('passes the turn to whoever the asker asked, and everyone sees it', async () => {
+    const { everyone, views, playerIds } = await startedRound();
+    const askerIndex = playerIds.indexOf(views[0]!.round!.askerId);
+    const targetIndex = (askerIndex + 1) % 3;
+    const asker = everyone[askerIndex]!;
+    const target = everyone[targetIndex]!;
+
+    expect(await target.emitWithAck('game:ask', { targetId: playerIds[askerIndex]! })).toEqual({
+      ok: false,
+      error: 'NOT_YOUR_TURN',
+    });
+
+    const seen = everyone.map((c) => stateWhere(c, (room) => room.round?.turnCount === 1));
+    expect(await asker.emitWithAck('game:ask', { targetId: playerIds[targetIndex]! })).toEqual({ ok: true });
+    for (const view of await Promise.all(seen)) {
+      expect(view.round).toMatchObject({ askerId: playerIds[targetIndex], askedById: playerIds[askerIndex] });
+    }
+    // No asking right back.
+    expect(await target.emitWithAck('game:ask', { targetId: playerIds[askerIndex]! })).toEqual({
+      ok: false,
+      error: 'INVALID_TARGET',
+    });
+  });
+
   it('ends the round with results when a majority votes for the spy', async () => {
     const { everyone, spyIndex, playerIds } = await startedRound();
     const spyId = playerIds[spyIndex]!;

@@ -45,5 +45,7 @@ export const GAME_ERROR_TEXT: Record<GameErrorCode | 'NO_RESPONSE', string> = {
   NOT_SPY: 'Ты не шпион 🙂 Эта кнопка — для шпиона',
   INVALID_VOTE: 'За этого игрока проголосовать нельзя',
   INVALID_GUESS: 'Не получилось — назови локацию из списка или впиши слово',
+  NOT_YOUR_TURN: 'Сейчас спрашивает другой игрок',
+  INVALID_TARGET: 'Этого игрока сейчас спросить нельзя',
   NO_RESPONSE: 'Сервер не ответил — попробуй ещё раз',
 };

@@ -381,17 +381,50 @@ button:disabled {
   font-size: 1.8rem;
 }
 
-.first-asker {
+/* ---- "Чей ход" ---- */
+.turn {
   padding: 10px 12px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   text-align: center;
 }
 
-.first-asker.me {
+.turn p {
+  margin: 0;
+}
+
+.turn.me {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   background: var(--accent);
   color: #fff;
+}
+
+.turn-title {
   font-weight: 700;
+}
+
+.turn-targets {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.turn-targets button {
+  width: 100%;
+  border: none;
+  background: #fff;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.turn-note {
+  font-size: 0.85rem;
+  opacity: 0.85;
 }
 
 /* ---- Voting ---- */

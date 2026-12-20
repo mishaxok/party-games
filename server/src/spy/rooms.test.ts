@@ -122,6 +122,9 @@ describe('during a round', () => {
     endsAt: 1_800_000_480_000,
     durationMs: 480_000,
     firstAskerId: 'c',
+    askerId: 'c',
+    askedById: null,
+    turns: [],
     mode: 'locations' as const,
     difficulty: 'normal' as const,
     location: 'A1',
@@ -152,6 +155,18 @@ describe('during a round', () => {
     expect(removePlayer(playing(), 'b')?.round).toBeNull();
   });
 
+  it('passes the turn on when the asker leaves, and forgets a leaver who just asked', () => {
+    // Carol asks; she leaves: the next player in join order (Dave) asks.
+    expect(removePlayer(playing(), 'c')?.round).toMatchObject({ askerId: 'd', askedById: null });
+    // Dave asks (Alice asked him); he is the last in the list: the turn wraps around to Alice.
+    const daveAsks = (): Room => ({ ...playing(), round: { ...round, askerId: 'd', askedById: 'a' } });
+    expect(removePlayer(daveAsks(), 'd')?.round).toMatchObject({ askerId: 'a', askedById: null });
+    // Alice, who just asked Dave, leaves: Dave may ask anyone now.
+    expect(removePlayer(daveAsks(), 'a')?.round).toMatchObject({ askerId: 'd', askedById: null });
+    // Someone else leaves: the turn stays.
+    expect(removePlayer(daveAsks(), 'c')?.round).toMatchObject({ askerId: 'd', askedById: 'a' });
+  });
+
   it('ends when fewer than 3 players are left', () => {
     const room = removePlayer(removePlayer(playing(), 'c')!, 'd');
     expect(room?.round).toBeNull();
@@ -165,12 +180,15 @@ describe('during a round', () => {
     expect(toRoomView(playing(), 'b').card).toEqual({ isSpy: true, mode: 'locations', category: null, choices: ['A1', 'A2'] });
   });
 
-  it('shares the timer and the first asker with everyone', () => {
+  it('shares the timer and whose turn it is with everyone, but only the number of turns', () => {
     for (const viewer of ['a', 'b']) {
       expect(toRoomView(playing(), viewer).round).toEqual({
         endsAt: 1_800_000_480_000,
         durationMs: 480_000,
         firstAskerId: 'c',
+        askerId: 'c',
+        askedById: null,
+        turnCount: 0,
         votes: { a: 'c', c: 'd', d: 'c' },
         votesNeeded: 3,
       });

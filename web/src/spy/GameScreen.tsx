@@ -6,6 +6,7 @@ import { GuessSheet } from './GuessSheet';
 import { plural, VOTES } from './plural';
 import { RevealCard } from './RevealCard';
 import { RoundTimer } from './RoundTimer';
+import { TurnPanel } from './TurnPanel';
 
 interface Props {
   room: RoomView;
@@ -70,7 +71,6 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
 
   const isHost = room.players.some((p) => p.id === playerId && p.isHost);
   const round = room.round;
-  const firstAsker = room.players.find((p) => p.id === round?.firstAskerId);
   const myVote = round?.votes[playerId] ?? null;
   const voteCount = (id: string) => Object.values(round?.votes ?? {}).filter((s) => s === id).length;
 
@@ -116,16 +116,14 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
       <p className="muted round-label">Раунд {room.roundNumber}</p>
       {round && <RoundTimer round={round} />}
 
-      {firstAsker && (
-        <p className={`first-asker ${firstAsker.id === playerId ? 'me' : ''}`}>
-          {firstAsker.id === playerId ? (
-            'Ты спрашиваешь первым! 🎤'
-          ) : (
-            <>
-              Первым спрашивает: <b>{firstAsker.name}</b>
-            </>
-          )}
-        </p>
+      {round && (
+        <TurnPanel
+          round={round}
+          players={room.players}
+          playerId={playerId}
+          busy={busy}
+          onAsk={(targetId) => void run(() => actions.ask(targetId))}
+        />
       )}
 
       {room.card ? (
@@ -137,7 +135,7 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
         <p className="error">Карточка не пришла — попроси хоста начать раунд заново</p>
       )}
 
-      <p className="muted hint">Не показывай карточку другим. Задавайте друг другу вопросы по очереди.</p>
+      <p className="muted hint">Не показывай карточку другим.</p>
 
       <h2>Кто шпион?</h2>
       {round && (
@@ -156,7 +154,7 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
                 {p.name}
                 {isMe && <span className="muted"> (ты)</span>}
                 {!p.connected && <span title="Нет связи — место сохранено"> 📵</span>}{' '}
-                {p.id === firstAsker?.id && <span title="Спрашивает первым">❓</span>}
+                {p.id === round?.askerId && <span title="Сейчас спрашивает">🎤</span>}
                 {p.isHost && <span title="Хост">👑</span>}
               </span>
               <span className="vote-cell">

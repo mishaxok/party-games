@@ -43,12 +43,25 @@ export function setConnected(room: Room, playerId: string, connected: boolean): 
   };
 }
 
+/** One question: who asked whom, and when (server time, ms). Kept for the statistics (stage 7). */
+export interface Turn {
+  askerId: string;
+  targetId: string;
+  at: number;
+}
+
 /** A round in progress. Secret: never sent to clients as a whole. */
 export interface Round {
   /** Server time (ms since epoch) when the time runs out. */
   endsAt: number;
   durationMs: number;
   firstAskerId: string;
+  /** Whose turn it is to ask now. */
+  askerId: string;
+  /** Who asked the current asker (they can't be asked right back); null at the start. */
+  askedById: string | null;
+  /** Every question of the round, in order. */
+  turns: Turn[];
   mode: SpyMode;
   difficulty: SpyDifficulty;
   /** The location, or the word in words mode. */
@@ -160,20 +173,31 @@ export function removePlayer(room: Room, playerId: string): Room | null {
 
   // If the host left, the longest-staying player becomes the new host.
   const hostId = room.hostId === playerId ? first.id : room.hostId;
-  return { ...room, hostId, players, round: roundWithout(room.round, playerId, players.length) };
+  return { ...room, hostId, players, round: roundWithout(room, playerId, players.length) };
 }
 
 /** The round goes on without the player, unless it can't: then back to the lobby. */
-function roundWithout(round: Round | null, playerId: string, playersLeft: number): Round | null {
+function roundWithout(room: Room, playerId: string, playersLeft: number): Round | null {
+  const { round } = room;
   if (!round) return null;
   if (round.spyId === playerId || playersLeft < MIN_PLAYERS) return null;
   const roles = { ...round.roles };
   delete roles[playerId];
+  // The asker left: the turn goes to the next player in join order (the list wraps around).
+  let { askerId, askedById } = round;
+  if (askerId === playerId) {
+    const order = room.players.map((p) => p.id);
+    const at = order.indexOf(playerId);
+    askerId = [...order.slice(at + 1), ...order.slice(0, at)][0]!;
+    askedById = null;
+  } else if (askedById === playerId) {
+    askedById = null;
+  }
   // Drop the player's own vote and every vote against them.
   const votes = Object.fromEntries(
     Object.entries(round.votes).filter(([voter, suspect]) => voter !== playerId && suspect !== playerId),
   );
-  return { ...round, roles, votes };
+  return { ...round, roles, votes, askerId, askedById };
 }
 
 /** More than half of all players. */
@@ -230,6 +254,9 @@ export function toRoomView(room: Room, viewerId: string): RoomView {
           endsAt: room.round.endsAt,
           durationMs: room.round.durationMs,
           firstAskerId: room.round.firstAskerId,
+          askerId: room.round.askerId,
+          askedById: room.round.askedById,
+          turnCount: room.round.turns.length,
           votes: { ...room.round.votes },
           votesNeeded: votesNeeded(room.players.length),
         }

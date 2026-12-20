@@ -115,8 +115,14 @@ export interface RoundInfo {
   /** Server time (ms since epoch) when the round's time runs out. */
   endsAt: number;
   durationMs: number;
-  /** The player who asks the first question. */
+  /** The player who asked the first question. */
   firstAskerId: string;
+  /** Whose turn it is to ask now ("Сейчас спрашивает"). */
+  askerId: string;
+  /** Who asked the current asker: they can't be asked right back. null for the first asker. */
+  askedById: string | null;
+  /** Questions asked so far this round. */
+  turnCount: number;
   /** Current votes: voter id -> suspect id. A vote can be changed or withdrawn. */
   votes: Record<string, string>;
   /** Votes one suspect needs to end the round (more than half of the players). */
@@ -227,7 +233,11 @@ export type GameErrorCode =
   | 'NO_RESULTS'
   | 'NOT_SPY'
   | 'INVALID_VOTE'
-  | 'INVALID_GUESS';
+  | 'INVALID_GUESS'
+  /** Only the player whose turn it is passes it on. */
+  | 'NOT_YOUR_TURN'
+  /** Not a player of the room, yourself, or the one who just asked you. */
+  | 'INVALID_TARGET';
 
 export type GameActionResult = { ok: true } | { ok: false; error: GameErrorCode };
 
@@ -255,6 +265,11 @@ export interface SpyClientToServerEvents {
   ) => void;
   /** Host only: deal the cards and start a round. */
   'game:start': (ack: (result: GameActionResult) => void) => void;
+  /**
+   * The asker says whom they asked: the turn passes to that player. Not to yourself, and not
+   * right back to whoever just asked you.
+   */
+  'game:ask': (payload: { targetId: string }, ack: (result: GameActionResult) => void) => void;
   /** Vote that `suspectId` is the spy; null withdraws the vote. */
   'game:vote': (payload: { suspectId: string | null }, ack: (result: GameActionResult) => void) => void;
   /**

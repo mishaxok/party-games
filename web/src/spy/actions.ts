@@ -16,6 +16,7 @@ async function call(send: () => Promise<GameActionResult>): Promise<GameOutcome>
 /** Everything a player can do in a round. New state arrives via 'room:state'. */
 export const gameActions = {
   start: () => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:start')),
+  ask: (targetId: string) => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:ask', { targetId })),
   vote: (suspectId: string | null) =>
     call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:vote', { suspectId })),
   guess: (guess: string) => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:guess', { guess })),

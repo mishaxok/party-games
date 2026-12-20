@@ -116,11 +116,15 @@ export function startRound(
 
   const { secret, spyId } = dealSecret(room, catalog, random);
   const durationMs = room.settings.roundMinutes * 60_000;
+  // Anyone may ask first, the spy included: otherwise it would be a hint.
+  const firstAskerId = pick(room.players, random).id;
   const round: Round = {
     endsAt: now + durationMs,
     durationMs,
-    // Anyone may ask first, the spy included: otherwise it would be a hint.
-    firstAskerId: pick(room.players, random).id,
+    firstAskerId,
+    askerId: firstAskerId,
+    askedById: null,
+    turns: [],
     ...secret,
     spyId,
     votes: {},
@@ -170,6 +174,22 @@ export function resolveVotes(room: Room): Room {
   if (accusedId === round.spyId) return finishRound(room, round, { kind: 'spy-caught' });
   const accusedName = room.players.find((p) => p.id === accusedId)?.name ?? '?';
   return finishRound(room, round, { kind: 'wrong-accusation', accusedId, accusedName });
+}
+
+/**
+ * The asker says whom they asked; the turn passes to that player. Not to yourself, and not right
+ * back to whoever just asked you (`now` = server time in ms, kept for the statistics).
+ */
+export function passTurn(room: Room, playerId: string, targetId: unknown, now: number): GameOutcome {
+  const { round } = room;
+  if (!round) return { ok: false, error: 'NO_GAME' };
+  if (round.askerId !== playerId) return { ok: false, error: 'NOT_YOUR_TURN' };
+  const isPlayer = room.players.some((p) => p.id === targetId);
+  if (typeof targetId !== 'string' || !isPlayer || targetId === playerId || targetId === round.askedById) {
+    return { ok: false, error: 'INVALID_TARGET' };
+  }
+  const turns = [...round.turns, { askerId: playerId, targetId, at: now }];
+  return { ok: true, room: { ...room, round: { ...round, askerId: targetId, askedById: playerId, turns } } };
 }
 
 /** Any player: vote that `suspectId` is the spy, or withdraw the vote with null. */
