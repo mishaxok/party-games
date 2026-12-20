@@ -1,69 +1,40 @@
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { loadLocationCatalog, parseLocationCatalog, toLocationSetInfo } from './content.js';
+import type { Pack } from '@party/shared';
+import { locationCatalog, toLocationSetInfo } from './content.js';
 import { testCatalog } from './catalog.fixture.js';
 
-const REAL_CATALOG = fileURLToPath(
-  new URL('../../../content/spy/locations.ru.json', import.meta.url),
-);
+const pack = (id: string, type: 'locations' | 'words', title: string): Pack =>
+  ({
+    id,
+    type,
+    title,
+    lang: 'ru',
+    items:
+      type === 'locations'
+        ? [{ text: 'Парк', roles: ['Сторож', 'Турист'], category: 'Город' }]
+        : [{ text: 'Кот' }],
+    builtIn: true,
+    createdAt: null,
+    updatedAt: null,
+  }) as Pack;
 
-describe('content/spy/locations.ru.json', () => {
-  const catalog = loadLocationCatalog(REAL_CATALOG);
-
-  it('is a valid catalog', () => {
-    expect(catalog.sets.length).toBeGreaterThan(0);
+describe('locationCatalog', () => {
+  it('turns every locations pack into a set, in order, and skips word packs', () => {
+    const catalog = locationCatalog([
+      pack('city', 'locations', 'Город'),
+      pack('animals', 'words', 'Звери'),
+      pack('work', 'locations', 'Работа'),
+    ]);
+    expect(catalog).toEqual({
+      sets: [
+        { id: 'city', name: 'Город', locations: [{ name: 'Парк', roles: ['Сторож', 'Турист'] }] },
+        { id: 'work', name: 'Работа', locations: [{ name: 'Парк', roles: ['Сторож', 'Турист'] }] },
+      ],
+    });
   });
 
-  it('has at least 40 locations', () => {
-    const count = catalog.sets.reduce((sum, set) => sum + set.locations.length, 0);
-    expect(count).toBeGreaterThanOrEqual(40);
-  });
-
-  it('gives every location 7 different roles', () => {
-    for (const set of catalog.sets) {
-      for (const location of set.locations) {
-        expect(new Set(location.roles).size, `${set.id} / ${location.name}`).toBe(7);
-      }
-    }
-  });
-
-  it('gives every location 7 roles', () => {
-    for (const set of catalog.sets) {
-      for (const location of set.locations) {
-        expect(location.roles, `${set.id} / ${location.name}`).toHaveLength(7);
-      }
-    }
-  });
-
-  it('has unique location names across all sets', () => {
-    const names = catalog.sets.flatMap((set) => set.locations.map((l) => l.name));
-    expect(new Set(names).size).toBe(names.length);
-  });
-});
-
-describe('parseLocationCatalog', () => {
-  it('accepts a valid catalog', () => {
-    expect(parseLocationCatalog(structuredClone(testCatalog))).toEqual(testCatalog);
-  });
-
-  it.each([
-    ['not an object', 42],
-    ['no sets', { sets: [] }],
-    ['bad set id', { sets: [{ id: 'Big Id', name: 'X', locations: [{ name: 'L', roles: ['r'] }] }] }],
-    ['empty locations', { sets: [{ id: 'x', name: 'X', locations: [] }] }],
-    ['no roles', { sets: [{ id: 'x', name: 'X', locations: [{ name: 'L', roles: [] }] }] }],
-    ['blank role', { sets: [{ id: 'x', name: 'X', locations: [{ name: 'L', roles: [' '] }] }] }],
-    [
-      'duplicate set id',
-      {
-        sets: [
-          { id: 'x', name: 'X', locations: [{ name: 'L', roles: ['r'] }] },
-          { id: 'x', name: 'Y', locations: [{ name: 'M', roles: ['r'] }] },
-        ],
-      },
-    ],
-  ])('rejects %s', (_, data) => {
-    expect(() => parseLocationCatalog(data)).toThrow(/Invalid location catalog/);
+  it('refuses to start the Spy without a single location pack', () => {
+    expect(() => locationCatalog([pack('animals', 'words', 'Звери')])).toThrow(/No location packs/);
   });
 });
 

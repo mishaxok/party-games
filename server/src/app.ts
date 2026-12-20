@@ -9,7 +9,7 @@ import { serveStatic } from './static.js';
 export interface AppOptions {
   /** Open, migrated database (see db/database.ts). */
   db: Database;
-  /** Locations of the "Spy" game (content/spy/locations.ru.json). */
+  /** Locations of the "Spy" game (built from the location packs, see spy/content.ts). */
   spyCatalog: LocationCatalog;
   /** Folder with the built frontend (web/dist). Without it only the API works. */
   staticDir?: string;

@@ -109,9 +109,12 @@ docker run --rm -p 3000:3000 --read-only party-games
 
 ```
 shared/src/spy.ts          events, types and constants shared by server and client
+shared/src/packs.ts        pack schema and limits (zod), used by server and client
 server/src/spy/            game rules (pure functions) + socket.ts (rooms in memory)
+server/src/packs/          built-in packs and players' packs (SQLite) behind one interface
+server/src/db/             SQLite database and its migrations
 web/src/spy/               screens: home, lobby, game, results
-content/spy/               locations (JSON), checked when the server starts
+content/packs/             built-in packs (JSON), checked when the server starts
 scripts/                   deploy script and Docker smoke test
 deploy/systemd/            the deploy timer
 ```

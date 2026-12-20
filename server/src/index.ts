@@ -4,7 +4,9 @@ import { openDatabase, schemaVersion } from './db/database.js';
 import { MIGRATIONS } from './db/migrations.js';
 import { createInternalServer } from './internal.js';
 import { createLogger } from './logger.js';
-import { loadLocationCatalog } from './spy/content.js';
+import { loadBuiltinPacks } from './packs/builtin.js';
+import { createPackStore } from './packs/store.js';
+import { locationCatalog } from './spy/content.js';
 
 // JSON lines on stdout (docker logs); readable lines in development (`npm run dev`).
 // LOG_FORMAT=json|pretty overrides; LOG_LEVEL=debug|info|warn|error (default info).
@@ -30,7 +32,7 @@ const INTERNAL_PORT = Number(process.env.INTERNAL_PORT ?? 9300);
 const STATIC_DIR =
   process.env.STATIC_DIR ?? fileURLToPath(new URL('../../web/dist', import.meta.url));
 
-// Same layout in the repo and in the Docker image: <root>/content/spy/...
+// Same layout in the repo and in the Docker image: <root>/content/packs/...
 const CONTENT_DIR =
   process.env.CONTENT_DIR ?? fileURLToPath(new URL('../../content', import.meta.url));
 
@@ -45,9 +47,13 @@ if (version > MIGRATIONS.length) {
   log.warn({ schemaVersion: version, codeVersion: MIGRATIONS.length }, 'database is newer than this code');
 }
 
+// Built-in packs are checked here too: a broken file stops the server before it serves anyone.
+const packs = createPackStore(db, loadBuiltinPacks(`${CONTENT_DIR}/packs`));
+log.info({ builtIn: packs.builtIn().length }, 'packs ready');
+
 const { httpServer, io, spy } = createApp({
   db,
-  spyCatalog: loadLocationCatalog(`${CONTENT_DIR}/spy/locations.ru.json`),
+  spyCatalog: locationCatalog(packs.builtIn()),
   staticDir: STATIC_DIR,
   log,
 });

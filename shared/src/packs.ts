@@ -111,12 +111,17 @@ export type LocationItem = z.output<typeof locationItem>;
 export type WordItem = z.output<typeof wordItem>;
 export type PackItem = LocationItem | WordItem;
 
-/** A stored pack as the games and its owner see it (the owner's token hash never leaves the server). */
+/**
+ * A pack as the games and its owner see it: built-in (content/packs, read-only) or a player's own
+ * (in the database). The owner's token hash never leaves the server.
+ */
 export type Pack = PackInput & {
+  /** Built-in: the file name ("city"); a player's own: a random UUID. */
   id: string;
-  /** ISO time. */
-  createdAt: string;
-  updatedAt: string;
+  builtIn: boolean;
+  /** ISO time; null for built-in packs. */
+  createdAt: string | null;
+  updatedAt: string | null;
 };
 
 /** One problem with a pack, ready to show: where (e.g. "items.3.roles") and what. */

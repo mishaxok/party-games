@@ -19,13 +19,33 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 1,
     name: 'meta',
-    // A tiny first table: when this database was created. Real tables come with packs (stage 5).
+    // A tiny first table: when this database was created.
     sql: `
       CREATE TABLE meta (
         key   TEXT PRIMARY KEY,
         value TEXT NOT NULL
       ) STRICT;
       INSERT INTO meta (key, value) VALUES ('created_at', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
+    `,
+  },
+  {
+    version: 2,
+    name: 'packs',
+    // Players' own packs (built-in ones live in content/packs). Whole packs are read and written
+    // at once, so the items are one JSON column, checked by the shared schema before saving.
+    // No owner table: the owner is whoever holds the token; only its SHA-256 is stored.
+    sql: `
+      CREATE TABLE packs (
+        id               TEXT PRIMARY KEY,
+        owner_token_hash TEXT NOT NULL,
+        type             TEXT NOT NULL CHECK (type IN ('locations', 'words')),
+        title            TEXT NOT NULL,
+        lang             TEXT NOT NULL,
+        items            TEXT NOT NULL CHECK (json_valid(items)),
+        created_at       TEXT NOT NULL,
+        updated_at       TEXT NOT NULL
+      ) STRICT;
+      CREATE INDEX packs_by_owner ON packs (owner_token_hash, created_at);
     `,
   },
 ];
