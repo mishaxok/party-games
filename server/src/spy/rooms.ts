@@ -12,6 +12,7 @@ import {
   type RoomSettings,
   type RoomView,
 } from '@party/shared';
+import type { LocationCatalog, LocationSet } from './content.js';
 
 export interface Player {
   /** Public: every player in the room sees it. */
@@ -66,6 +67,13 @@ export interface Room {
   /** Set on the results screen (then `round` is null). */
   result: RoundResult | null;
   roundNumber: number;
+  /** The host's own packs brought into this room: copies, so later edits of a pack don't reach it. */
+  customSets: LocationSet[];
+}
+
+/** Everything this room can play: the built-in sets, then its own packs. */
+export function roomCatalog(room: Room, catalog: LocationCatalog): LocationCatalog {
+  return { sets: [...catalog.sets, ...room.customSets] };
 }
 
 export type RoomResult = { ok: true; room: Room } | { ok: false; error: RoomErrorCode };
@@ -106,7 +114,16 @@ export function normalizeName(input: string): string | null {
 }
 
 export function createRoom(code: string, host: Player, settings: RoomSettings): Room {
-  return { code, hostId: host.id, players: [host], settings, round: null, result: null, roundNumber: 0 };
+  return {
+    code,
+    hostId: host.id,
+    players: [host],
+    settings,
+    round: null,
+    result: null,
+    roundNumber: 0,
+    customSets: [],
+  };
 }
 
 export function addPlayer(room: Room, player: Player): RoomResult {
@@ -191,5 +208,11 @@ export function toRoomView(room: Room, viewerId: string): RoomView {
       : null,
     result: room.result ? structuredClone(room.result) : null,
     card: cardFor(room, viewerId),
+    // Names and sizes only: the locations and roles stay on the server.
+    customSets: room.customSets.map((set) => ({
+      id: set.id,
+      name: set.name,
+      locationCount: set.locations.length,
+    })),
   };
 }

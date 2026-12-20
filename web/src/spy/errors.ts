@@ -1,4 +1,5 @@
 import {
+  MAX_CUSTOM_SETS,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -27,6 +28,9 @@ export const SETTINGS_ERROR_TEXT: Record<SettingsErrorCode | 'NO_RESPONSE', stri
   NOT_HOST: 'Настройки меняет только хост',
   INVALID_SETTINGS: 'Нужен хотя бы один набор локаций',
   GAME_IN_PROGRESS: 'Во время раунда настройки не меняются',
+  PACK_NOT_FOUND: 'Пак не найден — возможно, его удалили',
+  WRONG_PACK_TYPE: 'В «Шпиона» играют паками локаций, а это пак слов',
+  TOO_MANY_PACKS: `В комнату можно взять не больше ${MAX_CUSTOM_SETS} своих паков`,
   NO_RESPONSE: 'Сервер не ответил — попробуй ещё раз',
 };
 

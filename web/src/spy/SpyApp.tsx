@@ -148,6 +148,14 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     }
   }
 
+  async function addPack(packId: string, ownerToken: string): Promise<SettingsOutcome> {
+    try {
+      return await socket.timeout(5000).emitWithAck('room:addPack', { packId, ownerToken });
+    } catch {
+      return { ok: false, error: 'NO_RESPONSE' };
+    }
+  }
+
   function closeRules() {
     markHowToPlaySeen();
     setShowRules(false);
@@ -173,6 +181,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
         playerId={session.playerId}
         locationSets={session.locationSets}
         onUpdateSettings={updateSettings}
+        onAddPack={addPack}
         onStartRound={gameActions.start}
         onLeave={leave}
       />

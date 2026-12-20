@@ -9,14 +9,8 @@
 //
 // In a words pack every line is just a word (no colon). Pure functions, used by the editor
 // (preview while typing) and by import; the server checks the result with the schema again.
-import {
-  checkPack,
-  textKey,
-  type PackInput,
-  type PackItem,
-  type PackLang,
-  type PackType,
-} from './packs.js';
+import type { PackLang, PackType } from './packLimits.js';
+import { checkPack, textKey, type PackInput, type PackItem } from './packs.js';
 
 /** A message about one line of the text (null: about the pack as a whole). */
 export interface PackTextMessage {

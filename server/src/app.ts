@@ -56,7 +56,8 @@ async function handleHttp(
 /** Builds the HTTP + Socket.IO server without starting to listen. */
 export function createApp(options: AppOptions) {
   const log = options.log ?? silentLogger;
-  const packsApi = createPacksApi(options.packs ?? createPackStore(options.db, []), log);
+  const packs = options.packs ?? createPackStore(options.db, []);
+  const packsApi = createPacksApi(packs, log);
   const httpServer = createServer((req, res) => {
     handleHttp(req, res, options, packsApi).catch((error: unknown) => {
       // The path only, without the query string: it could carry anything.
@@ -71,6 +72,7 @@ export function createApp(options: AppOptions) {
   const spy = registerSpy(io, options.spyCatalog, {
     reconnectGraceMs: options.reconnectGraceMs,
     log,
+    packs,
   });
 
   // `spy`: numbers for the internal port (internal.ts).

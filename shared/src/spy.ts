@@ -23,9 +23,12 @@ export const DEFAULT_ROUND_MINUTES: RoundMinutes = 8;
 /** What the host can change in the lobby. */
 export interface RoomSettings {
   roundMinutes: RoundMinutes;
-  /** At least one; in catalog order. */
+  /** At least one: built-in sets in catalog order, then the room's own packs in the order added. */
   locationSetIds: string[];
 }
+
+/** Players' own location packs the host can bring into one room. */
+export const MAX_CUSTOM_SETS = 10;
 
 /** A location set as clients see it (no roles: those stay on the server). */
 export interface LocationSetInfo {
@@ -112,6 +115,11 @@ export interface RoomView {
   result: RoundResult | null;
   /** Your card while a round is on, otherwise null. */
   card: Card | null;
+  /**
+   * The host's own packs brought into this room (names and sizes only, never the locations).
+   * The built-in sets come once, in EnterRoomResult.locationSets.
+   */
+  customSets: LocationSetInfo[];
 }
 
 export type RoomErrorCode =
@@ -142,7 +150,16 @@ export interface SavedSession {
   sessionToken: string;
 }
 
-export type SettingsErrorCode = 'NOT_IN_ROOM' | 'NOT_HOST' | 'INVALID_SETTINGS' | 'GAME_IN_PROGRESS';
+export type SettingsErrorCode =
+  | 'NOT_IN_ROOM'
+  | 'NOT_HOST'
+  | 'INVALID_SETTINGS'
+  | 'GAME_IN_PROGRESS'
+  /** No such pack, or the token isn't its owner's (the server doesn't say which). */
+  | 'PACK_NOT_FOUND'
+  /** A words pack: the Spy plays locations. */
+  | 'WRONG_PACK_TYPE'
+  | 'TOO_MANY_PACKS';
 
 export type UpdateSettingsResult = { ok: true } | { ok: false; error: SettingsErrorCode };
 
@@ -170,6 +187,15 @@ export interface SpyClientToServerEvents {
   /** Host only. Send just the fields that change. */
   'room:updateSettings': (
     patch: Partial<RoomSettings>,
+    ack: (result: UpdateSettingsResult) => void,
+  ) => void;
+  /**
+   * Host only, in the lobby: bring one of your own location packs into the room and choose it.
+   * The token proves the pack is yours; the server copies the pack into the room (later edits
+   * of the pack don't touch this room until it is added again).
+   */
+  'room:addPack': (
+    payload: { packId: string; ownerToken: string },
     ack: (result: UpdateSettingsResult) => void,
   ) => void;
   /** Host only: deal the cards and start a round. */

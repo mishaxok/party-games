@@ -4,6 +4,7 @@ import { io as connect, type Socket } from 'socket.io-client';
 import type { RoomView, SpyClientToServerEvents, SpyServerToClientEvents } from '@party/shared';
 import { createApp } from '../app.js';
 import { openDatabase } from '../db/database.js';
+import { createPackStore, type PackStore } from '../packs/store.js';
 import { testCatalog } from './catalog.fixture.js';
 
 type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;
@@ -14,11 +15,14 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('spy rooms over Socket.IO', () => {
   let app: ReturnType<typeof createApp>;
+  let packs: PackStore;
   let url: string;
   const clients: Client[] = [];
 
   beforeEach(async () => {
-    app = createApp({ db: openDatabase(':memory:'), spyCatalog: testCatalog, reconnectGraceMs: GRACE_MS });
+    const db = openDatabase(':memory:');
+    packs = createPackStore(db, []);
+    app = createApp({ db, packs, spyCatalog: testCatalog, reconnectGraceMs: GRACE_MS });
     await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
     const { port } = app.httpServer.address() as AddressInfo;
     url = `http://localhost:${port}/spy`;
@@ -383,5 +387,69 @@ describe('spy rooms over Socket.IO', () => {
     );
     app.spy.announceRestart();
     await Promise.all(warned);
+  });
+
+  describe("a host's own pack", () => {
+    const OWNER = 'o'.repeat(43);
+    const STRANGER = 's'.repeat(43);
+    const roles = ['Призрак', 'Кот'];
+
+    function ownPack(type: 'locations' | 'words' = 'locations') {
+      const items =
+        type === 'locations'
+          ? ['Чердак', 'Подвал', 'Сарай', 'Гараж', 'Баня'].map((text) => ({ text, roles }))
+          : ['Чердак', 'Подвал', 'Сарай', 'Гараж', 'Баня'].map((text) => ({ text }));
+      const result = packs.create(OWNER, { type, title: 'Дача', lang: 'ru', items });
+      if (!result.ok) throw new Error(result.error);
+      return result.pack;
+    }
+
+    it('lets the host bring it in and deals from it; guests see only its name and size', async () => {
+      const pack = ownPack();
+      const { host, guests } = await roomOfThree();
+
+      const guestSees = stateWhere(guests[0]!, (room) => room.customSets.length > 0);
+      expect(await host.emitWithAck('room:addPack', { packId: pack.id, ownerToken: OWNER })).toEqual({ ok: true });
+      const view = await guestSees;
+      expect(view.customSets).toEqual([{ id: pack.id, name: 'Дача', locationCount: 5 }]);
+      expect(view.settings.locationSetIds).toEqual(['alpha', 'beta', 'gamma', pack.id]);
+      expect(JSON.stringify(view)).not.toContain('Чердак');
+
+      expect(await host.emitWithAck('room:updateSettings', { locationSetIds: [pack.id] })).toEqual({ ok: true });
+      const cards = Promise.all([host, ...guests].map((c) => stateWhere(c, (room) => room.card !== null)));
+      expect(await host.emitWithAck('game:start')).toEqual({ ok: true });
+      for (const room of await cards) {
+        const card = room.card!;
+        if (card.isSpy) {
+          expect(card.locations).toEqual(['Баня', 'Гараж', 'Подвал', 'Сарай', 'Чердак']);
+        } else {
+          expect(['Чердак', 'Подвал', 'Сарай', 'Гараж', 'Баня']).toContain(card.location);
+          expect(roles).toContain(card.role);
+        }
+      }
+    });
+
+    it('refuses a stranger, a words pack and a guest', async () => {
+      const pack = ownPack();
+      const words = ownPack('words');
+      const { host, guests } = await roomOfThree();
+
+      expect(await host.emitWithAck('room:addPack', { packId: pack.id, ownerToken: STRANGER })).toEqual({
+        ok: false,
+        error: 'PACK_NOT_FOUND',
+      });
+      expect(await host.emitWithAck('room:addPack', { packId: pack.id, ownerToken: '' })).toEqual({
+        ok: false,
+        error: 'PACK_NOT_FOUND',
+      });
+      expect(await host.emitWithAck('room:addPack', { packId: words.id, ownerToken: OWNER })).toEqual({
+        ok: false,
+        error: 'WRONG_PACK_TYPE',
+      });
+      expect(await guests[0]!.emitWithAck('room:addPack', { packId: pack.id, ownerToken: OWNER })).toEqual({
+        ok: false,
+        error: 'NOT_HOST',
+      });
+    });
   });
 });

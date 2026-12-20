@@ -16,6 +16,7 @@ interface Props {
   playerId: string;
   locationSets: LocationSetInfo[];
   onUpdateSettings: (patch: Partial<RoomSettings>) => Promise<SettingsOutcome>;
+  onAddPack: (packId: string, ownerToken: string) => Promise<SettingsOutcome>;
   onStartRound: () => Promise<GameOutcome>;
   onLeave: () => void;
 }
@@ -27,6 +28,7 @@ export function LobbyScreen({
   playerId,
   locationSets,
   onUpdateSettings,
+  onAddPack,
   onStartRound,
   onLeave,
 }: Props) {
@@ -119,8 +121,10 @@ export function LobbyScreen({
       <SettingsPanel
         settings={room.settings}
         locationSets={locationSets}
+        customSets={room.customSets}
         isHost={isHost}
         onUpdate={onUpdateSettings}
+        onAddPack={onAddPack}
       />
 
       {/* Always within thumb reach: the host doesn't have to scroll past the QR and settings. */}

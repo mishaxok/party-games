@@ -2,26 +2,8 @@
 // A platform thing, not only the Spy's: other games will use the same packs.
 // One schema for both sides: the web client checks for convenience, the server checks for real.
 import { z } from 'zod';
+import { PACK_LANGS, PACK_LIMITS } from './packLimits.js';
 
-export const PACK_LIMITS = {
-  titleMax: 50,
-  /** An item: a location or a word. Categories and roles have the same limit. */
-  itemMax: 40,
-  rolesMin: 1,
-  rolesMax: 10,
-  itemsMin: 5,
-  itemsMax: 200,
-  packsPerOwner: 50,
-  /** Creating, changing and deleting packs from one IP address: this many per window. */
-  changesPerIp: 30,
-  changesWindowMinutes: 10,
-} as const;
-
-export const PACK_TYPES = ['locations', 'words'] as const;
-export type PackType = (typeof PACK_TYPES)[number];
-
-export const PACK_LANGS = ['ru', 'uk', 'en'] as const;
-export type PackLang = (typeof PACK_LANGS)[number];
 
 /**
  * The key two texts are compared by: case, extra spaces and ё/е don't make them different.
@@ -136,8 +118,6 @@ export interface PackIssue {
 // ---- HTTP API: /api/packs (server/src/packs/http.ts) ----
 // The owner is whoever holds the secret token (header "Authorization: Bearer <token>").
 // The first pack created without a token gets a new one: keep it, it is the only key.
-
-export const PACKS_API = '/api/packs';
 
 export type PackApiErrorCode =
   | 'INVALID' // the schema said no: see `issues`

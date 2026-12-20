@@ -1,7 +1,7 @@
 // Pure round logic: dealing the cards, voting, the spy's guess and results.
 import { MIN_PLAYERS, type GameErrorCode, type RoundOutcome, type RoundResult } from '@party/shared';
 import type { LocationCatalog } from './content.js';
-import { votesNeeded, type Room, type Round } from './rooms.js';
+import { roomCatalog, votesNeeded, type Room, type Round } from './rooms.js';
 
 export type GameOutcome = { ok: true; room: Room } | { ok: false; error: GameErrorCode };
 
@@ -57,7 +57,9 @@ export function startRound(
   if (room.players.length < MIN_PLAYERS) return { ok: false, error: 'NOT_ENOUGH_PLAYERS' };
 
   const chosen = new Set(room.settings.locationSetIds);
-  const candidates = catalog.sets.filter((set) => chosen.has(set.id)).flatMap((set) => set.locations);
+  const candidates = roomCatalog(room, catalog)
+    .sets.filter((set) => chosen.has(set.id))
+    .flatMap((set) => set.locations);
   const location = pick(candidates, random);
 
   const spyId = pick(room.players, random).id;
@@ -72,7 +74,8 @@ export function startRound(
     location: location.name,
     spyId,
     roles: dealRoles(civilianIds, location.roles, random),
-    locations: candidates.map((l) => l.name).sort((a, b) => a.localeCompare(b, 'ru')),
+    // A player's pack may repeat a built-in name ("Пляж"): the spy's list shows it once.
+    locations: [...new Set(candidates.map((l) => l.name))].sort((a, b) => a.localeCompare(b, 'ru')),
     votes: {},
   };
   return { ok: true, room: { ...room, round, result: null, roundNumber: room.roundNumber + 1 } };

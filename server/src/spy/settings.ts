@@ -1,13 +1,14 @@
 // Pure room-settings logic: defaults, validation of untrusted input, host-only updates.
 import {
   DEFAULT_ROUND_MINUTES,
+  MAX_CUSTOM_SETS,
   ROUND_MINUTES_OPTIONS,
   type RoomSettings,
   type RoundMinutes,
   type SettingsErrorCode,
 } from '@party/shared';
-import type { LocationCatalog } from './content.js';
-import type { Room } from './rooms.js';
+import type { LocationCatalog, LocationSet } from './content.js';
+import { roomCatalog, type Room } from './rooms.js';
 
 export type UpdateSettingsOutcome = { ok: true; room: Room } | { ok: false; error: SettingsErrorCode };
 
@@ -59,7 +60,26 @@ export function updateSettings(
 ): UpdateSettingsOutcome {
   if (room.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
   if (room.round) return { ok: false, error: 'GAME_IN_PROGRESS' };
-  const valid = parseSettingsPatch(patch, catalog);
+  const valid = parseSettingsPatch(patch, roomCatalog(room, catalog));
   if (!valid) return { ok: false, error: 'INVALID_SETTINGS' };
   return { ok: true, room: { ...room, settings: { ...room.settings, ...valid } } };
+}
+
+/**
+ * Host only, in the lobby: brings a copy of one of the host's own packs into the room and
+ * chooses it. (Checking that the pack really is the host's is the socket's job: it has the token.)
+ * Adding a pack that is already here takes its fresh copy.
+ */
+export function addCustomSet(room: Room, playerId: string, set: LocationSet): UpdateSettingsOutcome {
+  if (room.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
+  if (room.round) return { ok: false, error: 'GAME_IN_PROGRESS' };
+  const known = room.customSets.some((s) => s.id === set.id);
+  if (!known && room.customSets.length >= MAX_CUSTOM_SETS) return { ok: false, error: 'TOO_MANY_PACKS' };
+
+  // A fresh copy keeps its place; a new pack goes last.
+  const customSets = known ? room.customSets.map((s) => (s.id === set.id ? set : s)) : [...room.customSets, set];
+  const ids = room.settings.locationSetIds.includes(set.id)
+    ? room.settings.locationSetIds
+    : [...room.settings.locationSetIds, set.id];
+  return { ok: true, room: { ...room, customSets, settings: { ...room.settings, locationSetIds: ids } } };
 }

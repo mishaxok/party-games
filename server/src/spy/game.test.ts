@@ -12,7 +12,7 @@ import {
   startRound,
 } from './game.js';
 import { addPlayer, createRoom, phaseOf, removePlayer, type Room } from './rooms.js';
-import { defaultSettings } from './settings.js';
+import { addCustomSet, defaultSettings, updateSettings } from './settings.js';
 
 function lobbyWith(count: number, settings = defaultSettings(testCatalog)): Room {
   let room = createRoom('ABCD', player('p0', 'P0'), settings);
@@ -312,5 +312,43 @@ describe('after the results', () => {
   it('only the host goes back to the lobby, and only from the results', () => {
     expect(backToLobby(results(), 'p2')).toEqual({ ok: false, error: 'NOT_HOST' });
     expect(backToLobby(playing(), 'p0')).toEqual({ ok: false, error: 'NO_RESULTS' });
+  });
+});
+
+describe("startRound with a host's own pack", () => {
+  function withOwnPack(roles: string[], only = true): Room {
+    const added = addCustomSet(lobbyWith(5), 'p0', {
+      id: 'mine',
+      name: 'Мой пак',
+      locations: [
+        { name: 'Чердак', roles },
+        { name: 'A1', roles }, // the same name as a built-in location
+      ],
+    });
+    if (!added.ok) throw new Error(added.error);
+    if (!only) return added.room;
+    const chosen = updateSettings(added.room, 'p0', { locationSetIds: ['mine'] }, testCatalog);
+    if (!chosen.ok) throw new Error(chosen.error);
+    return chosen.room;
+  }
+
+  it('deals a location from the chosen own pack, repeating its roles if needed', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const result = startRound(withOwnPack(['Призрак', 'Кот']), 'p0', testCatalog, NOW, seeded(seed));
+      if (!result.ok) throw new Error(result.error);
+      const round = result.room.round!;
+      expect(['Чердак', 'A1']).toContain(round.location);
+      // 4 civilians, 2 roles: each role twice.
+      expect(Object.values(round.roles).sort()).toEqual(['Кот', 'Кот', 'Призрак', 'Призрак']);
+      expect(round.locations).toEqual(['Чердак', 'A1']);
+    }
+  });
+
+  it("lists a name shared with a built-in location once in the spy's list", () => {
+    const result = startRound(withOwnPack(['Призрак'], false), 'p0', testCatalog, NOW, seeded());
+    if (!result.ok) throw new Error(result.error);
+    const names = result.room.round!.locations;
+    expect(names.filter((n) => n === 'A1')).toHaveLength(1);
+    expect(names).toEqual(['Чердак', 'A1', 'A2', 'B1', 'G1']);
   });
 });

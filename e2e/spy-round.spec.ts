@@ -1,72 +1,9 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { openPhone, peekCard, readRules, rules, skipRules, typeName, type Phone, type SeenCard } from './phones';
 
 // Four friends, four phones: every player gets their own browser context
 // (separate localStorage and cookies), just like separate devices.
 const NAMES = ['Миша', 'Аня', 'Олег', 'Катя'];
-
-interface Phone {
-  name: string;
-  page: Page;
-  /** Every Socket.IO frame the server sent to this phone. */
-  frames: string[];
-}
-
-type SeenCard = { isSpy: true } | { isSpy: false; location: string; role: string };
-
-async function openPhone(browser: Browser, name: string): Promise<Phone> {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  const frames: string[] = [];
-  page.on('websocket', (ws) => {
-    ws.on('framereceived', ({ payload }) => frames.push(String(payload)));
-  });
-  // Voting asks "are you sure?": say yes like a player would.
-  page.on('dialog', (dialog) => void dialog.accept());
-  return { name, page, frames };
-}
-
-const rules = (page: Page) => page.getByRole('dialog', { name: 'Как играть' });
-
-/** A first visit opens the rules by themselves; read them to the end and close. */
-async function readRules(page: Page) {
-  await expect(rules(page)).toBeVisible();
-  while (await page.getByRole('button', { name: 'Дальше' }).isVisible()) {
-    await page.getByRole('button', { name: 'Дальше' }).click();
-  }
-  await page.getByRole('button', { name: 'Понятно, играем!' }).click();
-  await expect(rules(page)).toBeHidden();
-}
-
-/** Close the rules right away with ✕. */
-async function skipRules(page: Page) {
-  await expect(rules(page)).toBeVisible();
-  await page.getByRole('button', { name: 'Закрыть' }).click();
-  await expect(rules(page)).toBeHidden();
-}
-
-async function typeName(page: Page, name: string) {
-  await page.getByLabel('Твоё имя').fill(name);
-}
-
-/** Holds a finger on the card, reads it, lets go. */
-async function peekCard(page: Page): Promise<SeenCard> {
-  const card = page.getByRole('button', { name: /Твоя карточка/ });
-  await card.hover();
-  await page.mouse.down();
-  const content = page.locator('.reveal-content');
-  await expect(content).toBeVisible();
-  const spy = await content.getByText('Ты шпион').count();
-  const seen: SeenCard = spy
-    ? { isSpy: true }
-    : {
-        isSpy: false,
-        location: (await content.locator('.card-title').innerText()).trim(),
-        role: (await content.locator('.card-role').innerText()).trim(),
-      };
-  await page.mouse.up();
-  await expect(content).toBeHidden(); // let go = the card is covered again
-  return seen;
-}
 
 test('four players play a full round: civilians catch the spy', async ({ browser }) => {
   const phones = await Promise.all(NAMES.map((name) => openPhone(browser, name)));

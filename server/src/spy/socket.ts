@@ -30,9 +30,10 @@ import {
   type Room,
 } from './rooms.js';
 import { silentLogger, type Logger } from '../logger.js';
-import { toLocationSetInfo, type LocationCatalog } from './content.js';
+import type { PackStore } from '../packs/store.js';
+import { locationCatalog, toLocationSetInfo, type LocationCatalog } from './content.js';
 import { backToLobby, castVote, endRound, guessLocation, resolveVotes, startRound } from './game.js';
-import { defaultSettings, updateSettings } from './settings.js';
+import { addCustomSet, defaultSettings, updateSettings } from './settings.js';
 
 /** What the server remembers about each connection. */
 interface SpySocketData {
@@ -48,6 +49,8 @@ export interface SpyOptions {
   reconnectGraceMs?: number;
   /** Room and round events (codes and counts only, never names). Silent by default. */
   log?: Logger;
+  /** Where hosts' own packs are looked up (room:addPack). Without it, only built-in sets. */
+  packs?: PackStore;
 }
 
 /** Clients are not trusted: payloads may be anything. */
@@ -256,6 +259,20 @@ export function registerSpy(
     socket.on('room:updateSettings', (patch, ack) => {
       if (typeof ack !== 'function') return;
       ack(applyToRoom(socket, (room, playerId) => updateSettings(room, playerId, patch, catalog)));
+    });
+
+    socket.on('room:addPack', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const packId = asString(payload?.packId);
+      const ownerToken = asString(payload?.ownerToken);
+      // Only the owner's token finds the pack: knowing its id is not enough.
+      const pack = ownerToken ? options.packs?.listOwned(ownerToken).find((p) => p.id === packId) : undefined;
+      if (!pack) return ack({ ok: false, error: 'PACK_NOT_FOUND' });
+      if (pack.type !== 'locations') return ack({ ok: false, error: 'WRONG_PACK_TYPE' });
+      const [set] = locationCatalog([pack]).sets;
+      const result = applyToRoom(socket, (room, playerId) => addCustomSet(room, playerId, set!));
+      if (result.ok) log.info({ room: socket.data.roomCode, locations: set!.locations.length }, 'pack added to room');
+      ack(result);
     });
 
     socket.on('game:start', (ack) => {

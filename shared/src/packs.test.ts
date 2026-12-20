@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkPack, PACK_LIMITS, textKey } from './packs.js';
+import { PACK_LIMITS } from './packLimits.js';
+import { checkPack, textKey } from './packs.js';
 
 const text = (length: number, letter = 'я') => letter.repeat(length);
 
