@@ -683,3 +683,66 @@ button.danger {
   background: var(--danger);
   color: #fff;
 }
+
+/* ---- pack editor ---- */
+.segmented.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.preview h3,
+.preview h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.preview h4 {
+  font-size: 0.95rem;
+  opacity: 0.8;
+}
+
+.preview ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.preview li {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+}
+
+.preview li.bad {
+  color: var(--danger);
+}
+
+.preview-line {
+  flex: none;
+  min-width: 2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.5;
+}
+
+.notes {
+  margin: 0;
+  padding-left: 20px;
+}
+
+button.quiet-danger {
+  align-self: center;
+  min-height: 40px;
+  border: none;
+  color: var(--danger);
+  font-size: 0.95rem;
+}

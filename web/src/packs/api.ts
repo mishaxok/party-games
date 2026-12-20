@@ -81,6 +81,11 @@ export async function createPack(pack: PackInput): Promise<Pack> {
   return result.pack;
 }
 
+/** Changes one of your packs (its id stays the same). */
+export async function updatePack(id: string, pack: PackInput): Promise<Pack> {
+  return ((await request('PUT', `/${encodeURIComponent(id)}`, pack)) as PackResponse).pack;
+}
+
 export async function deletePack(id: string): Promise<void> {
   await request('DELETE', `/${encodeURIComponent(id)}`);
 }

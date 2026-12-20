@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { PACK_LIMITS, packToText, type Pack } from '@party/shared';
 import { plural } from '../spy/plural';
 import { deletePack, listPacks, PackRequestError } from './api';
-import { NewPackForm } from './NewPackForm';
+import { PackEditor } from './PackEditor';
 
 const TYPE_TEXT = { locations: 'Локации', words: 'Слова' } as const;
 
@@ -10,7 +10,8 @@ const TYPE_TEXT = { locations: 'Локации', words: 'Слова' } as const;
 export function PacksApp() {
   const [packs, setPacks] = useState<Pack[] | null>(null);
   const [error, setError] = useState('');
-  const [creating, setCreating] = useState(false);
+  /** What the editor is open for: a new pack, or one of the list (edited in its place). */
+  const [editing, setEditing] = useState<'new' | string | null>(null);
   /** The pack waiting for "yes, delete". */
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -68,74 +69,125 @@ export function PacksApp() {
       </a>
       <h1>Мои паки</h1>
       <p className="muted small">
-        Свои наборы локаций и слов для игр. Они привязаны к этому браузеру: если очистить данные сайта,
-        доступ к ним пропадёт. Важные паки сохрани через «Скопировать».
+        Свои наборы локаций и слов для игр. Они привязаны к этому браузеру: если очистить данные сайта, доступ
+        к ним пропадёт. Важные паки сохрани через «Скопировать».
       </p>
 
       {error && <p className="error">{error}</p>}
 
-      {creating ? (
-        <NewPackForm
-          onCreated={(pack) => {
+      {editing === 'new' ? (
+        <PackEditor
+          onSaved={(pack) => {
             setPacks((list) => [...(list ?? []), pack]);
-            setCreating(false);
+            setEditing(null);
           }}
-          onCancel={() => setCreating(false)}
+          onClose={() => setEditing(null)}
         />
       ) : (
-        <button type="button" className="primary" disabled={packs === null || full} onClick={() => setCreating(true)}>
+        <button
+          type="button"
+          className="primary"
+          disabled={packs === null || full || editing !== null}
+          onClick={() => setEditing('new')}
+        >
           Новый пак
         </button>
       )}
-      {full && <p className="hint muted">Это максимум — {PACK_LIMITS.packsPerOwner} паков. Удали ненужный, чтобы добавить новый.</p>}
+      {full && (
+        <p className="hint muted">
+          Это максимум — {PACK_LIMITS.packsPerOwner} паков. Удали ненужный, чтобы добавить новый.
+        </p>
+      )}
 
       {packs === null ? (
         <p className="muted hint">Загружаем…</p>
       ) : packs.length === 0 ? (
-        !creating && <p className="muted hint">Паков пока нет. Создай первый — или вставь текст пака, которым поделился друг.</p>
+        editing === null && (
+          <p className="muted hint">
+            Паков пока нет. Создай первый — или вставь текст пака, которым поделился друг.
+          </p>
+        )
       ) : (
         <ul className="pack-list" aria-label="Мои паки">
-          {packs.map((pack) => (
-            <li key={pack.id} className="card pack-item">
-              <div>
-                <h2>{pack.title}</h2>
-                <p className="muted small">
-                  {TYPE_TEXT[pack.type]} · {pack.items.length}{' '}
-                  {plural(pack.items.length, pack.type === 'locations' ? ['локация', 'локации', 'локаций'] : ['слово', 'слова', 'слов'])}
-                </p>
-              </div>
+          {packs.map((pack) =>
+            editing === pack.id ? (
+              <li key={pack.id}>
+                <PackEditor
+                  pack={pack}
+                  onSaved={(saved) => {
+                    setPacks((list) => list?.map((p) => (p.id === saved.id ? saved : p)) ?? null);
+                    setEditing(null);
+                  }}
+                  onClose={() => setEditing(null)}
+                />
+              </li>
+            ) : (
+              <li key={pack.id} className="card pack-item">
+                <div>
+                  <h2>{pack.title}</h2>
+                  <p className="muted small">
+                    {TYPE_TEXT[pack.type]} · {pack.items.length}{' '}
+                    {plural(
+                      pack.items.length,
+                      pack.type === 'locations'
+                        ? ['локация', 'локации', 'локаций']
+                        : ['слово', 'слова', 'слов'],
+                    )}
+                  </p>
+                </div>
 
-              {confirmingId === pack.id ? (
-                <div className="confirm" role="group" aria-label="Подтверждение удаления">
-                  <p>Удалить «{pack.title}»? Вернуть его не получится.</p>
-                  <div className="row">
-                    <button type="button" onClick={() => setConfirmingId(null)} disabled={busyId === pack.id}>
-                      Отмена
-                    </button>
-                    <button type="button" className="danger" onClick={() => void remove(pack)} disabled={busyId === pack.id}>
-                      Да, удалить
-                    </button>
+                {confirmingId === pack.id ? (
+                  <div className="confirm" role="group" aria-label="Подтверждение удаления">
+                    <p>Удалить «{pack.title}»? Вернуть его не получится.</p>
+                    <div className="row">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingId(null)}
+                        disabled={busyId === pack.id}
+                      >
+                        Отмена
+                      </button>
+                      <button
+                        type="button"
+                        className="danger"
+                        onClick={() => void remove(pack)}
+                        disabled={busyId === pack.id}
+                      >
+                        Да, удалить
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <div className="row">
-                  <button type="button" onClick={() => void copy(pack)}>
-                    {copiedId === pack.id ? 'Скопировано' : 'Скопировать'}
-                  </button>
-                  <button type="button" onClick={() => setConfirmingId(pack.id)}>
-                    Удалить
-                  </button>
-                </div>
-              )}
+                ) : (
+                  <>
+                    <div className="row">
+                      <button type="button" onClick={() => setEditing(pack.id)} disabled={editing !== null}>
+                        Изменить
+                      </button>
+                      <button type="button" onClick={() => void copy(pack)}>
+                        {copiedId === pack.id ? 'Скопировано' : 'Скопировать'}
+                      </button>
+                    </div>
+                    <button type="button" className="quiet-danger" onClick={() => setConfirmingId(pack.id)}>
+                      Удалить пак
+                    </button>
+                  </>
+                )}
 
-              {manualCopy?.id === pack.id && (
-                <label className="field">
-                  <span>Скопируй текст вручную</span>
-                  <textarea className="pack-text" readOnly rows={8} value={manualCopy.text} onFocus={(e) => e.target.select()} />
-                </label>
-              )}
-            </li>
-          ))}
+                {manualCopy?.id === pack.id && (
+                  <label className="field">
+                    <span>Скопируй текст вручную</span>
+                    <textarea
+                      className="pack-text"
+                      readOnly
+                      rows={8}
+                      value={manualCopy.text}
+                      onFocus={(e) => e.target.select()}
+                    />
+                  </label>
+                )}
+              </li>
+            ),
+          )}
         </ul>
       )}
     </main>
