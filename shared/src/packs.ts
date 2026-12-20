@@ -131,6 +131,8 @@ export type PackApiErrorCode =
 export interface PackApiError {
   error: PackApiErrorCode;
   issues?: PackIssue[];
+  /** RATE_LIMITED: seconds until changes are allowed again (also in the Retry-After header). */
+  retryAfter?: number;
 }
 
 /** GET /api/packs */

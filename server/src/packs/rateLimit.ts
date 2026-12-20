@@ -2,8 +2,11 @@
 // for 30 changes per 10 minutes the worst case (60 at a window edge) is still harmless.
 
 export interface RateLimiter {
-  /** Counts one action for the key; false if the key has used up its window. */
-  take(key: string): boolean;
+  /**
+   * Counts one action for the key. 0 means allowed; otherwise the key has used up its window
+   * and this many milliseconds are left until a new one starts.
+   */
+  take(key: string): number;
 }
 
 export function createRateLimiter(options: {
@@ -25,11 +28,11 @@ export function createRateLimiter(options: {
       const window = windows.get(key);
       if (!window || time - window.start >= options.windowMs) {
         windows.set(key, { start: time, count: 1 });
-        return true;
+        return 0;
       }
-      if (window.count >= options.limit) return false;
+      if (window.count >= options.limit) return window.start + options.windowMs - time;
       window.count++;
-      return true;
+      return 0;
     },
   };
 }

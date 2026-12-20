@@ -11,6 +11,7 @@ import {
   type PackListResponse,
   type PackResponse,
 } from '@party/shared';
+import { plural } from '../spy/plural';
 
 const TOKEN_KEY = 'packs:ownerToken';
 
@@ -27,19 +28,26 @@ export const PACK_ERROR_TEXT: Record<PackApiErrorCode | 'NETWORK', string> = {
   TOO_MANY_PACKS: `Можно хранить не больше ${PACK_LIMITS.packsPerOwner} паков — удали ненужный`,
   NOT_FOUND: 'Пак не найден — возможно, его уже удалили',
   UNAUTHORIZED: 'Ключ к твоим пакам в этом браузере повреждён',
-  RATE_LIMITED: `Слишком много изменений подряд — подожди ${PACK_LIMITS.changesWindowMinutes} минут`,
+  RATE_LIMITED: `Слишком много изменений подряд — подожди до ${PACK_LIMITS.changesWindowMinutes} минут`,
   BAD_REQUEST: 'Что-то пошло не так — попробуй ещё раз',
   TOO_LARGE: 'Пак слишком большой',
   NETWORK: 'Нет связи с сервером — попробуй ещё раз',
 };
+
+/** RATE_LIMITED with the server's "try again in N seconds": say it in whole minutes. */
+function rateLimitedText(retryAfter: number): string {
+  const minutes = Math.max(1, Math.ceil(retryAfter / 60));
+  return `Слишком много изменений подряд — попробуй через ${minutes} ${plural(minutes, ['минуту', 'минуты', 'минут'])}`;
+}
 
 /** A failed request, with a text ready to show and, for INVALID, the problems. */
 export class PackRequestError extends Error {
   constructor(
     readonly code: PackApiErrorCode | 'NETWORK',
     readonly issues: PackIssue[] = [],
+    retryAfter?: number,
   ) {
-    super(PACK_ERROR_TEXT[code]);
+    super(code === 'RATE_LIMITED' && retryAfter ? rateLimitedText(retryAfter) : PACK_ERROR_TEXT[code]);
   }
 }
 
@@ -63,7 +71,7 @@ async function request(method: string, path: string, body?: unknown): Promise<un
   const data = (await res.json().catch(() => null)) as unknown;
   if (!res.ok) {
     const error = data as PackApiError | null;
-    throw new PackRequestError(error?.error ?? 'BAD_REQUEST', error?.issues);
+    throw new PackRequestError(error?.error ?? 'BAD_REQUEST', error?.issues, error?.retryAfter);
   }
   return data;
 }

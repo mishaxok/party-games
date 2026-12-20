@@ -87,12 +87,15 @@ export function createPacksApi(
       res.setHeader('Allow', id === null ? 'GET, POST' : 'GET, PUT, DELETE');
       return fail(405, 'BAD_REQUEST');
     }
-    // Behind Cloudflare (the only way in) the real address is in CF-Connecting-IP.
+    // Behind Cloudflare (the only way in: the container publishes no ports) the real address is
+    // in CF-Connecting-IP; without it (dev, tests) it is the socket's address.
     const ip = String(req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress ?? 'unknown');
-    if (!limiter.take(ip)) {
+    const waitMs = limiter.take(ip);
+    if (waitMs > 0) {
       log.warn('pack changes rate limited');
-      res.setHeader('Retry-After', String(PACK_LIMITS.changesWindowMinutes * 60));
-      return fail(429, 'RATE_LIMITED');
+      const retryAfter = Math.ceil(waitMs / 1000);
+      res.setHeader('Retry-After', String(retryAfter));
+      return send(429, { error: 'RATE_LIMITED', retryAfter } satisfies PackApiError);
     }
 
     if (method === 'DELETE') {

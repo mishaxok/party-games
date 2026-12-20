@@ -209,14 +209,15 @@ describe('/api/packs rate limit', () => {
       });
     try {
       for (let i = 0; i < 3; i++) expect((await post('1.1.1.1')).status).toBe(201);
+      time += 4 * 60_000 + 30_000; // the window started 4.5 minutes ago: 5.5 minutes left
       const limited = await post('1.1.1.1');
       expect(limited.status).toBe(429);
-      expect(await limited.json()).toEqual({ error: 'RATE_LIMITED' });
-      expect(limited.headers.get('retry-after')).toBe('600');
+      expect(await limited.json()).toEqual({ error: 'RATE_LIMITED', retryAfter: 330 });
+      expect(limited.headers.get('retry-after')).toBe('330');
       // Another address, reading, and a new window are fine.
       expect((await post('2.2.2.2')).status).toBe(201);
       expect((await fetch(url, { headers: { 'cf-connecting-ip': '1.1.1.1' } })).status).toBe(200);
-      time += 10 * 60_000;
+      time += 6 * 60_000;
       expect((await post('1.1.1.1')).status).toBe(201);
     } finally {
       await new Promise((resolve) => server.close(resolve));
