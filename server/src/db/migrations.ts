@@ -64,4 +64,83 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX companies_by_owner ON companies (owner_token_hash, created_at);
     `,
   },
+  {
+    version: 4,
+    name: 'round statistics',
+    // Finished rounds of companies, for their statistics page (SPEC 4). Rounds of ordinary rooms
+    // and aborted rounds are not kept. Every table hangs off companies ON DELETE CASCADE:
+    // deleting a company deletes all of it (test "the real schema" in companies/store.test.ts).
+    //
+    // A player of a company is a name, case ignored (playerKey in stats/players.ts): "Миша"
+    // today and "миша" next week are the same player. Player ids of rooms live one session only.
+    sql: `
+      CREATE TABLE company_players (
+        id           INTEGER PRIMARY KEY,
+        company_code TEXT NOT NULL REFERENCES companies (code) ON DELETE CASCADE,
+        name         TEXT NOT NULL, -- as last written
+        name_key     TEXT NOT NULL, -- playerKey(name): who this is
+        UNIQUE (company_code, name_key)
+      ) STRICT;
+
+      CREATE TABLE rounds (
+        id           INTEGER PRIMARY KEY,
+        company_code TEXT NOT NULL REFERENCES companies (code) ON DELETE CASCADE,
+        mode         TEXT NOT NULL CHECK (mode IN ('locations', 'words')),
+        difficulty   TEXT NOT NULL CHECK (difficulty IN ('easy', 'normal', 'hard')),
+        online       INTEGER NOT NULL CHECK (online IN (0, 1)),
+        item         TEXT NOT NULL, -- the location, or the word
+        category     TEXT NOT NULL, -- its ## category, or its pack's title
+        spy_id       INTEGER NOT NULL REFERENCES company_players (id) ON DELETE CASCADE,
+        started_at   TEXT NOT NULL, -- ISO 8601, UTC
+        ended_at     TEXT NOT NULL,
+        duration_ms  INTEGER NOT NULL CHECK (duration_ms >= 0), -- how long it really took
+        winner       TEXT NOT NULL CHECK (winner IN ('spy', 'civilians')),
+        outcome      TEXT NOT NULL CHECK (outcome IN
+                       ('spy-caught', 'wrong-accusation', 'spy-guessed', 'spy-missed', 'no-decision')),
+        spy_guess    TEXT, -- what the spy named; NULL if the spy didn't guess
+        CHECK ((spy_guess IS NOT NULL) = (outcome IN ('spy-guessed', 'spy-missed')))
+      ) STRICT;
+      CREATE INDEX rounds_by_company ON rounds (company_code, ended_at);
+
+      -- The packs the round was dealt from. Titles are copied: a pack may change or go later.
+      CREATE TABLE round_packs (
+        round_id INTEGER NOT NULL REFERENCES rounds (id) ON DELETE CASCADE,
+        pack_id  TEXT NOT NULL,
+        title    TEXT NOT NULL,
+        PRIMARY KEY (round_id, pack_id)
+      ) STRICT;
+
+      -- Everyone who played the round, the spy too. Role: a civilian's role in the location
+      -- (NULL for the spy and in words mode).
+      CREATE TABLE round_players (
+        round_id  INTEGER NOT NULL REFERENCES rounds (id) ON DELETE CASCADE,
+        player_id INTEGER NOT NULL REFERENCES company_players (id) ON DELETE CASCADE,
+        role      TEXT,
+        PRIMARY KEY (round_id, player_id)
+      ) STRICT;
+      CREATE INDEX round_players_by_player ON round_players (player_id);
+
+      -- Final votes: who stood against whom when the round ended. No row: didn't vote.
+      CREATE TABLE votes (
+        round_id   INTEGER NOT NULL REFERENCES rounds (id) ON DELETE CASCADE,
+        voter_id   INTEGER NOT NULL REFERENCES company_players (id) ON DELETE CASCADE,
+        suspect_id INTEGER NOT NULL REFERENCES company_players (id) ON DELETE CASCADE,
+        PRIMARY KEY (round_id, voter_id),
+        CHECK (voter_id <> suspect_id)
+      ) STRICT;
+      CREATE INDEX votes_by_suspect ON votes (suspect_id);
+
+      -- Who asked whom, in order. No texts: online questions and answers are never stored.
+      CREATE TABLE turns (
+        round_id  INTEGER NOT NULL REFERENCES rounds (id) ON DELETE CASCADE,
+        seq       INTEGER NOT NULL, -- 1, 2, 3… within the round
+        asker_id  INTEGER NOT NULL REFERENCES company_players (id) ON DELETE CASCADE,
+        target_id INTEGER NOT NULL REFERENCES company_players (id) ON DELETE CASCADE,
+        at_ms     INTEGER NOT NULL CHECK (at_ms >= 0), -- since the round started
+        PRIMARY KEY (round_id, seq),
+        CHECK (asker_id <> target_id)
+      ) STRICT;
+      CREATE INDEX turns_by_target ON turns (target_id);
+    `,
+  },
 ];
