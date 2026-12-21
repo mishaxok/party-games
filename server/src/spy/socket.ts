@@ -24,12 +24,15 @@ import {
   normalizeName,
   normalizeRoomCode,
   phaseOf,
+  pinRoom,
   removePlayer,
   setConnected,
   toRoomView,
   type Room,
 } from './rooms.js';
+import type { CompanyStore } from '../companies/store.js';
 import { silentLogger, type Logger } from '../logger.js';
+import { hashOwnerToken, isOwnerToken, newOwnerToken } from '../owner.js';
 import type { PackStore } from '../packs/store.js';
 import { toLocationSet, toLocationSetInfo, toWordSet, toWordSetInfo, type SpyCatalog } from './content.js';
 import {
@@ -63,6 +66,11 @@ export interface SpyOptions {
   packs?: PackStore;
 }
 
+/** Does the token (as the client sent it: anything) belong to the company's owner? */
+function isOwner(company: { ownerTokenHash: string } | null | undefined, token: unknown): boolean {
+  return !!company && isOwnerToken(token) && hashOwnerToken(token) === company.ownerTokenHash;
+}
+
 /** Clients are not trusted: payloads may be anything. */
 function asString(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -86,6 +94,8 @@ export interface SpyGame extends SpyStats {
 export function registerSpy(
   io: Server,
   catalog: SpyCatalog,
+  /** Pinned rooms (room:pin); their codes are never given to new rooms. */
+  companies: CompanyStore,
   options: SpyOptions = {},
 ): SpyGame {
   const nsp = io.of(SPY_NAMESPACE) as unknown as SpyNamespace;
@@ -123,7 +133,7 @@ export function registerSpy(
   function logChange(before: Room | undefined, after: Room): void {
     const room = after.code;
     if (!before) {
-      log.info({ room }, 'room created');
+      log.info({ room, company: after.company !== null }, 'room created');
       return;
     }
     const from = phaseOf(before);
@@ -231,7 +241,8 @@ export function registerSpy(
 
       leave(socket);
       const host = newPlayer(randomUUID(), name, randomUUID());
-      const code = generateRoomCode((c) => rooms.has(c));
+      // A company's code stays theirs even while its room is closed.
+      const code = generateRoomCode((c) => rooms.has(c) || companies.get(c) !== undefined);
       const room = createRoom(code, host, defaultSettings(catalog));
       attach(socket, code, host.id);
       save(room);
@@ -246,11 +257,25 @@ export function registerSpy(
       if (!isValidRoomCode(code)) return ack({ ok: false, error: 'INVALID_CODE' });
 
       leave(socket);
-      const room = rooms.get(code);
-      if (!room) return ack({ ok: false, error: 'ROOM_NOT_FOUND' });
-
       const player = newPlayer(randomUUID(), name, randomUUID());
-      const result = addPlayer(room, player);
+      const room = rooms.get(code);
+      if (!room) {
+        // Nobody in a company's room: it opens again, and whoever comes first is the host.
+        const company = companies.get(code);
+        if (!company) return ack({ ok: false, error: 'ROOM_NOT_FOUND' });
+        const opened = createRoom(
+          code,
+          player,
+          defaultSettings(catalog),
+          { name: company.name, ownerTokenHash: company.ownerTokenHash },
+          isOwner(company, payload?.ownerToken),
+        );
+        attach(socket, code, player.id);
+        save(opened);
+        return ack(entered(opened, player.id));
+      }
+
+      const result = addPlayer(room, player, isOwner(room.company, payload?.ownerToken));
       if (!result.ok) return ack(result);
       attach(socket, code, player.id);
       save(result.room);
@@ -289,6 +314,24 @@ export function registerSpy(
       const result = applyToRoom(socket, (room, playerId) => addCustomSet(room, playerId, custom));
       if (result.ok) log.info({ room: socket.data.roomCode, type: pack.type, items: pack.items.length }, 'pack added to room');
       ack(result);
+    });
+
+    socket.on('room:pin', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const { roomCode, playerId } = socket.data;
+      const room = roomCode ? rooms.get(roomCode) : undefined;
+      if (!room || !playerId) return ack({ ok: false, error: 'NOT_IN_ROOM' });
+      // The browser's owner token, the same as for its packs; a new one if it has none yet.
+      const ownerToken = isOwnerToken(payload?.ownerToken) ? payload.ownerToken : newOwnerToken();
+      const pinned = pinRoom(room, playerId, asString(payload?.name), hashOwnerToken(ownerToken));
+      if (!pinned.ok) return ack(pinned);
+      const company = pinned.room.company!;
+      const stored = companies.create(ownerToken, room.code, company.name);
+      // CODE_TAKEN can't happen (new rooms never get a company's code), but don't pin twice.
+      if (!stored.ok) return ack({ ok: false, error: stored.error === 'CODE_TAKEN' ? 'ALREADY_PINNED' : stored.error });
+      log.info({ room: room.code }, 'room pinned as a company');
+      save(pinned.room);
+      ack({ ok: true, ownerToken });
     });
 
     socket.on('game:start', (ack) => {

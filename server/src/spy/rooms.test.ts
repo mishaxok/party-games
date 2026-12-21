@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_PLAYERS } from '@party/shared';
+import { MAX_COMPANY_NAME_LENGTH, MAX_PLAYERS } from '@party/shared';
 import {
   addPlayer,
   createRoom,
   generateRoomCode,
   isValidRoomCode,
+  normalizeCompanyName,
   normalizeName,
   normalizeRoomCode,
+  pinRoom,
   findSession,
   removePlayer,
   setConnected,
@@ -249,5 +251,70 @@ describe('toRoomView', () => {
 
   it('never includes the secret tokens', () => {
     expect(JSON.stringify(toRoomView(roomWith(alice, bob), 'a'))).not.toContain('token-');
+  });
+});
+
+describe('companies', () => {
+  const OWNER = 'owner-token-hash';
+  const pinned = (room: Room, by = room.hostId) => {
+    const result = pinRoom(room, by, '  Пятничные  ', OWNER);
+    if (!result.ok) throw new Error(result.error);
+    return result.room;
+  };
+
+  it('cleans the name: spaces, control characters, length', () => {
+    expect(normalizeCompanyName('  Пятничные \n  ребята ')).toBe('Пятничные ребята');
+    expect(normalizeCompanyName(' \t ')).toBeNull();
+    expect(normalizeCompanyName('я'.repeat(MAX_COMPANY_NAME_LENGTH))).not.toBeNull();
+    expect(normalizeCompanyName('я'.repeat(MAX_COMPANY_NAME_LENGTH + 1))).toBeNull();
+  });
+
+  it('the host pins the room and becomes its owner; everyone sees the name, not the hash', () => {
+    const room = pinned(roomWith(alice, bob));
+    expect(room.company).toEqual({ name: 'Пятничные', ownerTokenHash: OWNER });
+    expect(room.ownerId).toBe('a');
+    const view = toRoomView(room, 'b');
+    expect(view.company).toEqual({ name: 'Пятничные' });
+    expect(JSON.stringify(view)).not.toContain(OWNER);
+    expect(toRoomView(roomWith(alice), 'a').company).toBeNull();
+  });
+
+  it('only the host pins, only once, and only with a name', () => {
+    const room = roomWith(alice, bob);
+    expect(pinRoom(room, 'b', 'Пятничные', OWNER)).toEqual({ ok: false, error: 'NOT_HOST' });
+    expect(pinRoom(room, 'a', '   ', OWNER)).toEqual({ ok: false, error: 'INVALID_COMPANY_NAME' });
+    expect(pinRoom(pinned(room), 'a', 'Другие', OWNER)).toEqual({ ok: false, error: 'ALREADY_PINNED' });
+  });
+
+  it('the owner coming in becomes the host', () => {
+    const room = createRoom('ABCD', bob, settings, { name: 'Пятничные', ownerTokenHash: OWNER });
+    expect(room.hostId).toBe('b'); // the first one in, while the owner is away
+    expect(room.ownerId).toBeNull();
+    const joined = addPlayer(room, alice, true);
+    if (!joined.ok) throw new Error(joined.error);
+    expect(joined.room.hostId).toBe('a');
+    expect(joined.room.ownerId).toBe('a');
+  });
+
+  it('the owner opening the room is its host and owner', () => {
+    const room = createRoom('ABCD', alice, settings, { name: 'Пятничные', ownerTokenHash: OWNER }, true);
+    expect(room.hostId).toBe('a');
+    expect(room.ownerId).toBe('a');
+  });
+
+  it('when the owner leaves, the longest-staying player is the host until they come back', () => {
+    const room = removePlayer(pinned(roomWith(alice, bob, carol)), 'a')!;
+    expect(room.hostId).toBe('b');
+    expect(room.ownerId).toBeNull();
+    const back = addPlayer(room, alice, true);
+    if (!back.ok) throw new Error(back.error);
+    expect(back.room.hostId).toBe('a');
+  });
+
+  it('"owner" means nothing in a room that is not a company', () => {
+    const joined = addPlayer(roomWith(alice), bob, true);
+    if (!joined.ok) throw new Error(joined.error);
+    expect(joined.room.hostId).toBe('a');
+    expect(joined.room.ownerId).toBeNull();
   });
 });

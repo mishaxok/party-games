@@ -1,0 +1,148 @@
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import { io as connect, type Socket } from 'socket.io-client';
+import type { EnterRoomResult, RoomView, SpyClientToServerEvents, SpyServerToClientEvents } from '@party/shared';
+import { createApp } from '../app.js';
+import { createCompanyStore, type CompanyStore } from '../companies/store.js';
+import { openDatabase } from '../db/database.js';
+import { testCatalog } from './catalog.fixture.js';
+
+type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;
+
+describe('companies over Socket.IO', () => {
+  let app: ReturnType<typeof createApp>;
+  let companies: CompanyStore;
+  let url: string;
+  const clients: Client[] = [];
+
+  async function start(store?: CompanyStore) {
+    const db = openDatabase(':memory:');
+    companies = store ?? createCompanyStore(db);
+    app = createApp({ db, companies, spyCatalog: testCatalog });
+    await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
+    url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}/spy`;
+  }
+
+  afterEach(async () => {
+    clients.splice(0).forEach((c) => c.disconnect());
+    await app.io.close();
+  });
+
+  function newClient(): Client {
+    const client: Client = connect(url, { transports: ['websocket'], forceNew: true });
+    clients.push(client);
+    return client;
+  }
+
+  function stateWhere(client: Client, matches: (room: RoomView) => boolean): Promise<RoomView> {
+    return new Promise((resolve) => {
+      const listener = (room: RoomView) => {
+        if (!matches(room)) return;
+        client.off('room:state', listener);
+        resolve(room);
+      };
+      client.on('room:state', listener);
+    });
+  }
+
+  function entered(result: EnterRoomResult) {
+    if (!result.ok) throw new Error(result.error);
+    return result;
+  }
+
+  const hostOf = (room: RoomView) => room.players.find((p) => p.isHost)?.name;
+
+  /** Alice creates a room, Bob joins, Alice pins it. */
+  async function pinnedRoom() {
+    const alice = newClient();
+    const { room } = entered(await alice.emitWithAck('room:create', { name: 'Alice' }));
+    const bob = newClient();
+    entered(await bob.emitWithAck('room:join', { code: room.code, name: 'Bob' }));
+    const bobSees = stateWhere(bob, (r) => r.company !== null);
+    const pinned = await alice.emitWithAck('room:pin', { name: ' Пятничные ' });
+    if (!pinned.ok) throw new Error(pinned.error);
+    return { code: room.code, alice, bob, ownerToken: pinned.ownerToken, bobSees };
+  }
+
+  it('the host pins the room: a new owner token, the name for everyone, the code in the database', async () => {
+    await start();
+    const { code, bob, ownerToken, bobSees } = await pinnedRoom();
+    expect(ownerToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect((await bobSees).company).toEqual({ name: 'Пятничные' });
+    expect(companies.get(code)?.name).toBe('Пятничные');
+
+    expect(await bob.emitWithAck('room:pin', { name: 'Другие' })).toEqual({ ok: false, error: 'NOT_HOST' });
+  });
+
+  it('keeps the owner token the browser already has (the one of its packs)', async () => {
+    await start();
+    const alice = newClient();
+    entered(await alice.emitWithAck('room:create', { name: 'Alice' }));
+    const token = 'x'.repeat(43);
+    expect(await alice.emitWithAck('room:pin', { name: 'Пятничные', ownerToken: token })).toEqual({
+      ok: true,
+      ownerToken: token,
+    });
+    expect(await alice.emitWithAck('room:pin', { name: 'Ещё', ownerToken: token })).toEqual({
+      ok: false,
+      error: 'ALREADY_PINNED',
+    });
+  });
+
+  it('refuses a bad name and players outside a room', async () => {
+    await start();
+    const alice = newClient();
+    expect(await alice.emitWithAck('room:pin', { name: 'Пятничные' })).toEqual({ ok: false, error: 'NOT_IN_ROOM' });
+    entered(await alice.emitWithAck('room:create', { name: 'Alice' }));
+    expect(await alice.emitWithAck('room:pin', { name: '  ' })).toEqual({ ok: false, error: 'INVALID_COMPANY_NAME' });
+  });
+
+  it('the code always works: an empty company room opens again, and the owner takes the host role', async () => {
+    await start();
+    const { code, alice, bob, ownerToken } = await pinnedRoom();
+    alice.emit('room:leave');
+    bob.emit('room:leave');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(app.spy.rooms()).toBe(0);
+
+    // Carol comes first: the room opens again with its name, and she is the host for now.
+    const carol = newClient();
+    const opened = entered(await carol.emitWithAck('room:join', { code, name: 'Carol' }));
+    expect(opened.room.company).toEqual({ name: 'Пятничные' });
+    expect(hostOf(opened.room)).toBe('Carol');
+
+    // A wrong token is just a player; the owner's token makes Alice the host.
+    const dave = newClient();
+    const daveIn = entered(await dave.emitWithAck('room:join', { code, name: 'Dave', ownerToken: 'y'.repeat(43) }));
+    expect(hostOf(daveIn.room)).toBe('Carol');
+    const carolSees = stateWhere(carol, (r) => r.players.length === 3);
+    const back = entered(await newClient().emitWithAck('room:join', { code, name: 'Alice', ownerToken }));
+    expect(hostOf(back.room)).toBe('Alice');
+    expect(hostOf(await carolSees)).toBe('Alice');
+  });
+
+  it('the owner opening the empty room is its host', async () => {
+    await start();
+    const { code, alice, bob, ownerToken } = await pinnedRoom();
+    alice.emit('room:leave');
+    bob.emit('room:leave');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const back = entered(await newClient().emitWithAck('room:join', { code, name: 'Alice', ownerToken }));
+    expect(back.room.players).toHaveLength(1);
+    expect(hostOf(back.room)).toBe('Alice');
+  });
+
+  it("a new room never gets a company's code", async () => {
+    // Every code is a company's, except those starting with Z.
+    const taken = { code: '', name: 'Чужие', ownerTokenHash: '', createdAt: '' };
+    await start({
+      get: (code) => (code.startsWith('Z') ? undefined : { ...taken, code }),
+      create: () => ({ ok: false, error: 'CODE_TAKEN' }),
+    });
+    for (let i = 0; i < 5; i++) {
+      const { room } = entered(await newClient().emitWithAck('room:create', { name: 'Alice' }));
+      expect(room.code).toMatch(/^Z/);
+      expect(room.company).toBeNull();
+    }
+  });
+});

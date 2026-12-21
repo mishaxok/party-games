@@ -1,8 +1,9 @@
 // All packs behind one interface: built-in ones (content/packs, read-only) and players' own
 // (the "packs" table). A game asks for a pack by id and doesn't care where it lives.
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { checkPack, PACK_LIMITS, type Pack, type PackInput, type PackIssue } from '@party/shared';
 import type { Database } from '../db/database.js';
+import { hashOwnerToken } from '../owner.js';
 
 export type PackChangeResult =
   | { ok: true; pack: Pack }
@@ -21,11 +22,6 @@ export interface PackStore {
   update(ownerToken: string, id: string, input: unknown): PackChangeResult;
   /** True if the owner had such a pack and it is gone now. */
   remove(ownerToken: string, id: string): boolean;
-}
-
-/** Only this goes to the database: whoever reads the file can't pose as the owner. */
-export function hashOwnerToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
 }
 
 interface PackRow {

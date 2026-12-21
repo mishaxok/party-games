@@ -1,5 +1,5 @@
-// Talking to /api/packs (server/src/packs/http.ts). The owner token lives in localStorage:
-// it is the only key to the player's packs, so it is never sent anywhere else.
+// Talking to /api/packs (server/src/packs/http.ts). The owner token (../owner.ts) is the only
+// key to the player's packs: it goes to our server only.
 import {
   PACK_LIMITS,
   PACKS_API,
@@ -11,17 +11,9 @@ import {
   type PackListResponse,
   type PackResponse,
 } from '@party/shared';
+import { loadOwnerToken, saveOwnerToken } from '../owner';
 import { plural } from '../spy/plural';
 
-const TOKEN_KEY = 'packs:ownerToken';
-
-export function loadOwnerToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-function saveOwnerToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token);
-}
 
 export const PACK_ERROR_TEXT: Record<PackApiErrorCode | 'NETWORK', string> = {
   INVALID: 'Пак не прошёл проверку',

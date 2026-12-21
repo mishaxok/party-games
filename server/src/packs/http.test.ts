@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PACK_LIMITS, type Pack, type PackResponse } from '@party/shared';
 import { openDatabase } from '../db/database.js';
 import { createLogger, silentLogger } from '../logger.js';
-import { createPacksApi, newOwnerToken } from './http.js';
+import { createPacksApi } from './http.js';
 import { createRateLimiter } from './rateLimit.js';
-import { createPackStore, hashOwnerToken } from './store.js';
+import { createPackStore } from './store.js';
+import { hashOwnerToken, newOwnerToken } from '../owner.js';
 
 const words = (title = 'Мои слова') => ({
   type: 'words',

@@ -135,6 +135,18 @@ button:disabled {
   cursor: default;
 }
 
+.company-name {
+  font-size: 1.3rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.company-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .room-code {
   margin-top: -12px;
   font-size: 3.5rem;

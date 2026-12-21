@@ -48,4 +48,20 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX packs_by_owner ON packs (owner_token_hash, created_at);
     `,
   },
+  {
+    version: 3,
+    name: 'companies',
+    // A company is a pinned room of "Spy": its code is permanent, so friends always come back to
+    // it (and later its rounds are counted). The room itself lives in memory while someone is in it.
+    // The owner is whoever holds the token; only its SHA-256 is stored, as for packs.
+    sql: `
+      CREATE TABLE companies (
+        code             TEXT PRIMARY KEY,
+        name             TEXT NOT NULL,
+        owner_token_hash TEXT NOT NULL,
+        created_at       TEXT NOT NULL
+      ) STRICT;
+      CREATE INDEX companies_by_owner ON companies (owner_token_hash, created_at);
+    `,
+  },
 ];

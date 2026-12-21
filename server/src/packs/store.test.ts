@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PACK_LIMITS, type Pack } from '@party/shared';
 import { openDatabase } from '../db/database.js';
-import { createPackStore, hashOwnerToken } from './store.js';
+import { createPackStore } from './store.js';
+import { hashOwnerToken } from '../owner.js';
 
 const builtIn: Pack = {
   id: 'city',

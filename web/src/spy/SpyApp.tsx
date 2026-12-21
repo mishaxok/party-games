@@ -9,7 +9,8 @@ import {
   type SavedSession,
 } from '@party/shared';
 import { gameActions } from './actions';
-import { ROOM_ERROR_TEXT, type SettingsOutcome } from './errors';
+import { loadOwnerToken, saveOwnerToken } from '../owner';
+import { ROOM_ERROR_TEXT, type PinOutcome, type SettingsOutcome } from './errors';
 import { syncClock } from './clock';
 import { GameScreen } from './GameScreen';
 import { HomeScreen } from './HomeScreen';
@@ -160,6 +161,17 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     }
   }
 
+  async function pin(name: string): Promise<PinOutcome> {
+    try {
+      const result = await socket.timeout(5000).emitWithAck('room:pin', { name, ownerToken: loadOwnerToken() ?? undefined });
+      // The server issues a token to a browser that has none: keep it, it makes us the owner.
+      if (result.ok) saveOwnerToken(result.ownerToken);
+      return result;
+    } catch {
+      return { ok: false, error: 'NO_RESPONSE' };
+    }
+  }
+
   async function addPack(packId: string, ownerToken: string): Promise<SettingsOutcome> {
     try {
       return await socket.timeout(5000).emitWithAck('room:addPack', { packId, ownerToken });
@@ -195,6 +207,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
         wordSets={session.wordSets}
         onUpdateSettings={updateSettings}
         onAddPack={addPack}
+        onPin={pin}
         onStartRound={gameActions.start}
         onLeave={leave}
       />
@@ -206,7 +219,10 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
         busy={busy || !connected}
         error={error}
         onCreate={(name) => enter(socket.timeout(5000).emitWithAck('room:create', { name }))}
-        onJoin={(code, name) => enter(socket.timeout(5000).emitWithAck('room:join', { code, name }))}
+        onJoin={(code, name) =>
+          // The owner token makes the company's owner its host (it goes to our server only).
+          enter(socket.timeout(5000).emitWithAck('room:join', { code, name, ownerToken: loadOwnerToken() ?? undefined }))
+        }
       />
     );
   }

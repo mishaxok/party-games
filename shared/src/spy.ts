@@ -13,6 +13,11 @@ export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 10;
 export const MAX_NAME_LENGTH = 20;
 
+/** A company: a pinned room with a permanent code and a name (SPEC 4). */
+export const MAX_COMPANY_NAME_LENGTH = 30;
+/** How many companies one owner (one browser's owner token) may pin. */
+export const MAX_COMPANIES_PER_OWNER = 10;
+
 /** How long a player who lost the connection keeps their place (phone locked, tunnel…). */
 export const RECONNECT_GRACE_MS = 5 * 60_000;
 
@@ -212,6 +217,12 @@ export interface RoomView {
    */
   customSets: LocationSetInfo[];
   customWordSets: WordSetInfo[];
+  /** Set when the room is pinned as a company: its code is permanent. */
+  company: CompanyView | null;
+}
+
+export interface CompanyView {
+  name: string;
 }
 
 export type RoomErrorCode =
@@ -283,10 +294,28 @@ export type GameErrorCode =
 
 export type GameActionResult = { ok: true } | { ok: false; error: GameErrorCode };
 
+export type PinErrorCode =
+  | 'NOT_IN_ROOM'
+  | 'NOT_HOST'
+  | 'ALREADY_PINNED'
+  /** Empty or longer than MAX_COMPANY_NAME_LENGTH. */
+  | 'INVALID_COMPANY_NAME'
+  | 'TOO_MANY_COMPANIES';
+
+/** On success: the owner token to keep (the one sent, or a new one if none was sent). */
+export type PinRoomResult = { ok: true; ownerToken: string } | { ok: false; error: PinErrorCode };
+
 /** Events the client sends to the server. */
 export interface SpyClientToServerEvents {
   'room:create': (payload: { name: string }, ack: (result: EnterRoomResult) => void) => void;
-  'room:join': (payload: { code: string; name: string }, ack: (result: EnterRoomResult) => void) => void;
+  /**
+   * A company's code always works: with nobody in it, the room opens again. `ownerToken` (the
+   * browser's owner token, if it has one) makes the company's owner its host.
+   */
+  'room:join': (
+    payload: { code: string; name: string; ownerToken?: string },
+    ack: (result: EnterRoomResult) => void,
+  ) => void;
   /** Come back to a room after a lost connection or a page reload. */
   'room:resume': (payload: SavedSession, ack: (result: EnterRoomResult) => void) => void;
   /** Leave for good: the place is freed at once. */
@@ -305,6 +334,11 @@ export interface SpyClientToServerEvents {
     payload: { packId: string; ownerToken: string },
     ack: (result: UpdateSettingsResult) => void,
   ) => void;
+  /**
+   * Host only: pin the room as a company with this name. Its code becomes permanent; the owner
+   * is whoever holds `ownerToken` (no token yet → the server issues one in the answer).
+   */
+  'room:pin': (payload: { name: string; ownerToken?: string }, ack: (result: PinRoomResult) => void) => void;
   /** Host only: deal the cards and start a round. */
   'game:start': (ack: (result: GameActionResult) => void) => void;
   /**

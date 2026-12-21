@@ -1,12 +1,14 @@
 // Pure room logic: no sockets, no global state. Every function returns new data
 // instead of changing its input, which keeps it easy to test.
 import {
+  MAX_COMPANY_NAME_LENGTH,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
   ROOM_CODE_LENGTH,
   type Card,
   type FeedEntry,
+  type PinErrorCode,
   type RoomErrorCode,
   type RoomPhase,
   type RoundResult,
@@ -100,6 +102,16 @@ export interface Room {
   /** The host's own packs brought into this room: copies, so later edits of a pack don't reach it. */
   customSets: LocationSet[];
   customWordSets: WordSet[];
+  /** Set when the room is pinned as a company (its code is then permanent). */
+  company: RoomCompany | null;
+  /** The company's owner, while they are in the room: they are its host. */
+  ownerId: string | null;
+}
+
+export interface RoomCompany {
+  name: string;
+  /** SHA-256 of the owner's token (owner.ts): whoever comes with the token is the owner. */
+  ownerTokenHash: string;
 }
 
 /** Everything this room can play: the built-in sets, then its own packs. */
@@ -147,7 +159,17 @@ export function normalizeName(input: string): string | null {
   return name;
 }
 
-export function createRoom(code: string, host: Player, settings: RoomSettings): Room {
+/**
+ * A new room with its first player as the host. A company's room opens again the same way when
+ * someone comes in by its code: then `company` is set, and `hostIsOwner` if that's the owner.
+ */
+export function createRoom(
+  code: string,
+  host: Player,
+  settings: RoomSettings,
+  company: RoomCompany | null = null,
+  hostIsOwner = false,
+): Room {
   return {
     code,
     hostId: host.id,
@@ -158,10 +180,16 @@ export function createRoom(code: string, host: Player, settings: RoomSettings): 
     roundNumber: 0,
     customSets: [],
     customWordSets: [],
+    company,
+    ownerId: company && hostIsOwner ? host.id : null,
   };
 }
 
-export function addPlayer(room: Room, player: Player): RoomResult {
+/**
+ * Adds a player. The company's owner becomes the host on coming in (SPEC, clarification 11:
+ * the host is the owner if they are in the room, otherwise whoever came first).
+ */
+export function addPlayer(room: Room, player: Player, isOwner = false): RoomResult {
   // Nobody joins mid-round: they would have no card.
   if (room.round) return { ok: false, error: 'GAME_IN_PROGRESS' };
   if (room.players.length >= MAX_PLAYERS) return { ok: false, error: 'ROOM_FULL' };
@@ -171,7 +199,33 @@ export function addPlayer(room: Room, player: Player): RoomResult {
     return { ok: false, error: 'NAME_TAKEN' };
   }
 
-  return { ok: true, room: { ...room, players: [...room.players, player] } };
+  const players = [...room.players, player];
+  if (isOwner && room.company) return { ok: true, room: { ...room, players, hostId: player.id, ownerId: player.id } };
+  return { ok: true, room: { ...room, players } };
+}
+
+/** Trims, collapses spaces and drops control characters; null if empty or too long. */
+export function normalizeCompanyName(input: string): string | null {
+  const name = input.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().replace(/\s+/g, ' ');
+  if (name.length === 0 || name.length > MAX_COMPANY_NAME_LENGTH) return null;
+  return name;
+}
+
+/**
+ * The host pins the room as a company: from now on its code is permanent, and the host is its
+ * owner. The caller saves the company (CompanyStore) and only then keeps this room.
+ */
+export function pinRoom(
+  room: Room,
+  playerId: string,
+  name: string,
+  ownerTokenHash: string,
+): { ok: true; room: Room } | { ok: false; error: PinErrorCode } {
+  if (room.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
+  if (room.company) return { ok: false, error: 'ALREADY_PINNED' };
+  const clean = normalizeCompanyName(name);
+  if (!clean) return { ok: false, error: 'INVALID_COMPANY_NAME' };
+  return { ok: true, room: { ...room, company: { name: clean, ownerTokenHash }, ownerId: playerId } };
 }
 
 /** Returns the room without the player, or null if nobody is left. */
@@ -182,7 +236,8 @@ export function removePlayer(room: Room, playerId: string): Room | null {
 
   // If the host left, the longest-staying player becomes the new host.
   const hostId = room.hostId === playerId ? first.id : room.hostId;
-  return { ...room, hostId, players, round: roundWithout(room, playerId, players.length) };
+  const ownerId = room.ownerId === playerId ? null : room.ownerId;
+  return { ...room, hostId, ownerId, players, round: roundWithout(room, playerId, players.length) };
 }
 
 /** The round goes on without the player, unless it can't: then back to the lobby. */
@@ -280,5 +335,7 @@ export function toRoomView(room: Room, viewerId: string): RoomView {
     // Names and sizes only: the locations, roles and words stay on the server.
     customSets: toLocationSetInfo(room.customSets),
     customWordSets: toWordSetInfo(room.customWordSets),
+    // The name only: the owner's token hash stays on the server.
+    company: room.company ? { name: room.company.name } : null,
   };
 }

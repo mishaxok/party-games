@@ -1,4 +1,6 @@
 import {
+  MAX_COMPANIES_PER_OWNER,
+  MAX_COMPANY_NAME_LENGTH,
   MAX_CUSTOM_SETS,
   MAX_MESSAGE_LENGTH,
   MAX_NAME_LENGTH,
@@ -6,6 +8,8 @@ import {
   MIN_PLAYERS,
   type GameActionResult,
   type GameErrorCode,
+  type PinErrorCode,
+  type PinRoomResult,
   type RoomErrorCode,
   type SettingsErrorCode,
   type UpdateSettingsResult,
@@ -19,6 +23,17 @@ export const ROOM_ERROR_TEXT: Record<RoomErrorCode, string> = {
   NAME_TAKEN: 'Это имя уже занято в комнате',
   GAME_IN_PROGRESS: 'В комнате уже идёт раунд — подожди, пока он закончится',
   SESSION_NOT_FOUND: 'Тебя уже нет в этой комнате — войди заново',
+};
+
+export type PinOutcome = PinRoomResult | { ok: false; error: 'NO_RESPONSE' };
+
+export const PIN_ERROR_TEXT: Record<PinErrorCode | 'NO_RESPONSE', string> = {
+  NOT_IN_ROOM: 'Ты уже не в комнате — зайди снова',
+  NOT_HOST: 'Закрепить комнату может только хост',
+  ALREADY_PINNED: 'Комната уже закреплена',
+  INVALID_COMPANY_NAME: `Введи название (до ${MAX_COMPANY_NAME_LENGTH} символов)`,
+  TOO_MANY_COMPANIES: `У тебя уже ${MAX_COMPANIES_PER_OWNER} компаний — больше нельзя`,
+  NO_RESPONSE: 'Сервер не ответил — попробуй ещё раз',
 };
 
 /** The server's answer, or a client-side timeout when it never came. */

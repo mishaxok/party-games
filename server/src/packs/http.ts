@@ -6,7 +6,6 @@
 //   DELETE /api/packs/:id   delete
 // The owner proves themselves with "Authorization: Bearer <token>"; the database keeps only
 // a hash of it. Someone else's pack answers NOT_FOUND, exactly like a missing one.
-import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   PACK_LIMITS,
@@ -17,17 +16,12 @@ import {
   type PackResponse,
 } from '@party/shared';
 import type { Logger } from '../logger.js';
+import { isOwnerToken, newOwnerToken } from '../owner.js';
 import { createRateLimiter, type RateLimiter } from './rateLimit.js';
 import type { PackChangeResult, PackStore } from './store.js';
 
-/** 32 random bytes, base64url: what the server issues, and the only shape it accepts. */
-const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 /** The biggest valid pack (200 items with 10 roles) is well below this. */
 const MAX_BODY_BYTES = 256 * 1024;
-
-export function newOwnerToken(): string {
-  return randomBytes(32).toString('base64url');
-}
 
 export interface PacksApi {
   /** Handles the request if it is for /api/packs; false if it is not. */
@@ -70,7 +64,7 @@ export function createPacksApi(
 
     const header = req.headers.authorization ?? '';
     const token = header.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : null;
-    if (token !== null && !TOKEN.test(token)) return fail(401, 'UNAUTHORIZED');
+    if (token !== null && !isOwnerToken(token)) return fail(401, 'UNAUTHORIZED');
 
     const method = req.method ?? 'GET';
 

@@ -8,7 +8,8 @@ import {
   type SpyMode,
   type WordSetInfo,
 } from '@party/shared';
-import { listPacks, loadOwnerToken } from '../packs/api';
+import { loadOwnerToken } from '../owner';
+import { listPacks } from '../packs/api';
 import { SETTINGS_ERROR_TEXT, type SettingsOutcome } from './errors';
 import { DIFFICULTY_NAME, spyHintText } from './rules';
 

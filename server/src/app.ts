@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { Server } from 'socket.io';
+import { createCompanyStore, type CompanyStore } from './companies/store.js';
 import { isDatabaseOk, type Database } from './db/database.js';
 import { silentLogger, type Logger } from './logger.js';
 import { createPacksApi, type PacksApi } from './packs/http.js';
@@ -21,6 +22,8 @@ export interface AppOptions {
   log?: Logger;
   /** Packs for /api/packs; by default players' packs in `db`, no built-in ones. */
   packs?: PackStore;
+  /** Pinned rooms of "Spy"; by default the "companies" table of `db`. */
+  companies?: CompanyStore;
 }
 
 async function handleHttp(
@@ -69,7 +72,8 @@ export function createApp(options: AppOptions) {
 
   // One Socket.IO server for the whole platform; every game gets its own namespace.
   const io = new Server(httpServer);
-  const spy = registerSpy(io, options.spyCatalog, {
+  const companies = options.companies ?? createCompanyStore(options.db);
+  const spy = registerSpy(io, options.spyCatalog, companies, {
     reconnectGraceMs: options.reconnectGraceMs,
     log,
     packs,

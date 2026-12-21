@@ -93,6 +93,12 @@ describe('what a game writes to the log', () => {
       everyone.push(guest);
     }
 
+    // The host pins the room as a company: its name and the owner token are secrets too.
+    const companyName = 'Тайная-компания';
+    const pinned = await host.emitWithAck('room:pin', { name: companyName });
+    if (!pinned.ok) throw new Error(pinned.error);
+    secrets.push(companyName, pinned.ownerToken);
+
     // An online round: a question and an answer, then the spy guesses a location
     // (the texts, the guess and the location are secrets too).
     await host.emitWithAck('room:updateSettings', { online: true });
@@ -128,9 +134,16 @@ describe('what a game writes to the log', () => {
     for (const client of everyone) client.emit('room:leave');
     await new Promise((resolve) => setTimeout(resolve, 100));
 
-    expect(entries().map((e) => e.msg)).toEqual(['room created', 'round started', 'round finished', 'room closed']);
+    expect(entries().map((e) => e.msg)).toEqual([
+      'room created',
+      'room pinned as a company',
+      'round started',
+      'round finished',
+      'room closed',
+    ]);
     expect(entries()).toEqual([
-      expect.objectContaining({ level: 'info', game: 'spy', room: code }),
+      expect.objectContaining({ level: 'info', game: 'spy', room: code, company: false }),
+      expect.objectContaining({ room: code }),
       expect.objectContaining({ room: code, round: 1, players: 3 }),
       expect.objectContaining({ room: code, round: 1, winner: 'civilians', outcome: 'spy-missed', turns: 1 }),
       expect.objectContaining({ room: code }),

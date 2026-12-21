@@ -9,7 +9,8 @@ import {
   type RoomView,
   type WordSetInfo,
 } from '@party/shared';
-import { GAME_ERROR_TEXT, type GameOutcome, type SettingsOutcome } from './errors';
+import { CompanyPanel } from './CompanyPanel';
+import { GAME_ERROR_TEXT, type GameOutcome, type PinOutcome, type SettingsOutcome } from './errors';
 import { SettingsPanel } from './SettingsPanel';
 
 interface Props {
@@ -19,6 +20,7 @@ interface Props {
   wordSets: WordSetInfo[];
   onUpdateSettings: (patch: Partial<RoomSettings>) => Promise<SettingsOutcome>;
   onAddPack: (packId: string, ownerToken: string) => Promise<SettingsOutcome>;
+  onPin: (name: string) => Promise<PinOutcome>;
   onStartRound: () => Promise<GameOutcome>;
   onLeave: () => void;
 }
@@ -32,6 +34,7 @@ export function LobbyScreen({
   wordSets,
   onUpdateSettings,
   onAddPack,
+  onPin,
   onStartRound,
   onLeave,
 }: Props) {
@@ -80,7 +83,8 @@ export function LobbyScreen({
 
   return (
     <>
-      <p className="muted">Код комнаты</p>
+      {room.company && <p className="company-name">🏠 {room.company.name}</p>}
+      <p className="muted">{room.company ? 'Код компании — он не меняется' : 'Код комнаты'}</p>
       <p className="room-code">{room.code}</p>
 
       <div className="qr">
@@ -131,6 +135,8 @@ export function LobbyScreen({
         onUpdate={onUpdateSettings}
         onAddPack={onAddPack}
       />
+
+      {isHost && !room.company && <CompanyPanel code={room.code} onPin={onPin} />}
 
       {/* Always within thumb reach: the host doesn't have to scroll past the QR and settings. */}
       <div className="action-bar">
