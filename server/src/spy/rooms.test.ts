@@ -9,6 +9,7 @@ import {
   normalizeName,
   normalizeRoomCode,
   pinRoom,
+  unpinRoom,
   findSession,
   removePlayer,
   setConnected,
@@ -274,7 +275,8 @@ describe('companies', () => {
     expect(room.company).toEqual({ name: 'Пятничные', ownerTokenHash: OWNER });
     expect(room.ownerId).toBe('a');
     const view = toRoomView(room, 'b');
-    expect(view.company).toEqual({ name: 'Пятничные' });
+    expect(view.company).toEqual({ name: 'Пятничные', isOwner: false });
+    expect(toRoomView(room, 'a').company).toEqual({ name: 'Пятничные', isOwner: true });
     expect(JSON.stringify(view)).not.toContain(OWNER);
     expect(toRoomView(roomWith(alice), 'a').company).toBeNull();
   });
@@ -309,6 +311,22 @@ describe('companies', () => {
     const back = addPlayer(room, alice, true);
     if (!back.ok) throw new Error(back.error);
     expect(back.room.hostId).toBe('a');
+  });
+
+  it('only the owner deletes the company; the room goes on as an ordinary one', () => {
+    const room = pinned(roomWith(alice, bob));
+    expect(unpinRoom(room, 'b')).toEqual({ ok: false, error: 'NOT_OWNER' });
+    expect(unpinRoom(roomWith(alice), 'a')).toEqual({ ok: false, error: 'NOT_PINNED' });
+    // The host who is not the owner (the owner is away) can't delete it either.
+    const ownerAway = createRoom('ABCD', bob, settings, { name: 'Пятничные', ownerTokenHash: OWNER });
+    expect(unpinRoom(ownerAway, 'b')).toEqual({ ok: false, error: 'NOT_OWNER' });
+
+    const result = unpinRoom(room, 'a');
+    if (!result.ok) throw new Error(result.error);
+    expect(result.room.company).toBeNull();
+    expect(result.room.ownerId).toBeNull();
+    expect(result.room.players).toEqual(room.players);
+    expect(result.room.hostId).toBe('a');
   });
 
   it('"owner" means nothing in a room that is not a company', () => {

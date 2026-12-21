@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_COMPANIES_PER_OWNER } from '@party/shared';
-import { openDatabase } from '../db/database.js';
+import { openDatabase, type Database } from '../db/database.js';
+import { MIGRATIONS } from '../db/migrations.js';
 import { hashOwnerToken, newOwnerToken } from '../owner.js';
 import { createCompanyStore } from './store.js';
 
@@ -49,5 +50,83 @@ describe('company store', () => {
     }
     expect(companies.create(token, 'ZZZZ', 'Лишняя')).toEqual({ ok: false, error: 'TOO_MANY_COMPANIES' });
     expect(companies.create(newOwnerToken(), 'ZZZZ', 'Чужая').ok).toBe(true); // others still can
+  });
+});
+
+describe('deleting a company', () => {
+  it('only its owner deletes it, and its code is free again', () => {
+    const { companies } = store();
+    const token = newOwnerToken();
+    companies.create(token, 'ABCD', 'Пятничные');
+    expect(companies.remove('ABCD', hashOwnerToken(newOwnerToken()))).toBe(false);
+    expect(companies.get('ABCD')).toBeDefined();
+    expect(companies.remove('ABCD', hashOwnerToken(token))).toBe(true);
+    expect(companies.get('ABCD')).toBeUndefined();
+    expect(companies.remove('ABCD', hashOwnerToken(token))).toBe(false); // nothing left
+    expect(companies.create(newOwnerToken(), 'ABCD', 'Новые').ok).toBe(true);
+  });
+
+  it('takes everything recorded about it along (ON DELETE CASCADE), and nothing of others', () => {
+    // The shape the statistics tables follow: company → rounds → votes and turns.
+    const db = openDatabase(':memory:', [
+      ...MIGRATIONS,
+      {
+        version: MIGRATIONS.length + 1,
+        name: 'test: statistics',
+        sql: `
+          CREATE TABLE t_rounds (
+            id INTEGER PRIMARY KEY,
+            company_code TEXT NOT NULL REFERENCES companies (code) ON DELETE CASCADE
+          );
+          CREATE TABLE t_votes (round_id INTEGER NOT NULL REFERENCES t_rounds (id) ON DELETE CASCADE);
+          CREATE TABLE t_turns (round_id INTEGER NOT NULL REFERENCES t_rounds (id) ON DELETE CASCADE);
+        `,
+      },
+    ]);
+    const companies = createCompanyStore(db, () => NOW);
+    const owner = newOwnerToken();
+    companies.create(owner, 'ABCD', 'Пятничные');
+    companies.create(newOwnerToken(), 'WXYZ', 'Другие');
+    for (const [id, code] of [[1, 'ABCD'], [2, 'ABCD'], [3, 'WXYZ']] as const) {
+      db.prepare('INSERT INTO t_rounds VALUES (?, ?)').run(id, code);
+      db.prepare('INSERT INTO t_votes VALUES (?)').run(id);
+      db.prepare('INSERT INTO t_turns VALUES (?)').run(id);
+    }
+
+    expect(companies.remove('ABCD', hashOwnerToken(owner))).toBe(true);
+    const ids = (table: string) => db.prepare(`SELECT * FROM ${table}`).all().map((row) => Object.values(row)[0]);
+    expect(ids('t_rounds')).toEqual([3]);
+    expect(ids('t_votes')).toEqual([3]);
+    expect(ids('t_turns')).toEqual([3]);
+  });
+});
+
+describe('the real schema', () => {
+  /** Every table and the foreign keys it has (PRAGMA foreign_key_list). */
+  function foreignKeys(db: Database) {
+    const tables = db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all() as { name: string }[];
+    return tables.flatMap(({ name }) =>
+      (db.prepare(`PRAGMA foreign_key_list(${name})`).all() as { table: string; on_delete: string }[]).map(
+        (fk) => ({ from: name, to: fk.table, onDelete: fk.on_delete }),
+      ),
+    );
+  }
+
+  it("deletes everything that hangs off a company together with it (no orphans, no blocked delete)", () => {
+    const keys = foreignKeys(openDatabase(':memory:'));
+    // Tables that belong to a company: they point at companies, or at a table that does.
+    const belongs = new Set(['companies']);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const key of keys) {
+        if (belongs.has(key.to) && !belongs.has(key.from)) {
+          belongs.add(key.from);
+          grew = true;
+        }
+      }
+    }
+    for (const key of keys.filter((k) => belongs.has(k.to))) {
+      expect(key.onDelete, `${key.from} → ${key.to} must be ON DELETE CASCADE`).toBe('CASCADE');
+    }
   });
 });

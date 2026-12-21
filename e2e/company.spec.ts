@@ -36,21 +36,47 @@ test('the host pins the room for the company; its code works after everyone left
     await expect(phone.page.getByText('🏠 Пятничные')).toBeVisible();
     await expect(phone.page.getByText('Код компании — он не меняется')).toBeVisible();
   }
-  await expect(company).toHaveCount(0);
+  // The pin form is gone: now the owner's panel, and nothing for the others.
+  await expect(company.getByRole('heading', { name: 'Твоя компания 🏠' })).toBeVisible();
+  await expect(anya!.page.getByRole('region', { name: 'Компания' })).toHaveCount(0);
 
   // Everybody leaves: the room closes, but the company stays.
   for (const phone of [misha!, anya!]) await phone.page.getByRole('button', { name: 'Выйти из комнаты' }).click();
 
-  // Oleg comes first by the same code: the company's room opens again, and he is its host for now.
+  // Oleg comes first by the same code: the company's room opens again, with Oleg as its host for now.
   await oleg!.page.goto(`/spy/${code}`);
   await skipRules(oleg!.page);
   await joinByLink(oleg!.page, link, 'Олег');
   await expect(oleg!.page.getByText('🏠 Пятничные')).toBeVisible();
   await expect(isHostOn(oleg!.page)).toBeVisible();
 
-  // Misha's browser holds the owner token: coming back, he is the host again.
+  // Misha's browser holds the owner token: coming back, Misha is the host again.
   await joinByLink(misha!.page, link, 'Миша');
   await expect(isHostOn(misha!.page)).toBeVisible();
   await expect(isHostOn(oleg!.page)).toHaveCount(0);
   await expect(oleg!.page.getByText('Настройки выбирает хост')).toBeVisible();
+
+  // Only the owner may delete the company, and only after confirming.
+  await expect(oleg!.page.getByRole('region', { name: 'Компания' })).toHaveCount(0);
+  const owner = misha!.page.getByRole('region', { name: 'Компания' });
+  await owner.getByRole('button', { name: 'Удалить компанию' }).click();
+  await owner.getByRole('button', { name: 'Отмена' }).click(); // changed their mind: nothing happens
+  await expect(oleg!.page.getByText('🏠 Пятничные')).toBeVisible();
+  await owner.getByRole('button', { name: 'Удалить компанию' }).click();
+  await expect(owner.getByText('Удалить «Пятничные» вместе со всей статистикой?')).toBeVisible();
+  await owner.getByRole('button', { name: 'Да, удалить' }).click();
+
+  // The room goes on as an ordinary one: no name, and the host may pin it again.
+  for (const phone of [misha!, oleg!]) {
+    await expect(phone.page.getByText('🏠 Пятничные')).toHaveCount(0);
+    await expect(phone.page.getByText('Код комнаты', { exact: true })).toBeVisible();
+  }
+  await expect(misha!.page.getByRole('button', { name: 'Закрепить комнату' })).toBeVisible();
+
+  // Once everybody leaves, the code no longer works.
+  for (const phone of [misha!, oleg!]) await phone.page.getByRole('button', { name: 'Выйти из комнаты' }).click();
+  await anya!.page.goto(link);
+  await typeName(anya!.page, 'Аня');
+  await anya!.page.getByRole('button', { name: 'Войти в комнату' }).click();
+  await expect(anya!.page.getByText('Комната не найдена — проверь код')).toBeVisible();
 });

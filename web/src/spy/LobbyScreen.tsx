@@ -10,7 +10,13 @@ import {
   type WordSetInfo,
 } from '@party/shared';
 import { CompanyPanel } from './CompanyPanel';
-import { GAME_ERROR_TEXT, type GameOutcome, type PinOutcome, type SettingsOutcome } from './errors';
+import {
+  GAME_ERROR_TEXT,
+  type DeleteCompanyOutcome,
+  type GameOutcome,
+  type PinOutcome,
+  type SettingsOutcome,
+} from './errors';
 import { SettingsPanel } from './SettingsPanel';
 
 interface Props {
@@ -21,6 +27,7 @@ interface Props {
   onUpdateSettings: (patch: Partial<RoomSettings>) => Promise<SettingsOutcome>;
   onAddPack: (packId: string, ownerToken: string) => Promise<SettingsOutcome>;
   onPin: (name: string) => Promise<PinOutcome>;
+  onDeleteCompany: () => Promise<DeleteCompanyOutcome>;
   onStartRound: () => Promise<GameOutcome>;
   onLeave: () => void;
 }
@@ -35,6 +42,7 @@ export function LobbyScreen({
   onUpdateSettings,
   onAddPack,
   onPin,
+  onDeleteCompany,
   onStartRound,
   onLeave,
 }: Props) {
@@ -136,7 +144,13 @@ export function LobbyScreen({
         onAddPack={onAddPack}
       />
 
-      {isHost && !room.company && <CompanyPanel code={room.code} onPin={onPin} />}
+      <CompanyPanel
+        code={room.code}
+        company={room.company}
+        isHost={isHost}
+        onPin={onPin}
+        onDelete={onDeleteCompany}
+      />
 
       {/* Always within thumb reach: the host doesn't have to scroll past the QR and settings. */}
       <div className="action-bar">

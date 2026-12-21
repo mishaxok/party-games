@@ -8,6 +8,7 @@ import {
   ROOM_CODE_LENGTH,
   type Card,
   type FeedEntry,
+  type DeleteCompanyErrorCode,
   type PinErrorCode,
   type RoomErrorCode,
   type RoomPhase,
@@ -228,6 +229,16 @@ export function pinRoom(
   return { ok: true, room: { ...room, company: { name: clean, ownerTokenHash }, ownerId: playerId } };
 }
 
+/** The owner deletes the company: the room goes on as an ordinary one. */
+export function unpinRoom(
+  room: Room,
+  playerId: string,
+): { ok: true; room: Room } | { ok: false; error: DeleteCompanyErrorCode } {
+  if (!room.company) return { ok: false, error: 'NOT_PINNED' };
+  if (room.ownerId !== playerId) return { ok: false, error: 'NOT_OWNER' };
+  return { ok: true, room: { ...room, company: null, ownerId: null } };
+}
+
 /** Returns the room without the player, or null if nobody is left. */
 export function removePlayer(room: Room, playerId: string): Room | null {
   const players = room.players.filter((p) => p.id !== playerId);
@@ -336,6 +347,6 @@ export function toRoomView(room: Room, viewerId: string): RoomView {
     customSets: toLocationSetInfo(room.customSets),
     customWordSets: toWordSetInfo(room.customWordSets),
     // The name only: the owner's token hash stays on the server.
-    company: room.company ? { name: room.company.name } : null,
+    company: room.company ? { name: room.company.name, isOwner: room.ownerId === viewerId } : null,
   };
 }

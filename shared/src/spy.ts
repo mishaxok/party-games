@@ -223,6 +223,8 @@ export interface RoomView {
 
 export interface CompanyView {
   name: string;
+  /** You are its owner (you came in with its owner token): you may delete it. */
+  isOwner: boolean;
 }
 
 export type RoomErrorCode =
@@ -302,6 +304,9 @@ export type PinErrorCode =
   | 'INVALID_COMPANY_NAME'
   | 'TOO_MANY_COMPANIES';
 
+export type DeleteCompanyErrorCode = 'NOT_IN_ROOM' | 'NOT_PINNED' | 'NOT_OWNER';
+export type DeleteCompanyResult = { ok: true } | { ok: false; error: DeleteCompanyErrorCode };
+
 /** On success: the owner token to keep (the one sent, or a new one if none was sent). */
 export type PinRoomResult = { ok: true; ownerToken: string } | { ok: false; error: PinErrorCode };
 
@@ -339,6 +344,11 @@ export interface SpyClientToServerEvents {
    * is whoever holds `ownerToken` (no token yet → the server issues one in the answer).
    */
   'room:pin': (payload: { name: string; ownerToken?: string }, ack: (result: PinRoomResult) => void) => void;
+  /**
+   * The owner only: delete the company with all its statistics. The room stays as an ordinary
+   * one; its code is gone once everybody leaves.
+   */
+  'company:delete': (ack: (result: DeleteCompanyResult) => void) => void;
   /** Host only: deal the cards and start a round. */
   'game:start': (ack: (result: GameActionResult) => void) => void;
   /**

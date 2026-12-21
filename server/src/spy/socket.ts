@@ -26,6 +26,7 @@ import {
   phaseOf,
   pinRoom,
   removePlayer,
+  unpinRoom,
   setConnected,
   toRoomView,
   type Room,
@@ -332,6 +333,20 @@ export function registerSpy(
       log.info({ room: room.code }, 'room pinned as a company');
       save(pinned.room);
       ack({ ok: true, ownerToken });
+    });
+
+    socket.on('company:delete', (ack) => {
+      if (typeof ack !== 'function') return;
+      const { roomCode, playerId } = socket.data;
+      const room = roomCode ? rooms.get(roomCode) : undefined;
+      if (!room || !playerId) return ack({ ok: false, error: 'NOT_IN_ROOM' });
+      // Only the player who came in with the owner token (room.ownerId) gets past unpinRoom.
+      const unpinned = unpinRoom(room, playerId);
+      if (!unpinned.ok) return ack(unpinned);
+      companies.remove(room.code, room.company!.ownerTokenHash);
+      log.info({ room: room.code }, 'company deleted');
+      save(unpinned.room);
+      ack({ ok: true });
     });
 
     socket.on('game:start', (ack) => {

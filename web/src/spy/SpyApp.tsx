@@ -10,7 +10,7 @@ import {
 } from '@party/shared';
 import { gameActions } from './actions';
 import { loadOwnerToken, saveOwnerToken } from '../owner';
-import { ROOM_ERROR_TEXT, type PinOutcome, type SettingsOutcome } from './errors';
+import { ROOM_ERROR_TEXT, type DeleteCompanyOutcome, type PinOutcome, type SettingsOutcome } from './errors';
 import { syncClock } from './clock';
 import { GameScreen } from './GameScreen';
 import { HomeScreen } from './HomeScreen';
@@ -172,6 +172,14 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     }
   }
 
+  async function deleteCompany(): Promise<DeleteCompanyOutcome> {
+    try {
+      return await socket.timeout(5000).emitWithAck('company:delete');
+    } catch {
+      return { ok: false, error: 'NO_RESPONSE' };
+    }
+  }
+
   async function addPack(packId: string, ownerToken: string): Promise<SettingsOutcome> {
     try {
       return await socket.timeout(5000).emitWithAck('room:addPack', { packId, ownerToken });
@@ -208,6 +216,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
         onUpdateSettings={updateSettings}
         onAddPack={addPack}
         onPin={pin}
+        onDeleteCompany={deleteCompany}
         onStartRound={gameActions.start}
         onLeave={leave}
       />

@@ -20,6 +20,11 @@ export interface CompanyStore {
   get(code: string): Company | undefined;
   /** The name is checked by the caller (rooms.ts normalizeCompanyName). */
   create(ownerToken: string, code: string, name: string): CreateCompanyResult;
+  /**
+   * Deletes the company if this is its owner (SHA-256 of the token, as kept in the room).
+   * Everything recorded about it goes too: its tables reference companies ON DELETE CASCADE.
+   */
+  remove(code: string, ownerTokenHash: string): boolean;
 }
 
 interface CompanyRow {
@@ -36,6 +41,7 @@ export function createCompanyStore(
 ): CompanyStore {
   const selectOne = db.prepare('SELECT code, name, owner_token_hash, created_at FROM companies WHERE code = ?');
   const countOwned = db.prepare('SELECT count(*) AS n FROM companies WHERE owner_token_hash = ?');
+  const remove = db.prepare('DELETE FROM companies WHERE code = ? AND owner_token_hash = ?');
   const insert = db.prepare(
     'INSERT INTO companies (code, name, owner_token_hash, created_at) VALUES (?, ?, ?, ?)',
   );
@@ -56,6 +62,10 @@ export function createCompanyStore(
       const company: Company = { code, name, ownerTokenHash: owner, createdAt: now() };
       insert.run(code, name, owner, company.createdAt);
       return { ok: true, company };
+    },
+
+    remove(code, ownerTokenHash) {
+      return remove.run(code, ownerTokenHash).changes > 0;
     },
   };
 }

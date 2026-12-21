@@ -68,7 +68,7 @@ describe('companies over Socket.IO', () => {
     await start();
     const { code, bob, ownerToken, bobSees } = await pinnedRoom();
     expect(ownerToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect((await bobSees).company).toEqual({ name: 'Пятничные' });
+    expect((await bobSees).company).toEqual({ name: 'Пятничные', isOwner: false });
     expect(companies.get(code)?.name).toBe('Пятничные');
 
     expect(await bob.emitWithAck('room:pin', { name: 'Другие' })).toEqual({ ok: false, error: 'NOT_HOST' });
@@ -108,7 +108,7 @@ describe('companies over Socket.IO', () => {
     // Carol comes first: the room opens again with its name, and she is the host for now.
     const carol = newClient();
     const opened = entered(await carol.emitWithAck('room:join', { code, name: 'Carol' }));
-    expect(opened.room.company).toEqual({ name: 'Пятничные' });
+    expect(opened.room.company).toEqual({ name: 'Пятничные', isOwner: false });
     expect(hostOf(opened.room)).toBe('Carol');
 
     // A wrong token is just a player; the owner's token makes Alice the host.
@@ -132,12 +132,47 @@ describe('companies over Socket.IO', () => {
     expect(hostOf(back.room)).toBe('Alice');
   });
 
+  it('only the owner deletes the company: the room goes on, the code is gone once everyone leaves', async () => {
+    await start();
+    const { code, alice, bob } = await pinnedRoom();
+    expect(await bob.emitWithAck('company:delete')).toEqual({ ok: false, error: 'NOT_OWNER' });
+    expect(await newClient().emitWithAck('company:delete')).toEqual({ ok: false, error: 'NOT_IN_ROOM' });
+
+    const bobSees = stateWhere(bob, (r) => r.company === null);
+    expect(await alice.emitWithAck('company:delete')).toEqual({ ok: true });
+    expect(companies.get(code)).toBeUndefined();
+    expect((await bobSees).players.map((p) => p.name)).toEqual(['Alice', 'Bob']); // still playing together
+    expect(await alice.emitWithAck('company:delete')).toEqual({ ok: false, error: 'NOT_PINNED' });
+
+    alice.emit('room:leave');
+    bob.emit('room:leave');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await newClient().emitWithAck('room:join', { code, name: 'Carol' })).toEqual({
+      ok: false,
+      error: 'ROOM_NOT_FOUND',
+    });
+  });
+
+  it('only the owner is told they own it', async () => {
+    await start();
+    const alice = newClient();
+    const { room } = entered(await alice.emitWithAck('room:create', { name: 'Alice' }));
+    const bob = newClient();
+    entered(await bob.emitWithAck('room:join', { code: room.code, name: 'Bob' }));
+    const aliceSees = stateWhere(alice, (r) => r.company !== null);
+    const bobSees = stateWhere(bob, (r) => r.company !== null);
+    await alice.emitWithAck('room:pin', { name: 'Пятничные' });
+    expect((await aliceSees).company).toEqual({ name: 'Пятничные', isOwner: true });
+    expect((await bobSees).company).toEqual({ name: 'Пятничные', isOwner: false });
+  });
+
   it("a new room never gets a company's code", async () => {
     // Every code is a company's, except those starting with Z.
     const taken = { code: '', name: 'Чужие', ownerTokenHash: '', createdAt: '' };
     await start({
       get: (code) => (code.startsWith('Z') ? undefined : { ...taken, code }),
       create: () => ({ ok: false, error: 'CODE_TAKEN' }),
+      remove: () => false,
     });
     for (let i = 0; i < 5; i++) {
       const { room } = entered(await newClient().emitWithAck('room:create', { name: 'Alice' }));

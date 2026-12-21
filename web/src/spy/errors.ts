@@ -7,6 +7,8 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   type GameActionResult,
+  type DeleteCompanyErrorCode,
+  type DeleteCompanyResult,
   type GameErrorCode,
   type PinErrorCode,
   type PinRoomResult,
@@ -33,6 +35,15 @@ export const PIN_ERROR_TEXT: Record<PinErrorCode | 'NO_RESPONSE', string> = {
   ALREADY_PINNED: 'Комната уже закреплена',
   INVALID_COMPANY_NAME: `Введи название (до ${MAX_COMPANY_NAME_LENGTH} символов)`,
   TOO_MANY_COMPANIES: `У тебя уже ${MAX_COMPANIES_PER_OWNER} компаний — больше нельзя`,
+  NO_RESPONSE: 'Сервер не ответил — попробуй ещё раз',
+};
+
+export type DeleteCompanyOutcome = DeleteCompanyResult | { ok: false; error: 'NO_RESPONSE' };
+
+export const DELETE_COMPANY_ERROR_TEXT: Record<DeleteCompanyErrorCode | 'NO_RESPONSE', string> = {
+  NOT_IN_ROOM: 'Ты уже не в комнате — зайди снова',
+  NOT_PINNED: 'Компании уже нет',
+  NOT_OWNER: 'Удалить компанию может только её владелец',
   NO_RESPONSE: 'Сервер не ответил — попробуй ещё раз',
 };
 
