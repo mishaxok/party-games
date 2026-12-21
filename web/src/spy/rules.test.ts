@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { HOW_TO_PLAY_SEEN_KEY, hasSeenHowToPlay, markHowToPlaySeen, spyHintText, spyRules } from './rules';
+import {
+  HOW_TO_PLAY_SEEN_KEY,
+  hasSeenHowToPlay,
+  markHowToPlaySeen,
+  rulesLabel,
+  spyHintText,
+  spyRules,
+} from './rules';
 
 function memoryStorage() {
   const data = new Map<string, string>();
@@ -56,9 +63,39 @@ describe('how to play: cards', () => {
     const words = spyRules('words').map((c) => c.text).join(' ');
     expect(words).toContain('слово');
     expect(words).not.toContain('локаци');
-    expect(spyRules('locations', 'hard').map((c) => c.text).join(' ')).toContain('вписать локацию');
+    expect(spyRules('locations', 'hard').map((c) => c.text).join(' ')).toContain('Вписать локацию');
     expect(spyRules('locations', 'normal', true).map((c) => c.text).join(' ')).toContain('напиши вопрос');
     expect(spyRules('locations', 'normal', false).map((c) => c.text).join(' ')).toContain('вслух');
+  });
+});
+
+describe('how to play: a card for each choice of the room', () => {
+  const titles = (...args: Parameters<typeof spyRules>) => spyRules(...args).map((c) => c.title);
+  const card = (title: string, ...args: Parameters<typeof spyRules>) =>
+    spyRules(...args).find((c) => c.title === title)?.text;
+
+  it('explains the chosen difficulty on its own card', () => {
+    expect(titles('locations', 'easy')).toContain('Сложность «Лёгкий»');
+    expect(titles('words', 'normal')).toContain('Сложность «Обычный»');
+    expect(card('Сложность «Хардкор»', 'words', 'hard')).toBe(
+      'Шпион не видит ничего и вписывает слово сам. Вписать слово можно один раз, в любой момент: угадал — победил, нет — победа мирных.',
+    );
+    expect(card('Сложность «Обычный»', 'locations', 'normal')).toContain('Назвать локацию можно один раз');
+  });
+
+  it('explains the words mode: one word for all but the spy', () => {
+    expect(card('Один из вас — шпион', 'words')).toContain('одно и то же слово');
+    expect(card('Один из вас — шпион', 'locations')).toContain('локацию и роль в ней');
+  });
+
+  it('explains taking turns live or online', () => {
+    expect(titles('locations', 'normal', false)).toContain('Спрашивайте вслух по очереди');
+    expect(titles('locations', 'normal', true)).toContain('Пишите вопросы по очереди');
+  });
+
+  it("names the room's choices in one line", () => {
+    expect(rulesLabel('words', 'hard', true)).toBe('Слова · Хардкор · Онлайн');
+    expect(rulesLabel('locations', 'normal', false)).toBe('Локации · Обычный · Вживую');
   });
 });
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPhone, peekCard, skipRules, typeName, type SeenCard } from './phones';
+import { openPhone, peekCard, rules, skipRules, typeName, type SeenCard } from './phones';
 
 // Hardcore: the spy sees no list and no category, and types the location.
 test('hardcore: the spy sees nothing and types the location', async ({ browser }) => {
@@ -26,6 +26,19 @@ test('hardcore: the spy sees nothing and types the location', async ({ browser }
   await expect(difficulty.getByRole('radio', { name: 'Хардкор' })).toBeChecked();
   await expect(host.page.getByText('Шпион не видит ничего и вписывает локацию сам.')).toBeVisible();
   for (const guest of guests) await expect(guest.page.getByText('Сложность: Хардкор')).toBeVisible();
+
+  // "?" tells the rules of this room: its choices on top, and a card for the difficulty.
+  const reader = guests[0]!.page;
+  await reader.getByRole('button', { name: 'Как играть' }).click();
+  await expect(rules(reader).getByText('В этой комнате: Локации · Хардкор · Вживую')).toBeVisible();
+  await expect(rules(reader).getByRole('heading', { name: 'Один из вас — шпион' })).toBeVisible();
+  while (await reader.getByRole('button', { name: 'Дальше' }).isVisible()) {
+    await reader.getByRole('button', { name: 'Дальше' }).click();
+  }
+  await expect(rules(reader).getByRole('heading', { name: 'Сложность «Хардкор»' })).toBeVisible();
+  await expect(rules(reader).getByText(/Шпион не видит ничего.*Вписать локацию можно один раз/)).toBeVisible();
+  await reader.getByRole('button', { name: 'Понятно, играем!' }).click();
+  await expect(rules(reader)).toBeHidden();
 
   await host.page.getByRole('button', { name: 'Начать раунд' }).click();
   const cards = new Map<string, SeenCard>();

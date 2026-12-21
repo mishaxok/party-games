@@ -16,7 +16,7 @@ import { HomeScreen } from './HomeScreen';
 import { HowToPlay } from './HowToPlay';
 import { LobbyScreen } from './LobbyScreen';
 import { ResultsScreen } from './ResultsScreen';
-import { hasSeenHowToPlay, markHowToPlaySeen, spyRules } from './rules';
+import { hasSeenHowToPlay, markHowToPlaySeen, rulesLabel, spyRules } from './rules';
 import { clearSession, loadSession, saveSession, shouldResume } from './session';
 import { socket } from './socket';
 import { useWakeLock } from './useWakeLock';
@@ -211,6 +211,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     );
   }
 
+  const settings = session?.room.settings;
   return (
     <main className="app">
       {restarting ? (
@@ -232,10 +233,13 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
       <button type="button" className="help-btn" aria-label="Как играть" onClick={() => setShowRules(true)}>
         ?
       </button>
-      {showRules && <HowToPlay
-          cards={spyRules(session?.room.settings.mode, session?.room.settings.difficulty, session?.room.settings.online)}
+      {showRules && (
+        <HowToPlay
+          cards={spyRules(settings?.mode, settings?.difficulty, settings?.online)}
+          label={settings && rulesLabel(settings.mode, settings.difficulty, settings.online)}
           onClose={closeRules}
-        />}
+        />
+      )}
     </main>
   );
 }

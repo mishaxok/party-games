@@ -24,9 +24,16 @@ export function spyHintText(mode: SpyMode, difficulty: SpyDifficulty): string {
   return `Шпион видит ${seen.join(' и ')}${hint.list ? '' : ' и вписывает ответ сам'}.`;
 }
 
+export const MODE_NAME: Record<SpyMode, string> = { locations: 'Локации', words: 'Слова' };
+
+/** The room's choices in one line, shown under the rules title: "Слова · Хардкор · Онлайн". */
+export function rulesLabel(mode: SpyMode, difficulty: SpyDifficulty, online: boolean): string {
+  return [MODE_NAME[mode], DIFFICULTY_NAME[difficulty], online ? 'Онлайн' : 'Вживую'].join(' · ');
+}
+
 /**
- * The basic rules of Spy, one idea per card, told for the room's mode and difficulty
- * (outside a room: locations on normal). The screen just shows whatever list it gets.
+ * The basic rules of Spy, one idea per card, told for the room's mode, difficulty and way of
+ * asking (outside a room: locations on normal, live). The screen just shows whatever list it gets.
  */
 export function spyRules(
   mode: SpyMode = 'locations',
@@ -40,18 +47,17 @@ export function spyRules(
     {
       icon: '🕵️',
       title: 'Один из вас — шпион',
-      text:
-        (words
-          ? 'Все получают одно и то же слово, кроме шпиона. '
-          : 'Все получают одну и ту же локацию и роль в ней, кроме шпиона. ') + spyHintText(mode, difficulty),
+      text: words
+        ? 'Все получают одно и то же слово. Шпион получает только «Ты шпион» и пытается понять, какое.'
+        : 'Все получают одну и ту же локацию и роль в ней. Шпион получает только «Ты шпион» и пытается понять, где все.',
     },
     LOOK_RULE,
     online ? ONLINE_TURNS_RULE : LIVE_TURNS_RULE,
     VOTE_RULE,
     {
       icon: '🎯',
-      title: 'Шпион может угадать',
-      text: `В любой момент шпион может ${fromList ? 'назвать' : 'вписать'} ${what}, но только один раз. Угадал — он победил, нет — победа мирных.`,
+      title: `Сложность «${DIFFICULTY_NAME[difficulty]}»`,
+      text: `${spyHintText(mode, difficulty)} ${fromList ? 'Назвать' : 'Вписать'} ${what} можно один раз, в любой момент: угадал — победил, нет — победа мирных.`,
     },
   ];
 }
@@ -64,7 +70,7 @@ const LOOK_RULE: HowToPlayCard = {
 
 const LIVE_TURNS_RULE: HowToPlayCard = {
   icon: '🎤',
-  title: 'Спрашивайте по очереди',
+  title: 'Спрашивайте вслух по очереди',
   text: 'Первого выберет игра. Задай вопрос вслух и нажми на того, кого спрашиваешь: теперь его очередь. Сразу спросить в ответ нельзя.',
 };
 

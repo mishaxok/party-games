@@ -673,6 +673,11 @@ button:disabled {
   justify-content: space-between;
 }
 
+.how-to-play-label {
+  margin-top: 2px;
+  font-size: 0.9rem;
+}
+
 .how-to-play-card {
   align-items: center;
   min-height: 300px;

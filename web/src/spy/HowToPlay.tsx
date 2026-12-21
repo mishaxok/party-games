@@ -3,6 +3,8 @@ import type { HowToPlayCard } from './rules';
 
 interface Props {
   cards: readonly HowToPlayCard[];
+  /** What the room chose ("Слова · Хардкор · Онлайн"); none outside a room. */
+  label?: string;
   onClose: () => void;
 }
 
@@ -10,7 +12,7 @@ interface Props {
 const SWIPE_PX = 50;
 
 /** Full-screen rules: one short card at a time, turned by buttons, swipes or arrow keys. */
-export function HowToPlay({ cards, onClose }: Props) {
+export function HowToPlay({ cards, label, onClose }: Props) {
   const [index, setIndex] = useState(0);
   const swipeStart = useRef<number | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -48,7 +50,10 @@ export function HowToPlay({ cards, onClose }: Props) {
     >
       <div className="sheet-body how-to-play-body">
         <div className="how-to-play-top">
-          <h2 id="how-to-play-title">Как играть</h2>
+          <div>
+            <h2 id="how-to-play-title">Как играть</h2>
+            {label && <p className="how-to-play-label muted">В этой комнате: {label}</p>}
+          </div>
           <button type="button" className="icon-btn" aria-label="Закрыть" onClick={onClose}>
             ✕
           </button>
