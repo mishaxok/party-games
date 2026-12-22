@@ -99,6 +99,16 @@
   (не скачался образ — истёк токен GHCR; откат) → уведомление.
 - «Party: бэкап» — Push-монитор, отчёт от scripts/backup.sh (интервал 24 ч + повтор через час).
 - Токены — в ~/.config/party-deploy/env (`KUMA_PUSH_TOKEN=...`, `KUMA_BACKUP_PUSH_TOKEN=...`), не в git.
+- Prometheus и Grafana — в том же стеке ~/homelab/monitoring (свой локальный git-репозиторий ~/homelab, без remote;
+  секреты — в monitoring/.env, он в .gitignore):
+  - monitoring/prometheus/prometheus.yml — задание `party` → `party:9300` (каждые 15 с). Файл примонтирован
+    отдельно: править на месте (не заменять файл), применить — `docker kill -s HUP prometheus`, проверить цели —
+    `/api/v1/targets` у prometheus:9090 (из сети monitoring_default).
+  - monitoring/grafana/provisioning/ — источник Prometheus (`uid: prometheus`) и провайдер дашбордов из файлов;
+    alerting/ и plugins/ — пустые YAML, чтобы Grafana не писала ошибок. Применить — `docker restart grafana`.
+  - monitoring/grafana/dashboards/party-games.json — дашборд «Party Games» (uid `party-games`): сервер up,
+    комнаты, игроки, идущие раунды, начатые раунды по часам и режимам, победители и ошибки за период.
+    В интерфейсе он не редактируется: правка — в JSON, коммит, Grafana перечитывает файл раз в минуту.
 
 ## Дальше: этапы 4–7 (docs/SPEC-v2.md)
 Спецификация и уточнения к ней — docs/SPEC-v2.md; задачи — ROADMAP.md и issues (по milestone на этап).
@@ -277,7 +287,7 @@
   это проверяет тест в internal.test.ts.
 - Счётчики в памяти: после рестарта — с нуля (в PromQL — `increase()`/`rate()`).
 - party подключён к сети monitoring_default: Prometheus ходит на http://party:9300/metrics. Цель Prometheus и
-  дашборд Grafana — в ~/homelab.
+  дашборд Grafana — в ~/homelab (см. «Мониторинг»).
 
 ## Правила «Шпиона» (MVP)
 - 3–10 игроков. Хост создаёт комнату: код из 4 букв, ссылка, QR. Вход по имени, без регистрации.

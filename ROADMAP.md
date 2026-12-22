@@ -63,4 +63,4 @@
 - [x] Статистика: SQL-запросы с объяснениями
 - [x] Статистика: API и страница компании
 - [x] /metrics на внутреннем порту
-- [ ] Prometheus и дашборд Grafana в ~/homelab
+- [x] Prometheus и дашборд Grafana в ~/homelab
