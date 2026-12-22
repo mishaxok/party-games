@@ -4,3 +4,4 @@ export * from './spy.js';
 export * from './packLimits.js';
 export * from './packs.js';
 export * from './packText.js';
+export * from './stats.js';
