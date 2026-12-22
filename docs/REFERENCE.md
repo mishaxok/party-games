@@ -10,7 +10,8 @@
   Один Socket.IO-сервер на платформу, у каждой игры свой namespace (у «Шпиона» — /spy).
   `GET /health` — для healthcheck Docker и Uptime Kuma: `{"ok","db"}`, 503 если база не отвечает.
   Внутренний порт 9300 (`INTERNAL_PORT`, server/src/internal.ts, не публикуется через Cloudflare):
-  `GET /status` → `{"rooms","roundsInProgress","playersOnline"}` для скриптов деплоя.
+  `GET /status` → `{"rooms","roundsInProgress","playersOnline"}` для скриптов деплоя, `GET /metrics` — для
+  Prometheus (см. «Метрики»).
 - Логи: pino (server/src/logger.ts), JSON-строки в stdout (`docker logs party`); в dev (без
   `NODE_ENV=production`) — читаемые строки. `LOG_FORMAT=json|pretty`, `LOG_LEVEL` (по умолчанию info).
   Пишем старт/остановку, комнаты и раунды (код комнаты, числа, исход), ошибки. Никогда — имена, токены,
@@ -42,7 +43,7 @@
 
 ## CI
 - .github/workflows/ci.yml — на каждый PR в main и push в main: `npm ci`, `npm audit --audit-level=high`, typecheck, тесты, сборка,
-  затем E2E (при падении — отчёт Playwright в artifacts), затем Docker-образ + `scripts/smoke-test-image.sh` (запуск read-only, /health, /spy, Socket.IO, не root).
+  затем E2E (при падении — отчёт Playwright в artifacts), затем Docker-образ + `scripts/smoke-test-image.sh` (запуск read-only, /health, внутренние /status и /metrics, /spy, Socket.IO, не root).
 - На push в main проверенный образ публикуется в GHCR: `ghcr.io/mishaxok/party-games:latest` и `:sha-<7 символов>`.
 - Смоук-тест можно гонять локально: `docker build -t party-games:ci . && scripts/smoke-test-image.sh party-games:ci`.
 - Dependabot (.github/dependabot.yml): по понедельникам PR с обновлениями npm, GitHub Actions и базового образа;
@@ -52,8 +53,9 @@
 
 ## Деплой
 - Один образ: multi-stage Dockerfile, запуск не от root.
-- compose.yaml: `container_name: party`, образ `ghcr.io/mishaxok/party-games:latest`, внешняя сеть `proxy`,
-  БЕЗ `ports` (cloudflared ходит на http://party:3000 внутри сети).
+- compose.yaml: `container_name: party`, образ `ghcr.io/mishaxok/party-games:latest`, внешние сети `proxy` и
+  `monitoring_default` (для Prometheus; без этой сети `docker compose up` упадёт), БЕЗ `ports` (cloudflared ходит на
+  http://party:3000 внутри сети).
   Контейнер read-only; писать можно только в том `party-data` → /app/data (база).
 - Сервер — это та же машина. Деплой pull-based: systemd-таймер (пользовательский, deploy/systemd/,
   ставится `deploy/install.sh`) каждые 5 минут запускает `scripts/deploy.sh`:
@@ -264,9 +266,18 @@
   E2E — e2e/stats.spec.ts.
 
 ### Метрики
-- Внутренний порт 9300 (не через Cloudflare): уже есть `/status` для деплоя; `/metrics` для Prometheus
-  добавится туда же, написан вручную. Без высококардинальных меток (никаких кодов комнат и имён).
-- party подключён к сети monitoring_default; цель Prometheus и дашборд Grafana — в ~/homelab.
+- `GET /metrics` на внутреннем порту 9300 (не через Cloudflare), рядом с `/status`. Текстовый формат Prometheus
+  0.0.4, написан вручную без prom-client (server/src/metrics.ts, отдаёт internal.ts):
+  - `party_rooms`, `party_players_online`, `party_rounds_in_progress` — gauge, считаются в момент запроса;
+  - `party_rounds_started_total{mode}`, `party_rounds_finished_total{mode,winner}` — counter, считаются там же, где
+    логи «round started» / «round finished» (`reportChange` в spy/socket.ts);
+  - `party_errors_total{kind}`: `round_not_saved` (статистика не записалась), `http_handler` (500 в app.ts).
+- Метки — только из фиксированных списков (`mode`: locations/words, `winner`: spy/civilians, `kind`: см. выше),
+  все сочетания сразу выводятся с нулями; чужое значение не считается. Коды комнат и имена в метки не попадают —
+  это проверяет тест в internal.test.ts.
+- Счётчики в памяти: после рестарта — с нуля (в PromQL — `increase()`/`rate()`).
+- party подключён к сети monitoring_default: Prometheus ходит на http://party:9300/metrics. Цель Prometheus и
+  дашборд Grafana — в ~/homelab.
 
 ## Правила «Шпиона» (MVP)
 - 3–10 игроков. Хост создаёт комнату: код из 4 букв, ссылка, QR. Вход по имени, без регистрации.

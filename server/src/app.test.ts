@@ -40,6 +40,30 @@ describe('server app', () => {
     expect(await res.json()).toEqual({ ok: true, db: true });
   });
 
+  it('an HTTP handler that throws answers 500 and is counted in the metrics', async () => {
+    const broken = createApp({
+      db: openDatabase(':memory:'),
+      spyCatalog: testCatalog,
+      companies: {
+        get: () => {
+          throw new Error('database is locked');
+        },
+        create: () => ({ ok: false, error: 'CODE_TAKEN' }),
+        remove: () => false,
+      },
+    });
+    await new Promise<void>((resolve) => broken.httpServer.listen(0, resolve));
+    try {
+      const { port } = broken.httpServer.address() as AddressInfo;
+      expect((await fetch(`http://localhost:${port}/api/companies/ABCD/stats`)).status).toBe(500);
+      expect(broken.metrics.render({ rooms: 0, playersOnline: 0, roundsInProgress: 0 })).toContain(
+        'party_errors_total{kind="http_handler"} 1\n',
+      );
+    } finally {
+      await broken.io.close();
+    }
+  });
+
   it('GET /health answers 503 when the database is gone', async () => {
     const db = openDatabase(':memory:');
     const broken = createApp({ db, spyCatalog: testCatalog });

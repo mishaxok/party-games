@@ -33,6 +33,7 @@ import {
 } from './rooms.js';
 import type { CompanyStore } from '../companies/store.js';
 import { silentLogger, type Logger } from '../logger.js';
+import type { Metrics } from '../metrics.js';
 import { hashOwnerToken, isOwnerToken, newOwnerToken } from '../owner.js';
 import type { PackStore } from '../packs/store.js';
 import { roundRecord } from '../stats/record.js';
@@ -69,6 +70,8 @@ export interface SpyOptions {
   packs?: PackStore;
   /** Where the finished rounds of companies are written. Without it, nothing is. */
   stats?: StatsStore;
+  /** Counters for /metrics on the internal port. Without them, nothing is counted. */
+  metrics?: Metrics;
 }
 
 /** Does the token (as the client sent it: anything) belong to the company's owner? */
@@ -127,7 +130,7 @@ export function registerSpy(
 
   function save(room: Room): void {
     const before = rooms.get(room.code);
-    logChange(before, room);
+    reportChange(before, room);
     if (before) record(before, room);
     rooms.set(room.code, room);
     broadcast(room);
@@ -143,14 +146,16 @@ export function registerSpy(
     } catch (error) {
       // The game goes on: a lost round in the statistics is better than a stuck room.
       log.error({ err: error, room: after.code }, 'round not saved');
+      options.metrics?.error('round_not_saved');
     }
   }
 
   /**
-   * Logs what happened to a room between two states. Only the room code, counts and
-   * outcome kinds: names, tokens, the location and guesses stay out of the logs.
+   * Logs and counts (metrics) what happened to a room between two states. Only the room
+   * code, counts and outcome kinds: names, tokens, the location and guesses stay out of
+   * the logs. The metrics get no room code either, only the mode and the winner.
    */
-  function logChange(before: Room | undefined, after: Room): void {
+  function reportChange(before: Room | undefined, after: Room): void {
     const room = after.code;
     if (!before) {
       log.info({ room, company: after.company !== null }, 'room created');
@@ -164,10 +169,12 @@ export function registerSpy(
         { room, round: after.roundNumber, players: after.players.length, mode: after.settings.mode, difficulty: after.settings.difficulty },
         'round started',
       );
+      options.metrics?.roundStarted(after.settings.mode);
     } else if (to === 'results' && after.result) {
       const { winner, outcome } = after.result;
       const turns = before.round?.turns.length ?? 0;
       log.info({ room, round: after.result.roundNumber, winner, outcome: outcome.kind, turns }, 'round finished');
+      options.metrics?.roundFinished(after.result.mode, winner);
     } else if (from === 'playing') {
       log.info({ room, players: after.players.length }, 'round aborted');
     }

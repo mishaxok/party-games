@@ -38,6 +38,10 @@ docker exec "$NAME" node -e \
   "fetch('http://localhost:9300/status').then(r => r.json()).then(j => process.exit(j.rooms === 0 ? 0 : 1))"
 echo "  internal /status answers on 9300"
 
+docker exec "$NAME" node -e \
+  "fetch('http://localhost:9300/metrics').then(r => r.text()).then(t => process.exit(/^party_rooms 0$/m.test(t) ? 0 : 1))"
+echo "  internal /metrics answers on 9300"
+
 docker exec "$NAME" test -s /app/data/party.db
 echo "  database created on the volume"
 

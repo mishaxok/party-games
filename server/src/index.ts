@@ -26,7 +26,7 @@ process.on('unhandledRejection', (reason) => {
 });
 
 const PORT = Number(process.env.PORT ?? 3000);
-// Not published through Cloudflare: /status for scripts/deploy.sh (and /metrics later).
+// Not published through Cloudflare: /status for scripts/deploy.sh, /metrics for Prometheus.
 const INTERNAL_PORT = Number(process.env.INTERNAL_PORT ?? 9300);
 // server/dist/index.js (or server/src/index.ts) -> ../../web/dist
 const STATIC_DIR =
@@ -51,7 +51,7 @@ if (version > MIGRATIONS.length) {
 const packs = createPackStore(db, loadBuiltinPacks(`${CONTENT_DIR}/packs`));
 log.info({ builtIn: packs.builtIn().length }, 'packs ready');
 
-const { httpServer, io, spy } = createApp({
+const { httpServer, io, spy, metrics } = createApp({
   db,
   packs,
   spyCatalog: spyCatalog(packs.builtIn()),
@@ -64,9 +64,9 @@ httpServer.listen(PORT, () => {
   log.info({ port: PORT }, 'server listening (all interfaces)');
 });
 
-const internalServer = createInternalServer(spy);
+const internalServer = createInternalServer(spy, metrics);
 internalServer.listen(INTERNAL_PORT, () => {
-  log.info({ port: INTERNAL_PORT }, 'internal status listening');
+  log.info({ port: INTERNAL_PORT }, 'internal status and metrics listening');
 });
 
 // How long players get to see "the server is updating" before the connection drops.

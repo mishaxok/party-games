@@ -3,6 +3,7 @@ import { Server } from 'socket.io';
 import { createCompanyStore, type CompanyStore } from './companies/store.js';
 import { isDatabaseOk, type Database } from './db/database.js';
 import { silentLogger, type Logger } from './logger.js';
+import { createMetrics, type Metrics } from './metrics.js';
 import { createPacksApi, type PacksApi } from './packs/http.js';
 import { createPackStore, type PackStore } from './packs/store.js';
 import type { SpyCatalog } from './spy/content.js';
@@ -29,6 +30,8 @@ export interface AppOptions {
   companies?: CompanyStore;
   /** Statistics of companies; by default the tables of `db`. */
   stats?: StatsStore;
+  /** Counters for /metrics (internal.ts); a fresh set if not given. */
+  metrics?: Metrics;
 }
 
 async function handleHttp(
@@ -70,10 +73,12 @@ export function createApp(options: AppOptions) {
   const packsApi = createPacksApi(packs, log);
   const companies = options.companies ?? createCompanyStore(options.db);
   const statsApi = createStatsApi(companies, createStatsQueries(options.db), log);
+  const metrics = options.metrics ?? createMetrics();
   const httpServer = createServer((req, res) => {
     handleHttp(req, res, options, packsApi, statsApi).catch((error: unknown) => {
       // The path only, without the query string: it could carry anything.
       log.error({ err: error, path: req.url?.split('?')[0] }, 'HTTP handler failed');
+      metrics.error('http_handler');
       if (!res.headersSent) res.writeHead(500);
       res.end();
     });
@@ -86,8 +91,9 @@ export function createApp(options: AppOptions) {
     log,
     packs,
     stats: options.stats ?? createStatsStore(options.db),
+    metrics,
   });
 
-  // `spy`: numbers for the internal port (internal.ts).
-  return { httpServer, io, spy };
+  // `spy` and `metrics`: numbers for the internal port (internal.ts).
+  return { httpServer, io, spy, metrics };
 }

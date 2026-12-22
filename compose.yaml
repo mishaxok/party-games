@@ -9,6 +9,8 @@ services:
     # No `ports:` on purpose — cloudflared reaches http://party:3000 inside the "proxy" network.
     networks:
       - proxy
+      # Prometheus (~/homelab/monitoring) scrapes http://party:9300/metrics on this network.
+      - monitoring
     read_only: true
     # The only writable folder: the SQLite database survives restarts and new images.
     volumes:
@@ -20,6 +22,9 @@ services:
 
 networks:
   proxy:
+    external: true
+  monitoring:
+    name: monitoring_default
     external: true
 
 volumes:

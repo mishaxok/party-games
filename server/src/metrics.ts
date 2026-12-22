@@ -1,0 +1,94 @@
+// Metrics for Prometheus, written by hand (no prom-client): a few counters in memory,
+// rendered in the Prometheus text format on the internal port (internal.ts).
+//
+// Label values only ever come from the fixed lists below: no room codes, names or
+// anything else a player typed. A value outside the lists is ignored, not counted.
+// Counters start from zero after every restart; Prometheus' increase()/rate() handle that.
+import { SPY_MODES, type SpyMode, type Winner } from '@party/shared';
+
+const WINNERS = ['spy', 'civilians'] as const satisfies readonly Winner[];
+
+/** What can go wrong without stopping the server. */
+export const ERROR_KINDS = ['round_not_saved', 'http_handler'] as const;
+export type ErrorKind = (typeof ERROR_KINDS)[number];
+
+/** The numbers that are read at the moment of the scrape (see SpyStats in spy/socket.ts). */
+export interface Gauges {
+  rooms: number;
+  playersOnline: number;
+  roundsInProgress: number;
+}
+
+export interface Metrics {
+  roundStarted: (mode: SpyMode) => void;
+  roundFinished: (mode: SpyMode, winner: Winner) => void;
+  error: (kind: ErrorKind) => void;
+  /** The whole /metrics page. */
+  render: (gauges: Gauges) => string;
+}
+
+/** Text format 0.0.4: what Prometheus expects in the Content-Type of /metrics. */
+export const METRICS_CONTENT_TYPE = 'text/plain; version=0.0.4; charset=utf-8';
+
+/** `{mode="words",winner="spy"}` (or '' without labels). Values come from the fixed lists only. */
+function labels(pairs: Record<string, string>): string {
+  const inside = Object.entries(pairs)
+    .map(([name, value]) => `${name}="${value}"`)
+    .join(',');
+  return inside ? `{${inside}}` : '';
+}
+
+/** A counter with every allowed label combination known in advance, all starting at 0. */
+function createCounter(name: string, help: string, combinations: Record<string, string>[]) {
+  const values = new Map(combinations.map((pairs) => [labels(pairs), 0]));
+  return {
+    inc(pairs: Record<string, string>): void {
+      const key = labels(pairs);
+      const value = values.get(key);
+      // Unknown label values are dropped: that keeps anything unexpected out of the labels.
+      if (value !== undefined) values.set(key, value + 1);
+    },
+    render(): string {
+      const lines = [`# HELP ${name} ${help}`, `# TYPE ${name} counter`];
+      for (const [key, value] of values) lines.push(`${name}${key} ${value}`);
+      return lines.join('\n');
+    },
+  };
+}
+
+function gauge(name: string, help: string, value: number): string {
+  return [`# HELP ${name} ${help}`, `# TYPE ${name} gauge`, `${name} ${value}`].join('\n');
+}
+
+export function createMetrics(): Metrics {
+  const started = createCounter(
+    'party_rounds_started_total',
+    'Rounds of "Spy" started since the server started.',
+    SPY_MODES.map((mode) => ({ mode })),
+  );
+  const finished = createCounter(
+    'party_rounds_finished_total',
+    'Rounds of "Spy" finished with a winner since the server started.',
+    SPY_MODES.flatMap((mode) => WINNERS.map((winner) => ({ mode, winner }))),
+  );
+  const errors = createCounter(
+    'party_errors_total',
+    'Errors that did not stop the server, by kind.',
+    ERROR_KINDS.map((kind) => ({ kind })),
+  );
+
+  return {
+    roundStarted: (mode) => started.inc({ mode }),
+    roundFinished: (mode, winner) => finished.inc({ mode, winner }),
+    error: (kind) => errors.inc({ kind }),
+    render: (gauges) =>
+      [
+        gauge('party_rooms', 'Rooms that exist right now.', gauges.rooms),
+        gauge('party_players_online', 'Players with a live connection right now.', gauges.playersOnline),
+        gauge('party_rounds_in_progress', 'Rounds being played right now.', gauges.roundsInProgress),
+        started.render(),
+        finished.render(),
+        errors.render(),
+      ].join('\n') + '\n',
+  };
+}

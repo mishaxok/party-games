@@ -28,7 +28,7 @@ describe('internal server', () => {
   beforeEach(async () => {
     app = createApp({ db: openDatabase(':memory:'), spyCatalog: testCatalog });
     baseUrl = await listen(app.httpServer);
-    internal = createInternalServer(app.spy);
+    internal = createInternalServer(app.spy, app.metrics);
     internalUrl = await listen(internal);
   });
 
@@ -58,6 +58,50 @@ describe('internal server', () => {
     // A lost connection keeps the place (5 min), but the player is not online.
     clients[1]!.disconnect();
     await expect.poll(status).toEqual({ rooms: 2, roundsInProgress: 1, playersOnline: 3 });
+  });
+
+  describe('GET /metrics', () => {
+    const metrics = async () => {
+      const res = await fetch(`${internalUrl}/metrics`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('text/plain; version=0.0.4; charset=utf-8');
+      return res.text();
+    };
+
+    /** Creates a room of three, plays one round and the host ends it (the spy wins). */
+    async function playRound() {
+      const host = player();
+      const created = await host.emitWithAck('room:create', { name: 'Аня' });
+      if (!created.ok) throw new Error(created.error);
+      const code = created.room.code;
+      for (const name of ['Борис', 'Вера']) await player().emitWithAck('room:join', { code, name });
+      expect(await host.emitWithAck('game:start')).toEqual({ ok: true });
+      const playing = await metrics();
+      expect(await host.emitWithAck('game:end')).toEqual({ ok: true });
+      return { code, playing };
+    }
+
+    it('shows the gauges and counts started and finished rounds', async () => {
+      const { playing } = await playRound();
+      expect(playing).toContain('party_rooms 1\n');
+      expect(playing).toContain('party_players_online 3\n');
+      expect(playing).toContain('party_rounds_in_progress 1\n');
+      expect(playing).toContain('party_rounds_started_total{mode="locations"} 1\n');
+
+      const after = await metrics();
+      expect(after).toContain('party_rounds_in_progress 0\n');
+      expect(after).toContain('party_rounds_finished_total{mode="locations",winner="spy"} 1\n');
+      expect(after).toContain('party_rounds_finished_total{mode="locations",winner="civilians"} 0\n');
+    });
+
+    it('never carries room codes, names or other labels than mode, winner and kind', async () => {
+      const { code, playing } = await playRound();
+      for (const text of [playing, await metrics()]) {
+        for (const secret of [code, 'Аня', 'Борис', 'Вера']) expect(text).not.toContain(secret);
+        const labelNames = [...text.matchAll(/[{,]([a-z_]+)="/g)].map((m) => m[1]);
+        expect(new Set(labelNames)).toEqual(new Set(['mode', 'winner', 'kind']));
+      }
+    });
   });
 
   it('answers 404 for anything else', async () => {

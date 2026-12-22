@@ -5,6 +5,7 @@ import type { EnterRoomResult, RoomView, SpyClientToServerEvents, SpyServerToCli
 import { createApp } from '../app.js';
 import { createCompanyStore, type CompanyStore } from '../companies/store.js';
 import { openDatabase } from '../db/database.js';
+import type { StatsStore } from '../stats/store.js';
 import { testCatalog } from './catalog.fixture.js';
 
 type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;
@@ -15,10 +16,10 @@ describe('companies over Socket.IO', () => {
   let url: string;
   const clients: Client[] = [];
 
-  async function start(store?: CompanyStore) {
+  async function start(store?: CompanyStore, stats?: StatsStore) {
     const db = openDatabase(':memory:');
     companies = store ?? createCompanyStore(db);
-    app = createApp({ db, companies, spyCatalog: testCatalog });
+    app = createApp({ db, companies, spyCatalog: testCatalog, stats });
     await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
     url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}/spy`;
   }
@@ -179,5 +180,23 @@ describe('companies over Socket.IO', () => {
       expect(room.code).toMatch(/^Z/);
       expect(room.company).toBeNull();
     }
+  });
+
+  it('a round that cannot be saved does not stop the game, and is counted as an error', async () => {
+    await start(undefined, {
+      saveRound: () => {
+        throw new Error('disk full');
+      },
+    });
+    const { code, alice } = await pinnedRoom();
+    entered(await newClient().emitWithAck('room:join', { code, name: 'Carol' }));
+    expect(await alice.emitWithAck('game:start')).toEqual({ ok: true });
+    const results = stateWhere(alice, (room) => room.phase === 'results');
+    expect(await alice.emitWithAck('game:end')).toEqual({ ok: true });
+    expect((await results).result?.winner).toBe('spy');
+
+    const text = app.metrics.render({ rooms: 0, playersOnline: 0, roundsInProgress: 0 });
+    expect(text).toContain('party_errors_total{kind="round_not_saved"} 1\n');
+    expect(text).toContain('party_rounds_finished_total{mode="locations",winner="spy"} 1\n');
   });
 });
