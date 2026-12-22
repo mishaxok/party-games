@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_COMPANIES_PER_OWNER } from '@party/shared';
+import { MAX_COMPANIES_PER_OWNER, type RoomSettings } from '@party/shared';
 import { openDatabase, type Database } from '../db/database.js';
 import { MIGRATIONS } from '../db/migrations.js';
 import { hashOwnerToken, newOwnerToken } from '../owner.js';
@@ -21,9 +21,41 @@ describe('company store', () => {
     const created = companies.create(token, 'ABCD', 'Пятничные');
     expect(created).toEqual({
       ok: true,
-      company: { code: 'ABCD', name: 'Пятничные', ownerTokenHash: hashOwnerToken(token), createdAt: NOW },
+      company: {
+        code: 'ABCD',
+        name: 'Пятничные',
+        ownerTokenHash: hashOwnerToken(token),
+        createdAt: NOW,
+        settings: null,
+      },
     });
     expect(companies.get('ABCD')).toEqual(created.ok && created.company);
+  });
+
+  it("remembers the room's settings, and gives back whatever is stored without trusting it", () => {
+    const { db, companies } = store();
+    companies.create(newOwnerToken(), 'ABCD', 'Пятничные');
+    companies.create(newOwnerToken(), 'EFGH', 'Другие');
+    const settings: RoomSettings = {
+      mode: 'words',
+      difficulty: 'hard',
+      online: true,
+      roundMinutes: 6,
+      locationSetIds: ['classic'],
+      wordSetIds: ['food', 'animals'],
+    };
+    companies.saveSettings('ABCD', settings);
+    expect(companies.get('ABCD')?.settings).toEqual(settings);
+    expect(companies.get('EFGH')?.settings).toBeNull();
+
+    companies.saveSettings('ABCD', { ...settings, mode: 'locations' });
+    expect(companies.get('ABCD')?.settings).toEqual({ ...settings, mode: 'locations' });
+
+    // Broken JSON (written by hand, or by who knows what): read as nothing, not an error.
+    db.prepare("UPDATE companies SET settings = '{oops' WHERE code = 'ABCD'").run();
+    expect(companies.get('ABCD')?.settings).toBeNull();
+    // A company that is gone: nothing to update, nothing breaks.
+    expect(() => companies.saveSettings('ZZZZ', settings)).not.toThrow();
   });
 
   it('keeps only a hash of the owner token', () => {

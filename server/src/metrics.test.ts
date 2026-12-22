@@ -19,6 +19,7 @@ describe('metrics', () => {
       'party_rounds_finished_total{mode="words",winner="spy"} 0',
       'party_rounds_finished_total{mode="words",winner="civilians"} 0',
       'party_errors_total{kind="round_not_saved"} 0',
+      'party_errors_total{kind="settings_not_saved"} 0',
       'party_errors_total{kind="http_handler"} 0',
     ]);
   });

@@ -50,6 +50,7 @@ describe('server app', () => {
         },
         create: () => ({ ok: false, error: 'CODE_TAKEN' }),
         remove: () => false,
+        saveSettings: () => {},
       },
     });
     await new Promise<void>((resolve) => broken.httpServer.listen(0, resolve));

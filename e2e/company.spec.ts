@@ -10,7 +10,7 @@ async function joinByLink(page: Page, link: string, name: string) {
 
 const isHostOn = (page: Page) => page.getByRole('button', { name: /Начать.*раунд/ });
 
-// A company: the host pins the room, everyone leaves, and the code still works.
+// A company: the host pins the room, everyone leaves, and the code still works, with the same settings.
 test('the host pins the room for the company; its code works after everyone left', async ({ browser }) => {
   const [misha, anya, oleg] = await Promise.all(['Миша', 'Аня', 'Олег'].map((name) => openPhone(browser, name)));
 
@@ -40,6 +40,11 @@ test('the host pins the room for the company; its code works after everyone left
   await expect(company.getByRole('heading', { name: 'Твоя компания 🏠' })).toBeVisible();
   await expect(anya!.page.getByRole('region', { name: 'Компания' })).toHaveCount(0);
 
+  // The host picks words mode: the company keeps it.
+  const mode = (page: Page) => page.getByRole('radiogroup', { name: 'Режим' });
+  await mode(misha!.page).getByRole('radio', { name: 'Слова' }).click();
+  await expect(anya!.page.getByText('Режим: Слова')).toBeVisible();
+
   // Everybody leaves: the room closes, but the company stays.
   for (const phone of [misha!, anya!]) await phone.page.getByRole('button', { name: 'Выйти из комнаты' }).click();
 
@@ -49,6 +54,7 @@ test('the host pins the room for the company; its code works after everyone left
   await joinByLink(oleg!.page, link, 'Олег');
   await expect(oleg!.page.getByText('🏠 Пятничные')).toBeVisible();
   await expect(isHostOn(oleg!.page)).toBeVisible();
+  await expect(mode(oleg!.page).getByRole('radio', { name: 'Слова' })).toBeChecked(); // the settings it had
 
   // Misha's browser holds the owner token: coming back, Misha is the host again.
   await joinByLink(misha!.page, link, 'Миша');

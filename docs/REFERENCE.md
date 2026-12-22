@@ -218,13 +218,14 @@
 ### Компании
 - Хост в лобби закрепляет комнату (блок «Играете часто?», web/src/spy/CompanyPanel.tsx): `room:pin { name, ownerToken? }`
   (`pinRoom` в rooms.ts: только хост, один раз, название 1…`MAX_COMPANY_NAME_LENGTH` = 30). Код компании = код
-  комнаты (ссылки не меняются). Таблица `companies` (миграция 3: code, name, хэш токена, created_at),
-  `CompanyStore` (server/src/companies/store.ts: `get`, `create`; ≤ `MAX_COMPANIES_PER_OWNER` = 10 на владельца).
+  комнаты (ссылки не меняются). Таблица `companies` (миграция 3: code, name, хэш токена, created_at; миграция 5:
+  settings — JSON настроек комнаты или NULL), `CompanyStore` (server/src/companies/store.ts: `get`, `create`,
+  `remove`, `saveSettings`; ≤ `MAX_COMPANIES_PER_OWNER` = 10 на владельца).
 - Владелец — тот же токен, что у паков: server/src/owner.ts (`newOwnerToken`, `isOwnerToken`, `hashOwnerToken`),
   в браузере web/src/owner.ts (localStorage `packs:ownerToken` — старое имя ключа, не менять). Нет токена —
   сервер выдаёт новый в ответе на `room:pin`. Браузер шлёт токен в `room:join`, только нашему серверу.
 - Комната компании живёт в памяти, пока в ней кто-то есть; закрылась — `room:join` по коду открывает её заново
-  (настройки по умолчанию). Случайным комнатам коды компаний не выдаются. Хост — владелец, если он в комнате
+  с сохранёнными настройками. Случайным комнатам коды компаний не выдаются. Хост — владелец, если он в комнате
   (`room.ownerId`; пришёл — становится хостом), иначе первый вошедший. Всем в `RoomView.company` — только название.
   В лог — только код комнаты (`room pinned as a company`), название — нет (logger.test.ts). E2E — e2e/company.spec.ts.
 - Удаление: владелец в комнате (`RoomView.company.isOwner`) — «Удалить компанию» с подтверждением →
@@ -232,6 +233,13 @@
   Комната доигрывает как обычная; все вышли — код больше не работает (может достаться новой комнате).
   Статистика удаляется каскадом: ВСЕ таблицы компании ссылаются на `companies(code)` (или на таблицу, которая
   ссылается) с `ON DELETE CASCADE` — тест «the real schema» в server/src/companies/store.test.ts это проверяет.
+- Настройки комнаты компании: `rememberSettings` в spy/socket.ts пишет `room.settings` в `companies.settings`
+  при каждом их изменении, при закреплении и при повторном открытии (не записалось — лог `settings not saved` и
+  `party_errors_total{kind="settings_not_saved"}`, игра идёт дальше). При открытии — `restoreSettings` (spy/settings.ts,
+  чистая функция): сохранённое не доверяем — неверное поле → по умолчанию, исчезнувшие наборы пропускаются, не
+  осталось ни одного набора вида → все встроенные этого вида. Свои паки возвращаются только паки ВЛАДЕЛЬЦА компании
+  (`PackStore.listOwnedByHash`), в свежей версии; пак, который принёс другой хост, не возвращается — та же граница,
+  что у `room:addPack` (пак находит только токен его владельца). Удалённый пак просто выпадает.
 
 ### Статистика: таблицы (миграция 4, server/src/db/migrations.ts)
 Пишутся только законченные раунды компаний (прерванные и раунды обычных комнат — нет). Всё висит на
@@ -281,7 +289,8 @@
   - `party_rooms`, `party_players_online`, `party_rounds_in_progress` — gauge, считаются в момент запроса;
   - `party_rounds_started_total{mode}`, `party_rounds_finished_total{mode,winner}` — counter, считаются там же, где
     логи «round started» / «round finished» (`reportChange` в spy/socket.ts);
-  - `party_errors_total{kind}`: `round_not_saved` (статистика не записалась), `http_handler` (500 в app.ts).
+  - `party_errors_total{kind}`: `round_not_saved` (статистика не записалась), `settings_not_saved` (настройки
+    компании не записались), `http_handler` (500 в app.ts).
 - Метки — только из фиксированных списков (`mode`: locations/words, `winner`: spy/civilians, `kind`: см. выше),
   все сочетания сразу выводятся с нулями; чужое значение не считается. Коды комнат и имена в метки не попадают —
   это проверяет тест в internal.test.ts.

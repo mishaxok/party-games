@@ -9,7 +9,7 @@ import { SPY_MODES, type SpyMode, type Winner } from '@party/shared';
 const WINNERS = ['spy', 'civilians'] as const satisfies readonly Winner[];
 
 /** What can go wrong without stopping the server. */
-export const ERROR_KINDS = ['round_not_saved', 'http_handler'] as const;
+export const ERROR_KINDS = ['round_not_saved', 'settings_not_saved', 'http_handler'] as const;
 export type ErrorKind = (typeof ERROR_KINDS)[number];
 
 /** The numbers that are read at the moment of the scrape (see SpyStats in spy/socket.ts). */

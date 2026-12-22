@@ -5,13 +5,14 @@ import {
   ROUND_MINUTES_OPTIONS,
   SPY_DIFFICULTIES,
   SPY_MODES,
+  type Pack,
   type RoomSettings,
   type RoundMinutes,
   type SettingsErrorCode,
   type SpyDifficulty,
   type SpyMode,
 } from '@party/shared';
-import type { LocationSet, SpyCatalog, WordSet } from './content.js';
+import { toLocationSet, toWordSet, type LocationSet, type SpyCatalog, type WordSet } from './content.js';
 import { roomCatalog, type Room } from './rooms.js';
 
 export type UpdateSettingsOutcome = { ok: true; room: Room } | { ok: false; error: SettingsErrorCode };
@@ -116,6 +117,12 @@ export function updateSettings(
 /** A copy of one of the host's own packs, ready for the room. */
 export type CustomSet = { type: 'locations'; set: LocationSet } | { type: 'words'; set: WordSet };
 
+export function toCustomSet(pack: Pack): CustomSet {
+  return pack.type === 'locations'
+    ? { type: 'locations', set: toLocationSet(pack) }
+    : { type: 'words', set: toWordSet(pack) };
+}
+
 /** A fresh copy keeps its place; a new set goes last. */
 function withSet<T extends { id: string }>(sets: readonly T[], set: T): T[] {
   return sets.some((s) => s.id === set.id) ? sets.map((s) => (s.id === set.id ? set : s)) : [...sets, set];
@@ -157,4 +164,67 @@ export function addCustomSet(room: Room, playerId: string, custom: CustomSet): U
       settings: { ...room.settings, wordSetIds: withId(room.settings.wordSetIds, id) },
     },
   };
+}
+
+/** A company's room opening again: its saved settings and the packs of its owner they had chosen. */
+export interface RestoredSettings {
+  settings: RoomSettings;
+  customSets: LocationSet[];
+  customWordSets: WordSet[];
+}
+
+/** The strings of an array, each once, in order; [] for anything that isn't an array. */
+function idList(value: unknown): string[] {
+  return Array.isArray(value) ? [...new Set(value.filter((id): id is string => typeof id === 'string'))] : [];
+}
+
+/** The chosen ids that `sets` still has, in the order of `sets`; every id of `fallback` if none is left. */
+function chosenIds(chosen: readonly string[], sets: readonly { id: string }[], fallback: readonly { id: string }[]) {
+  const wanted = new Set(chosen);
+  const ids = sets.filter((set) => wanted.has(set.id)).map((set) => set.id);
+  return ids.length > 0 ? ids : fallback.map((set) => set.id);
+}
+
+/**
+ * The settings a company's room opens with again (saved by companies/store.ts saveSettings).
+ * What was saved is not trusted (an older version may have written it, a pack may be gone):
+ * every field that is wrong falls back to the default, sets that are gone are skipped, and if
+ * no set of a kind is left, every built-in set of that kind is chosen.
+ * Of the players' own packs, only the company owner's (`ownPacks`) come back, in a fresh copy:
+ * a pack another host brought stays theirs, as with room:addPack.
+ */
+export function restoreSettings(
+  stored: unknown,
+  catalog: SpyCatalog,
+  ownPacks: readonly CustomSet[],
+): RestoredSettings {
+  const defaults = defaultSettings(catalog);
+  const saved =
+    typeof stored === 'object' && stored !== null && !Array.isArray(stored) ? (stored as Record<string, unknown>) : {};
+  const locationIds = idList(saved.locationSetIds);
+  const wordIds = idList(saved.wordSetIds);
+
+  // The owner's packs the room had chosen, in the order they were added.
+  const ownLocations = new Map<string, LocationSet>();
+  const ownWords = new Map<string, WordSet>();
+  for (const pack of ownPacks) {
+    if (pack.type === 'locations') ownLocations.set(pack.set.id, pack.set);
+    else ownWords.set(pack.set.id, pack.set);
+  }
+  const customSets = locationIds.flatMap((id) => ownLocations.get(id) ?? []).slice(0, MAX_CUSTOM_SETS);
+  const customWordSets = wordIds
+    .flatMap((id) => ownWords.get(id) ?? [])
+    .slice(0, MAX_CUSTOM_SETS - customSets.length);
+
+  const settings: RoomSettings = {
+    mode: isMode(saved.mode) ? saved.mode : defaults.mode,
+    difficulty: isDifficulty(saved.difficulty) ? saved.difficulty : defaults.difficulty,
+    online: typeof saved.online === 'boolean' ? saved.online : defaults.online,
+    roundMinutes: isRoundMinutes(saved.roundMinutes) ? saved.roundMinutes : defaults.roundMinutes,
+    locationSetIds: chosenIds(locationIds, [...catalog.sets, ...customSets], catalog.sets),
+    wordSetIds: chosenIds(wordIds, [...catalog.wordSets, ...customWordSets], catalog.wordSets),
+  };
+  // Words without a single word set would have nothing to deal (as in updateSettings).
+  if (settings.mode === 'words' && settings.wordSetIds.length === 0) settings.mode = 'locations';
+  return { settings, customSets, customWordSets };
 }

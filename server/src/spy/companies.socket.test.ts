@@ -1,10 +1,17 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
-import type { EnterRoomResult, RoomView, SpyClientToServerEvents, SpyServerToClientEvents } from '@party/shared';
+import type {
+  EnterRoomResult,
+  RoomSettings,
+  RoomView,
+  SpyClientToServerEvents,
+  SpyServerToClientEvents,
+} from '@party/shared';
 import { createApp } from '../app.js';
 import { createCompanyStore, type CompanyStore } from '../companies/store.js';
 import { openDatabase } from '../db/database.js';
+import { createPackStore, type PackStore } from '../packs/store.js';
 import type { StatsStore } from '../stats/store.js';
 import { testCatalog } from './catalog.fixture.js';
 
@@ -13,13 +20,15 @@ type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;
 describe('companies over Socket.IO', () => {
   let app: ReturnType<typeof createApp>;
   let companies: CompanyStore;
+  let packs: PackStore;
   let url: string;
   const clients: Client[] = [];
 
   async function start(store?: CompanyStore, stats?: StatsStore) {
     const db = openDatabase(':memory:');
     companies = store ?? createCompanyStore(db);
-    app = createApp({ db, companies, spyCatalog: testCatalog, stats });
+    packs = createPackStore(db, []);
+    app = createApp({ db, companies, packs, spyCatalog: testCatalog, stats });
     await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
     url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}/spy`;
   }
@@ -169,11 +178,12 @@ describe('companies over Socket.IO', () => {
 
   it("a new room never gets a company's code", async () => {
     // Every code is a company's, except those starting with Z.
-    const taken = { code: '', name: 'Чужие', ownerTokenHash: '', createdAt: '' };
+    const taken = { code: '', name: 'Чужие', ownerTokenHash: '', createdAt: '', settings: null };
     await start({
       get: (code) => (code.startsWith('Z') ? undefined : { ...taken, code }),
       create: () => ({ ok: false, error: 'CODE_TAKEN' }),
       remove: () => false,
+      saveSettings: () => {},
     });
     for (let i = 0; i < 5; i++) {
       const { room } = entered(await newClient().emitWithAck('room:create', { name: 'Alice' }));
@@ -198,5 +208,104 @@ describe('companies over Socket.IO', () => {
     const text = app.metrics.render({ rooms: 0, playersOnline: 0, roundsInProgress: 0 });
     expect(text).toContain('party_errors_total{kind="round_not_saved"} 1\n');
     expect(text).toContain('party_rounds_finished_total{mode="locations",winner="spy"} 1\n');
+  });
+
+  describe("the room's settings", () => {
+    /** Everyone leaves; the room is gone from memory, only the company is left. */
+    async function everyoneLeaves(...clients: Client[]) {
+      for (const client of clients) client.emit('room:leave');
+      await expect.poll(() => app.spy.rooms()).toBe(0);
+    }
+
+    const ownPack = (title: string) => ({
+      type: 'locations',
+      title,
+      items: ['Порт', 'Вокзал', 'Рынок', 'Музей', 'Цирк'].map((text) => ({ text, roles: ['Гость'] })),
+    });
+
+    it('a company room opens again with the settings it had', async () => {
+      await start();
+      const { code, alice, bob } = await pinnedRoom();
+      const changed: Partial<RoomSettings> = {
+        mode: 'words',
+        difficulty: 'hard',
+        online: true,
+        roundMinutes: 6,
+        wordSetIds: ['tools'],
+      };
+      expect(await alice.emitWithAck('room:updateSettings', changed)).toEqual({ ok: true });
+      await everyoneLeaves(alice, bob);
+
+      const { room } = entered(await newClient().emitWithAck('room:join', { code, name: 'Carol' }));
+      expect(room.settings).toEqual({ ...room.settings, ...changed });
+      expect(room.settings.locationSetIds).toEqual(['alpha', 'beta', 'gamma']);
+    });
+
+    it('settings chosen before pinning are kept too', async () => {
+      await start();
+      const alice = newClient();
+      const { room } = entered(await alice.emitWithAck('room:create', { name: 'Alice' }));
+      await alice.emitWithAck('room:updateSettings', { roundMinutes: 10 });
+      expect((await alice.emitWithAck('room:pin', { name: 'Пятничные' })).ok).toBe(true);
+      await everyoneLeaves(alice);
+
+      const opened = entered(await newClient().emitWithAck('room:join', { code: room.code, name: 'Bob' }));
+      expect(opened.room.settings.roundMinutes).toBe(10);
+    });
+
+    it("the owner's packs come back in a fresh copy; another host's pack does not", async () => {
+      await start();
+      const { code, alice, bob, ownerToken } = await pinnedRoom();
+      const mine = packs.create(ownerToken, ownPack('Наши места'));
+      if (!mine.ok) throw new Error(mine.error);
+      expect(await alice.emitWithAck('room:addPack', { packId: mine.pack.id, ownerToken })).toEqual({ ok: true });
+
+      // Alice leaves, Bob is the host now and brings a pack of his own.
+      const bobToken = 'b'.repeat(43);
+      const his = packs.create(bobToken, ownPack('Места Боба'));
+      if (!his.ok) throw new Error(his.error);
+      const bobIsHost = stateWhere(bob, (r) => hostOf(r) === 'Bob');
+      alice.emit('room:leave');
+      await bobIsHost;
+      expect(await bob.emitWithAck('room:addPack', { packId: his.pack.id, ownerToken: bobToken })).toEqual({ ok: true });
+      await everyoneLeaves(bob);
+
+      // Meanwhile Alice renames her pack: the room gets the new version.
+      expect(packs.update(ownerToken, mine.pack.id, ownPack('Наши места 2')).ok).toBe(true);
+      const { room } = entered(await newClient().emitWithAck('room:join', { code, name: 'Carol' }));
+      expect(room.customSets.map((set) => set.name)).toEqual(['Наши места 2']);
+      expect(room.settings.locationSetIds).toEqual(['alpha', 'beta', 'gamma', mine.pack.id]);
+    });
+
+    it('a pack deleted since is skipped', async () => {
+      await start();
+      const { code, alice, bob, ownerToken } = await pinnedRoom();
+      const mine = packs.create(ownerToken, ownPack('Наши места'));
+      if (!mine.ok) throw new Error(mine.error);
+      await alice.emitWithAck('room:addPack', { packId: mine.pack.id, ownerToken });
+      await alice.emitWithAck('room:updateSettings', { locationSetIds: [mine.pack.id] });
+      await everyoneLeaves(alice, bob);
+      expect(packs.remove(ownerToken, mine.pack.id)).toBe(true);
+
+      const { room } = entered(await newClient().emitWithAck('room:join', { code, name: 'Carol' }));
+      expect(room.customSets).toEqual([]);
+      expect(room.settings.locationSetIds).toEqual(['alpha', 'beta', 'gamma']);
+    });
+
+    it('settings that cannot be saved do not stop the game, and are counted as an error', async () => {
+      const db = openDatabase(':memory:');
+      const real = createCompanyStore(db);
+      await start({
+        ...real,
+        saveSettings: () => {
+          throw new Error('disk full');
+        },
+      });
+      const { alice } = await pinnedRoom();
+      expect(await alice.emitWithAck('room:updateSettings', { roundMinutes: 6 })).toEqual({ ok: true });
+      expect(app.metrics.render({ rooms: 0, playersOnline: 0, roundsInProgress: 0 })).toMatch(
+        /party_errors_total\{kind="settings_not_saved"\} [1-9]/,
+      );
+    });
   });
 });

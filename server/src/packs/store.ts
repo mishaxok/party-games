@@ -17,6 +17,8 @@ export interface PackStore {
   get(id: string): Pack | undefined;
   /** The packs of whoever holds this token, oldest first. */
   listOwned(ownerToken: string): Pack[];
+  /** The same by the token's SHA-256, as a company keeps it (its owner's packs). */
+  listOwnedByHash(ownerTokenHash: string): Pack[];
   create(ownerToken: string, input: unknown): PackChangeResult;
   /** Only the owner can change a pack; built-in packs can't be changed (NOT_FOUND). */
   update(ownerToken: string, id: string, input: unknown): PackChangeResult;
@@ -73,6 +75,9 @@ export function createPackStore(
   );
   const remove = db.prepare('DELETE FROM packs WHERE id = ? AND owner_token_hash = ?');
 
+  const listOwnedByHash = (ownerTokenHash: string) =>
+    (selectOwned.all(ownerTokenHash) as unknown as PackRow[]).map(toPack);
+
   const values = (pack: PackInput) => [pack.type, pack.title, pack.lang, JSON.stringify(pack.items)] as const;
 
   return {
@@ -85,9 +90,8 @@ export function createPackStore(
       return row && toPack(row);
     },
 
-    listOwned(ownerToken) {
-      return (selectOwned.all(hashOwnerToken(ownerToken)) as unknown as PackRow[]).map(toPack);
-    },
+    listOwned: (ownerToken) => listOwnedByHash(hashOwnerToken(ownerToken)),
+    listOwnedByHash,
 
     create(ownerToken, input) {
       const checked = checkPack(input);

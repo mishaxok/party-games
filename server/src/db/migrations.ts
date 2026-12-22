@@ -143,4 +143,15 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX turns_by_target ON turns (target_id);
     `,
   },
+  {
+    version: 5,
+    name: 'company room settings',
+    // The settings of a company's room (mode, difficulty, round length, chosen sets) as JSON,
+    // written on every change: the room opens with them again after everyone has left.
+    // NULL: not written yet (companies pinned before this migration). Read as untrusted input
+    // (restoreSettings in spy/settings.ts). In the company's row, so it goes with the company.
+    sql: `
+      ALTER TABLE companies ADD COLUMN settings TEXT;
+    `,
+  },
 ];

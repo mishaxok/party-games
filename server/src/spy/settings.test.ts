@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_CUSTOM_SETS } from '@party/shared';
 import { player, testCatalog } from './catalog.fixture.js';
-import type { LocationSet } from './content.js';
+import type { LocationSet, WordSet } from './content.js';
 import { addPlayer, createRoom, toRoomView, type Room } from './rooms.js';
-import { addCustomSet, defaultSettings, parseSettingsPatch, updateSettings } from './settings.js';
+import {
+  addCustomSet,
+  defaultSettings,
+  parseSettingsPatch,
+  restoreSettings,
+  updateSettings,
+  type CustomSet,
+} from './settings.js';
 
 function lobby(): Room {
   const room = createRoom('ABCD', player('host', 'Host'), defaultSettings(testCatalog));
@@ -214,5 +221,97 @@ describe('words mode settings', () => {
       ok: false,
       error: 'TOO_MANY_PACKS',
     });
+  });
+});
+
+describe('restoreSettings (a company room opening again)', () => {
+  const ownLocations: LocationSet = {
+    id: 'own-loc',
+    name: 'Наши места',
+    locations: [{ name: 'Дача', roles: ['Хозяин'], category: 'Наши места' }],
+  };
+  const ownWords: WordSet = { id: 'own-words', name: 'Наши слова', words: [{ text: 'Шашлык', category: 'Еда' }] };
+  const ownPacks: CustomSet[] = [
+    { type: 'locations', set: ownLocations },
+    { type: 'words', set: ownWords },
+  ];
+
+  it('gives back what was saved', () => {
+    const saved = {
+      mode: 'words',
+      difficulty: 'hard',
+      online: true,
+      roundMinutes: 10,
+      locationSetIds: ['beta'],
+      wordSetIds: ['tools'],
+    };
+    expect(restoreSettings(saved, testCatalog, [])).toEqual({ settings: saved, customSets: [], customWordSets: [] });
+  });
+
+  it('opens with the defaults when nothing (or nothing readable) was saved', () => {
+    for (const stored of [null, undefined, 'words', 42, [], {}]) {
+      expect(restoreSettings(stored, testCatalog, ownPacks)).toEqual({
+        settings: defaultSettings(testCatalog),
+        customSets: [],
+        customWordSets: [],
+      });
+    }
+  });
+
+  it('takes the good fields and the default for each wrong one', () => {
+    const { settings } = restoreSettings(
+      { mode: 'chess', difficulty: 'hard', online: 'yes', roundMinutes: 7, locationSetIds: 'alpha', wordSetIds: [1, 'fruit'] },
+      testCatalog,
+      [],
+    );
+    expect(settings).toEqual({ ...defaultSettings(testCatalog), difficulty: 'hard', wordSetIds: ['fruit'] });
+  });
+
+  it('skips sets that are gone; none left of a kind: every built-in set of it', () => {
+    const { settings } = restoreSettings(
+      { locationSetIds: ['gamma', 'removed', 'alpha', 'alpha'], wordSetIds: ['removed'] },
+      testCatalog,
+      [],
+    );
+    expect(settings.locationSetIds).toEqual(['alpha', 'gamma']); // catalog order, each once
+    expect(settings.wordSetIds).toEqual(['fruit', 'tools']);
+  });
+
+  it("brings back a fresh copy of the owner's packs that were chosen, and nobody else's", () => {
+    const restored = restoreSettings(
+      {
+        mode: 'words',
+        locationSetIds: ['own-loc', 'someone-elses', 'alpha'],
+        wordSetIds: ['own-words', 'tools'],
+      },
+      testCatalog,
+      ownPacks,
+    );
+    expect(restored.customSets).toEqual([ownLocations]);
+    expect(restored.customWordSets).toEqual([ownWords]);
+    expect(restored.settings.locationSetIds).toEqual(['alpha', 'own-loc']);
+    expect(restored.settings.wordSetIds).toEqual(['tools', 'own-words']);
+  });
+
+  it("does not bring the owner's packs the room had not chosen, or a pack of the wrong kind", () => {
+    const restored = restoreSettings({ locationSetIds: ['beta', 'own-words'], wordSetIds: ['own-loc'] }, testCatalog, ownPacks);
+    expect(restored.customSets).toEqual([]);
+    expect(restored.customWordSets).toEqual([]);
+    expect(restored.settings.locationSetIds).toEqual(['beta']);
+    expect(restored.settings.wordSetIds).toEqual(['fruit', 'tools']);
+  });
+
+  it(`never brings more than ${MAX_CUSTOM_SETS} own packs`, () => {
+    const many: CustomSet[] = Array.from({ length: MAX_CUSTOM_SETS + 2 }, (_, i) => ({
+      type: 'locations',
+      set: { ...ownLocations, id: `own-${i}` },
+    }));
+    const restored = restoreSettings({ locationSetIds: many.map((p) => p.set.id) }, testCatalog, many);
+    expect(restored.customSets).toHaveLength(MAX_CUSTOM_SETS);
+  });
+
+  it('falls back to locations when words would have nothing to deal', () => {
+    const noWords = { ...testCatalog, wordSets: [] };
+    expect(restoreSettings({ mode: 'words', wordSetIds: ['fruit'] }, noWords, []).settings.mode).toBe('locations');
   });
 });

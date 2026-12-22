@@ -38,7 +38,7 @@ import { hashOwnerToken, isOwnerToken, newOwnerToken } from '../owner.js';
 import type { PackStore } from '../packs/store.js';
 import { roundRecord } from '../stats/record.js';
 import type { StatsStore } from '../stats/store.js';
-import { toLocationSet, toLocationSetInfo, toWordSet, toWordSetInfo, type SpyCatalog } from './content.js';
+import { toLocationSetInfo, toWordSetInfo, type SpyCatalog } from './content.js';
 import {
   answerQuestion,
   askQuestion,
@@ -50,7 +50,7 @@ import {
   resolveVotes,
   startRound,
 } from './game.js';
-import { addCustomSet, defaultSettings, updateSettings, type CustomSet } from './settings.js';
+import { addCustomSet, defaultSettings, restoreSettings, toCustomSet, updateSettings } from './settings.js';
 
 /** What the server remembers about each connection. */
 interface SpySocketData {
@@ -132,6 +132,7 @@ export function registerSpy(
     const before = rooms.get(room.code);
     reportChange(before, room);
     if (before) record(before, room);
+    rememberSettings(before, room);
     rooms.set(room.code, room);
     broadcast(room);
   }
@@ -147,6 +148,22 @@ export function registerSpy(
       // The game goes on: a lost round in the statistics is better than a stuck room.
       log.error({ err: error, room: after.code }, 'round not saved');
       options.metrics?.error('round_not_saved');
+    }
+  }
+
+  /**
+   * A company's room: its settings go to the database whenever they change, and when the room
+   * is pinned or opens again, so that it opens with them next time (restoreSettings).
+   */
+  function rememberSettings(before: Room | undefined, after: Room): void {
+    if (!after.company) return;
+    if (before?.company && before.settings === after.settings) return;
+    try {
+      companies.saveSettings(after.code, after.settings);
+    } catch (error) {
+      // The game goes on: the room just opens with older settings next time.
+      log.error({ err: error, room: after.code }, 'settings not saved');
+      options.metrics?.error('settings_not_saved');
     }
   }
 
@@ -287,16 +304,23 @@ export function registerSpy(
       const player = newPlayer(randomUUID(), name, randomUUID());
       const room = rooms.get(code);
       if (!room) {
-        // Nobody in a company's room: it opens again, and whoever comes first is the host.
+        // Nobody in a company's room: it opens again with its saved settings (and its owner's
+        // packs among them), and whoever comes first is the host.
         const company = companies.get(code);
         if (!company) return ack({ ok: false, error: 'ROOM_NOT_FOUND' });
-        const opened = createRoom(
-          code,
-          player,
-          defaultSettings(catalog),
-          { name: company.name, ownerTokenHash: company.ownerTokenHash },
-          isOwner(company, payload?.ownerToken),
-        );
+        const ownerPacks = options.packs?.listOwnedByHash(company.ownerTokenHash).map(toCustomSet) ?? [];
+        const { settings, customSets, customWordSets } = restoreSettings(company.settings, catalog, ownerPacks);
+        const opened: Room = {
+          ...createRoom(
+            code,
+            player,
+            settings,
+            { name: company.name, ownerTokenHash: company.ownerTokenHash },
+            isOwner(company, payload?.ownerToken),
+          ),
+          customSets,
+          customWordSets,
+        };
         attach(socket, code, player.id);
         save(opened);
         return ack(entered(opened, player.id));
@@ -336,8 +360,7 @@ export function registerSpy(
       // Only the owner's token finds the pack: knowing its id is not enough.
       const pack = ownerToken ? options.packs?.listOwned(ownerToken).find((p) => p.id === packId) : undefined;
       if (!pack) return ack({ ok: false, error: 'PACK_NOT_FOUND' });
-      const custom: CustomSet =
-        pack.type === 'locations' ? { type: 'locations', set: toLocationSet(pack) } : { type: 'words', set: toWordSet(pack) };
+      const custom = toCustomSet(pack);
       const result = applyToRoom(socket, (room, playerId) => addCustomSet(room, playerId, custom));
       if (result.ok) log.info({ room: socket.data.roomCode, type: pack.type, items: pack.items.length }, 'pack added to room');
       ack(result);
