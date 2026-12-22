@@ -87,7 +87,7 @@ describe('updateSettings', () => {
   it('refuses changes during a round', () => {
     const room: Room = {
       ...lobby(),
-      round: { endsAt: 1, durationMs: 1, firstAskerId: 'host', askerId: 'host', askedById: null, turns: [], online: false, feed: [], waitingForId: null, lastMessageAt: {}, mode: 'locations', difficulty: 'normal', location: 'A1', category: 'Альфа', spyId: 'guest', roles: { host: 'R1' }, choices: ['A1'], votes: {} },
+      round: { startedAt: 0, names: {}, packs: [], endsAt: 1, durationMs: 1, firstAskerId: 'host', askerId: 'host', askedById: null, turns: [], online: false, feed: [], waitingForId: null, lastMessageAt: {}, mode: 'locations', difficulty: 'normal', location: 'A1', category: 'Альфа', spyId: 'guest', roles: { host: 'R1' }, choices: ['A1'], votes: {} },
     };
     expect(updateSettings(room, 'host', { roundMinutes: 6 }, testCatalog)).toEqual({
       ok: false,

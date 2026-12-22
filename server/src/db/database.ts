@@ -34,6 +34,19 @@ export function schemaVersion(db: Database): number {
  * Each one runs in a transaction together with the version bump:
  * if it fails, the database stays exactly as it was and the server refuses to start.
  */
+/** Runs `work` in one transaction: all of it is written, or (if it throws) none of it. */
+export function transaction<T>(db: Database, work: () => T): T {
+  db.exec('BEGIN');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 export function migrate(db: Database, migrations: readonly Migration[] = MIGRATIONS): void {
   migrations.forEach((m, i) => {
     if (m.version !== i + 1) {
@@ -48,13 +61,12 @@ export function migrate(db: Database, migrations: readonly Migration[] = MIGRATI
     return;
   }
   for (const m of migrations.slice(current)) {
-    db.exec('BEGIN');
     try {
-      db.exec(m.sql);
-      db.exec(`PRAGMA user_version = ${m.version}`);
-      db.exec('COMMIT');
+      transaction(db, () => {
+        db.exec(m.sql);
+        db.exec(`PRAGMA user_version = ${m.version}`);
+      });
     } catch (error) {
-      db.exec('ROLLBACK');
       throw new Error(`Migration ${m.version} "${m.name}" failed: ${(error as Error).message}`, { cause: error });
     }
   }

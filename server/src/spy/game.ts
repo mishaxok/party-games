@@ -53,7 +53,7 @@ export function dealRoles(
 }
 
 /** The secret part of a round: what civilians know and the spy has to find out. */
-type Secret = Pick<Round, 'mode' | 'difficulty' | 'location' | 'category' | 'roles' | 'choices'>;
+type Secret = Pick<Round, 'mode' | 'difficulty' | 'location' | 'category' | 'roles' | 'choices' | 'packs'>;
 
 /** The spy's list: every name once (a player's pack may repeat a built-in one), alphabetical. */
 function choicesOf(names: readonly string[]): string[] {
@@ -73,7 +73,8 @@ function dealSecret(room: Room, catalog: SpyCatalog, random: Random): { secret: 
 
   if (room.settings.mode === 'words') {
     const chosen = new Set(room.settings.wordSetIds);
-    const candidates = sets.wordSets.filter((set) => chosen.has(set.id)).flatMap((set) => set.words);
+    const chosenSets = sets.wordSets.filter((set) => chosen.has(set.id));
+    const candidates = chosenSets.flatMap((set) => set.words);
     const word = pick(candidates, random);
     const secret: Secret = {
       mode: 'words',
@@ -82,12 +83,14 @@ function dealSecret(room: Room, catalog: SpyCatalog, random: Random): { secret: 
       category: word.category,
       roles: {},
       choices: choicesOf(candidates.map((w) => w.text)),
+      packs: chosenSets.map((set) => ({ id: set.id, title: set.name })),
     };
     return { secret, spyId: pickSpy() };
   }
 
   const chosen = new Set(room.settings.locationSetIds);
-  const candidates = sets.sets.filter((set) => chosen.has(set.id)).flatMap((set) => set.locations);
+  const chosenSets = sets.sets.filter((set) => chosen.has(set.id));
+  const candidates = chosenSets.flatMap((set) => set.locations);
   const location = pick(candidates, random);
   const spyId = pickSpy();
   const civilianIds = room.players.map((p) => p.id).filter((id) => id !== spyId);
@@ -98,6 +101,7 @@ function dealSecret(room: Room, catalog: SpyCatalog, random: Random): { secret: 
     category: location.category,
     roles: dealRoles(civilianIds, location.roles, random),
     choices: choicesOf(candidates.map((l) => l.name)),
+    packs: chosenSets.map((set) => ({ id: set.id, title: set.name })),
   };
   return { secret, spyId };
 }
@@ -122,6 +126,7 @@ export function startRound(
   // Anyone may ask first, the spy included: otherwise it would be a hint.
   const firstAskerId = pick(room.players, random).id;
   const round: Round = {
+    startedAt: now,
     endsAt: now + durationMs,
     durationMs,
     firstAskerId,
@@ -134,6 +139,7 @@ export function startRound(
     lastMessageAt: {},
     ...secret,
     spyId,
+    names: Object.fromEntries(room.players.map((p) => [p.id, p.name])),
     votes: {},
   };
   return { ok: true, room: { ...room, round, result: null, roundNumber: room.roundNumber + 1 } };

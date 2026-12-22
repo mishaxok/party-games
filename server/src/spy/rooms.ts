@@ -56,6 +56,8 @@ export interface Turn {
 
 /** A round in progress. Secret: never sent to clients as a whole. */
 export interface Round {
+  /** Server time (ms since epoch) when the round started. */
+  startedAt: number;
   /** Server time (ms since epoch) when the time runs out. */
   endsAt: number;
   durationMs: number;
@@ -81,6 +83,13 @@ export interface Round {
   /** Its category (`## category` or the pack's title): the spy sees it if spyHint says so. */
   category: string;
   spyId: string;
+  /**
+   * Everyone dealt in, by player id: names stay known for the statistics even after a player
+   * leaves mid-round (nobody joins during a round).
+   */
+  names: Record<string, string>;
+  /** The packs the round was dealt from (id and title), for the statistics. */
+  packs: { id: string; title: string }[];
   /** Role of every non-spy player, by player id (none in words mode). */
   roles: Record<string, string>;
   /** Every location (or word) of the chosen sets, alphabetical: the spy's list, if spyHint shows it. */

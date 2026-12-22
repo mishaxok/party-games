@@ -35,6 +35,8 @@ import type { CompanyStore } from '../companies/store.js';
 import { silentLogger, type Logger } from '../logger.js';
 import { hashOwnerToken, isOwnerToken, newOwnerToken } from '../owner.js';
 import type { PackStore } from '../packs/store.js';
+import { roundRecord } from '../stats/record.js';
+import type { StatsStore } from '../stats/store.js';
 import { toLocationSet, toLocationSetInfo, toWordSet, toWordSetInfo, type SpyCatalog } from './content.js';
 import {
   answerQuestion,
@@ -65,6 +67,8 @@ export interface SpyOptions {
   log?: Logger;
   /** Where hosts' own packs are looked up (room:addPack). Without it, only built-in sets. */
   packs?: PackStore;
+  /** Where the finished rounds of companies are written. Without it, nothing is. */
+  stats?: StatsStore;
 }
 
 /** Does the token (as the client sent it: anything) belong to the company's owner? */
@@ -122,9 +126,24 @@ export function registerSpy(
   }
 
   function save(room: Room): void {
-    logChange(rooms.get(room.code), room);
+    const before = rooms.get(room.code);
+    logChange(before, room);
+    if (before) record(before, room);
     rooms.set(room.code, room);
     broadcast(room);
+  }
+
+  /** A company's round has just finished: its statistics go to the database. */
+  function record(before: Room, after: Room): void {
+    const finished = options.stats && roundRecord(before, after, Date.now());
+    if (!finished) return;
+    try {
+      const roundId = options.stats!.saveRound(finished);
+      log.info({ room: after.code, roundId }, 'round saved');
+    } catch (error) {
+      // The game goes on: a lost round in the statistics is better than a stuck room.
+      log.error({ err: error, room: after.code }, 'round not saved');
+    }
   }
 
   /**

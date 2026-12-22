@@ -139,6 +139,7 @@ describe('what a game writes to the log', () => {
       'room pinned as a company',
       'round started',
       'round finished',
+      'round saved',
       'room closed',
     ]);
     expect(entries()).toEqual([
@@ -146,6 +147,7 @@ describe('what a game writes to the log', () => {
       expect.objectContaining({ room: code }),
       expect.objectContaining({ room: code, round: 1, players: 3 }),
       expect.objectContaining({ room: code, round: 1, winner: 'civilians', outcome: 'spy-missed', turns: 1 }),
+      expect.objectContaining({ room: code, roundId: 1 }), // the company's round went to the database
       expect.objectContaining({ room: code }),
     ]);
     const all = lines.join('');

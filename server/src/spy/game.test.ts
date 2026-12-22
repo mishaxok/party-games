@@ -159,6 +159,9 @@ function playing(count = 4): Room {
     ...room,
     roundNumber: 1,
     round: {
+      startedAt: NOW,
+      names: Object.fromEntries(room.players.map((p) => [p.id, p.name])),
+      packs: [{ id: 'alpha', title: 'Альфа' }],
       endsAt: NOW + 480_000,
       durationMs: 480_000,
       firstAskerId: 'p0',
@@ -408,6 +411,9 @@ describe('words mode', () => {
       ...words(),
       roundNumber: 1,
       round: {
+        startedAt: NOW,
+        names: {},
+        packs: [{ id: 'fruit', title: 'Фрукты' }],
         endsAt: NOW + 480_000,
         durationMs: 480_000,
         firstAskerId: 'p0',

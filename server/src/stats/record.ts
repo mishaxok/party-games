@@ -1,0 +1,70 @@
+// What a company's finished round leaves in the statistics (SPEC 4 "Что записываем"):
+// a plain object built from two states of the room. No database here, so it is easy to test.
+import type { RoundOutcome, SpyDifficulty, SpyMode, Winner } from '@party/shared';
+import { phaseOf, type Room } from '../spy/rooms.js';
+
+/** One round, by player names (a company's player is a name: stats/players.ts). */
+export interface RoundRecord {
+  companyCode: string;
+  mode: SpyMode;
+  difficulty: SpyDifficulty;
+  online: boolean;
+  /** The location, or the word. */
+  item: string;
+  category: string;
+  spyName: string;
+  /** ISO 8601, UTC. */
+  startedAt: string;
+  endedAt: string;
+  durationMs: number;
+  winner: Winner;
+  outcome: RoundOutcome['kind'];
+  /** What the spy named, if the spy guessed. */
+  spyGuess: string | null;
+  packs: { id: string; title: string }[];
+  /** Everyone at the end of the round, the spy too; role: a civilian's role in the location. */
+  players: { name: string; role: string | null }[];
+  /** Final votes. */
+  votes: { voterName: string; suspectName: string }[];
+  /** Who asked whom, in order; ms since the start. Never the texts of online questions. */
+  turns: { askerName: string; targetName: string; atMs: number }[];
+}
+
+/**
+ * `before` is the room as it was, `after` as it is now (the round is in `before`, its results in
+ * `after`). The record to save if `before` → `after` is a company's round coming to its results; null for
+ * everything else: no round ended, an aborted round (back to the lobby, no results), an ordinary room.
+ */
+export function roundRecord(before: Room, after: Room, endedAt: number): RoundRecord | null {
+  const { round } = before;
+  if (!round || !after.company || phaseOf(after) !== 'results' || !after.result) return null;
+  const { result } = after;
+  // Everyone dealt in has a name here, even if they left before the end.
+  const nameOf = (id: string) => round.names[id] ?? '?';
+  const guess = result.outcome.kind === 'spy-guessed' || result.outcome.kind === 'spy-missed' ? result.outcome.guess : null;
+
+  return {
+    companyCode: after.code,
+    mode: round.mode,
+    difficulty: round.difficulty,
+    online: round.online,
+    item: round.location,
+    category: round.category,
+    spyName: nameOf(round.spyId),
+    startedAt: new Date(round.startedAt).toISOString(),
+    endedAt: new Date(endedAt).toISOString(),
+    durationMs: Math.max(0, endedAt - round.startedAt),
+    winner: result.winner,
+    outcome: result.outcome.kind,
+    spyGuess: guess,
+    packs: round.packs.map((pack) => ({ ...pack })),
+    players: after.players.map((p) => ({ name: p.name, role: round.roles[p.id] ?? null })),
+    // From the results, not from `before`: the vote that ended the round is only there.
+    votes: result.votes.flatMap(({ voterName, suspectName }) => (suspectName ? [{ voterName, suspectName }] : [])),
+    turns: round.turns.map((turn) => ({
+      askerName: nameOf(turn.askerId),
+      targetName: nameOf(turn.targetId),
+      atMs: Math.max(0, turn.at - round.startedAt),
+    })),
+  };
+}

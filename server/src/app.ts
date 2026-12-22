@@ -7,6 +7,7 @@ import { createPacksApi, type PacksApi } from './packs/http.js';
 import { createPackStore, type PackStore } from './packs/store.js';
 import type { SpyCatalog } from './spy/content.js';
 import { registerSpy } from './spy/socket.js';
+import { createStatsStore, type StatsStore } from './stats/store.js';
 import { serveStatic } from './static.js';
 
 export interface AppOptions {
@@ -24,6 +25,8 @@ export interface AppOptions {
   packs?: PackStore;
   /** Pinned rooms of "Spy"; by default the "companies" table of `db`. */
   companies?: CompanyStore;
+  /** Statistics of companies; by default the tables of `db`. */
+  stats?: StatsStore;
 }
 
 async function handleHttp(
@@ -77,6 +80,7 @@ export function createApp(options: AppOptions) {
     reconnectGraceMs: options.reconnectGraceMs,
     log,
     packs,
+    stats: options.stats ?? createStatsStore(options.db),
   });
 
   // `spy`: numbers for the internal port (internal.ts).

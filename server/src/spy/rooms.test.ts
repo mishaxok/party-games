@@ -122,6 +122,9 @@ describe('removePlayer', () => {
 
 describe('during a round', () => {
   const round = {
+    startedAt: 1_800_000_000_000,
+    names: { a: 'Alice', b: 'Bob', c: 'Carol', d: 'Dave' },
+    packs: [{ id: 'alpha', title: 'Альфа' }],
     endsAt: 1_800_000_480_000,
     durationMs: 480_000,
     firstAskerId: 'c',
