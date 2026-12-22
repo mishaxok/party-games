@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MIN_PLAYERS, type RoomView, type RoundOutcome, type SpyMode } from '@party/shared';
 import type { GameActions } from './actions';
+import { StatsLink } from './StatsLink';
 import { GAME_ERROR_TEXT, type GameOutcome } from './errors';
 
 interface Props {
@@ -108,6 +109,8 @@ export function ResultsScreen({ room, playerId, actions, onLeave }: Props) {
         <p className="muted hint">Ждём, пока хост начнёт новый раунд</p>
       )}
       {error && <p className="error">{error}</p>}
+
+      <StatsLink room={room} />
 
       <button type="button" onClick={onLeave}>
         Выйти из комнаты

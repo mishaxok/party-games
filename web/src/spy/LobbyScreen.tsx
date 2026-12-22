@@ -18,6 +18,7 @@ import {
   type SettingsOutcome,
 } from './errors';
 import { SettingsPanel } from './SettingsPanel';
+import { StatsLink } from './StatsLink';
 
 interface Props {
   room: RoomView;
@@ -92,6 +93,7 @@ export function LobbyScreen({
   return (
     <>
       {room.company && <p className="company-name">🏠 {room.company.name}</p>}
+      <StatsLink room={room} />
       <p className="muted">{room.company ? 'Код компании — он не меняется' : 'Код комнаты'}</p>
       <p className="room-code">{room.code}</p>
 

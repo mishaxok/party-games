@@ -25,3 +25,18 @@ export interface CompanyStats {
   /** Who gets asked: times, and the share of all questions of the company. Most asked first. */
   asked: { name: string; timesAsked: number; share: number }[];
 }
+
+/** GET: the statistics of the company with this code (anyone who knows the code may see them). */
+export function companyStatsPath(code: string): string {
+  return `/api/companies/${encodeURIComponent(code)}/stats`;
+}
+
+export interface CompanyStatsResponse {
+  company: { code: string; name: string };
+  stats: CompanyStats;
+}
+
+/** No company with this code (never was, or deleted). */
+export interface CompanyStatsError {
+  error: 'NOT_FOUND';
+}

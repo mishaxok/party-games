@@ -8,6 +8,11 @@ export function spyRoomPath(code: string): string {
   return `${SPY_NAMESPACE}/${code}`;
 }
 
+/** The statistics page of a company (its code is the room's). */
+export function spyStatsPath(code: string): string {
+  return `${spyRoomPath(code)}/stats`;
+}
+
 export const ROOM_CODE_LENGTH = 4;
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 10;

@@ -7,6 +7,8 @@ import { createPacksApi, type PacksApi } from './packs/http.js';
 import { createPackStore, type PackStore } from './packs/store.js';
 import type { SpyCatalog } from './spy/content.js';
 import { registerSpy } from './spy/socket.js';
+import { createStatsApi, type StatsApi } from './stats/http.js';
+import { createStatsQueries } from './stats/queries.js';
 import { createStatsStore, type StatsStore } from './stats/store.js';
 import { serveStatic } from './static.js';
 
@@ -34,6 +36,7 @@ async function handleHttp(
   res: ServerResponse,
   options: AppOptions,
   packsApi: PacksApi,
+  statsApi: StatsApi,
 ): Promise<void> {
   // Liveness probe for the Docker healthcheck and Uptime Kuma: 503 if the database is gone.
   // Public, so it says nothing about rooms: that is on the internal port (internal.ts).
@@ -45,6 +48,7 @@ async function handleHttp(
   }
 
   if (await packsApi.handle(req, res)) return;
+  if (statsApi.handle(req, res)) return;
 
   // Only one game so far: the site root leads straight to it.
   if (req.url === '/') {
@@ -64,8 +68,10 @@ export function createApp(options: AppOptions) {
   const log = options.log ?? silentLogger;
   const packs = options.packs ?? createPackStore(options.db, []);
   const packsApi = createPacksApi(packs, log);
+  const companies = options.companies ?? createCompanyStore(options.db);
+  const statsApi = createStatsApi(companies, createStatsQueries(options.db), log);
   const httpServer = createServer((req, res) => {
-    handleHttp(req, res, options, packsApi).catch((error: unknown) => {
+    handleHttp(req, res, options, packsApi, statsApi).catch((error: unknown) => {
       // The path only, without the query string: it could carry anything.
       log.error({ err: error, path: req.url?.split('?')[0] }, 'HTTP handler failed');
       if (!res.headersSent) res.writeHead(500);
@@ -75,7 +81,6 @@ export function createApp(options: AppOptions) {
 
   // One Socket.IO server for the whole platform; every game gets its own namespace.
   const io = new Server(httpServer);
-  const companies = options.companies ?? createCompanyStore(options.db);
   const spy = registerSpy(io, options.spyCatalog, companies, {
     reconnectGraceMs: options.reconnectGraceMs,
     log,
