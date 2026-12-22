@@ -50,6 +50,10 @@
 ## CI
 - .github/workflows/ci.yml — на каждый PR в main и push в main: `npm ci`, `npm audit --audit-level=high`, typecheck, тесты, сборка,
   затем E2E (при падении — отчёт Playwright в artifacts), затем Docker-образ + `scripts/smoke-test-image.sh` (запуск read-only, /health, внутренние /status и /metrics, /spy, Socket.IO, не root).
+- В E2E браузер Playwright кэшируется (`actions/cache`, ~/.cache/ms-playwright, ключ — ОС + версия
+  `@playwright/test`). Кэш есть — ставятся только системные библиотеки (`npx playwright install-deps chromium`),
+  нет — `install --with-deps chromium`. На каждый из этих шагов 5 минут: зависшая загрузка падает сама, а не по
+  лимиту job'а. Обновление Playwright = одна новая загрузка.
 - На push в main проверенный образ публикуется в GHCR: `ghcr.io/mishaxok/party-games:latest` и `:sha-<7 символов>`.
 - Смоук-тест можно гонять локально: `docker build -t party-games:ci . && scripts/smoke-test-image.sh party-games:ci`.
 - Dependabot (.github/dependabot.yml): по понедельникам PR с обновлениями npm, GitHub Actions и базового образа;
