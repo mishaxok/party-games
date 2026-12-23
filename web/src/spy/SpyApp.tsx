@@ -18,7 +18,7 @@ import { HowToPlay } from './HowToPlay';
 import { LobbyScreen } from './LobbyScreen';
 import { ResultsScreen } from './ResultsScreen';
 import { hasSeenHowToPlay, markHowToPlaySeen, rulesLabel, spyRules } from './rules';
-import { clearSession, loadSession, saveSession, shouldResume } from './session';
+import { clearSession, loadSession, saveSession, sessionToSave, shouldResume } from './session';
 import { socket } from './socket';
 import { useWakeLock } from './useWakeLock';
 
@@ -50,8 +50,13 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     async function resume(saved: SavedSession) {
       setResumingCode(saved.code);
       try {
-        const result: EnterRoomResult = await socket.timeout(5000).emitWithAck('room:resume', saved);
+        // The owner token too: after a restart a company's room is entered again, and the owner leads it.
+        const result: EnterRoomResult = await socket
+          .timeout(5000)
+          .emitWithAck('room:resume', { ...saved, ownerToken: loadOwnerToken() ?? undefined });
         if (result.ok) {
+          // The same place, or (a company's room after a restart) a new one: remember what came back.
+          saveSession(sessionToSave(result));
           setSession({
             playerId: result.playerId,
             room: result.room,
@@ -135,7 +140,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
       const result = await request;
       if (result.ok) {
         replaced.current = false;
-        saveSession({ code: result.room.code, playerId: result.playerId, sessionToken: result.sessionToken });
+        saveSession(sessionToSave(result));
         setSession({
           playerId: result.playerId,
           room: result.room,

@@ -262,6 +262,44 @@ export function registerSpy(
     };
   }
 
+  /**
+   * A new player comes into the room with this code: joins it, or, if nobody is in a company's
+   * room, opens it again with its saved settings (and its owner's packs among them); whoever comes
+   * first is the host until the owner comes. For room:join, and for room:resume when the place is gone.
+   * The name and code are already checked; the owner token is whatever the client sent.
+   */
+  function enterRoom(socket: SpySocket, code: string, name: string, ownerToken: unknown): EnterRoomResult {
+    leave(socket);
+    const player = newPlayer(randomUUID(), name, randomUUID());
+    const room = rooms.get(code);
+    if (!room) {
+      const company = companies.get(code);
+      if (!company) return { ok: false, error: 'ROOM_NOT_FOUND' };
+      const ownerPacks = options.packs?.listOwnedByHash(company.ownerTokenHash).map(toCustomSet) ?? [];
+      const { settings, customSets, customWordSets } = restoreSettings(company.settings, catalog, ownerPacks);
+      const opened: Room = {
+        ...createRoom(
+          code,
+          player,
+          settings,
+          { name: company.name, ownerTokenHash: company.ownerTokenHash },
+          isOwner(company, ownerToken),
+        ),
+        customSets,
+        customWordSets,
+      };
+      attach(socket, code, player.id);
+      save(opened);
+      return entered(opened, player.id);
+    }
+
+    const result = addPlayer(room, player, isOwner(room.company, ownerToken));
+    if (!result.ok) return result;
+    attach(socket, code, player.id);
+    save(result.room);
+    return entered(result.room, player.id);
+  }
+
   /** Runs a room change for the sender; on success stores it and tells everyone. */
   function applyToRoom<E extends string>(
     socket: SpySocket,
@@ -299,47 +337,26 @@ export function registerSpy(
       if (!name) return ack({ ok: false, error: 'INVALID_NAME' });
       const code = normalizeRoomCode(asString(payload?.code));
       if (!isValidRoomCode(code)) return ack({ ok: false, error: 'INVALID_CODE' });
-
-      leave(socket);
-      const player = newPlayer(randomUUID(), name, randomUUID());
-      const room = rooms.get(code);
-      if (!room) {
-        // Nobody in a company's room: it opens again with its saved settings (and its owner's
-        // packs among them), and whoever comes first is the host.
-        const company = companies.get(code);
-        if (!company) return ack({ ok: false, error: 'ROOM_NOT_FOUND' });
-        const ownerPacks = options.packs?.listOwnedByHash(company.ownerTokenHash).map(toCustomSet) ?? [];
-        const { settings, customSets, customWordSets } = restoreSettings(company.settings, catalog, ownerPacks);
-        const opened: Room = {
-          ...createRoom(
-            code,
-            player,
-            settings,
-            { name: company.name, ownerTokenHash: company.ownerTokenHash },
-            isOwner(company, payload?.ownerToken),
-          ),
-          customSets,
-          customWordSets,
-        };
-        attach(socket, code, player.id);
-        save(opened);
-        return ack(entered(opened, player.id));
-      }
-
-      const result = addPlayer(room, player, isOwner(room.company, payload?.ownerToken));
-      if (!result.ok) return ack(result);
-      attach(socket, code, player.id);
-      save(result.room);
-      ack(entered(result.room, player.id));
+      ack(enterRoom(socket, code, name, payload?.ownerToken));
     });
 
     socket.on('room:resume', (payload, ack) => {
       if (typeof ack !== 'function') return;
       const code = normalizeRoomCode(asString(payload?.code));
       const room = rooms.get(code);
-      if (!room) return ack({ ok: false, error: 'ROOM_NOT_FOUND' });
-      const player = findSession(room, asString(payload?.playerId), asString(payload?.sessionToken));
-      if (!player) return ack({ ok: false, error: 'SESSION_NOT_FOUND' });
+      const player = room && findSession(room, asString(payload?.playerId), asString(payload?.sessionToken));
+      if (!room || !player) {
+        // The place is gone: the server restarted (rooms live in memory), or the player was
+        // offline too long. A company's code still works, so the phone comes in again by the
+        // name it remembers, as a new player. An ordinary room is simply over.
+        const name = normalizeName(asString(payload?.name));
+        if (name && isValidRoomCode(code) && companies.get(code)) {
+          const result = enterRoom(socket, code, name, payload?.ownerToken);
+          if (result.ok) log.info({ room: code }, 'came back into a company room as a new player');
+          return ack(result);
+        }
+        return ack({ ok: false, error: room ? 'SESSION_NOT_FOUND' : 'ROOM_NOT_FOUND' });
+      }
 
       if (socket.data.playerId !== player.id) leave(socket);
       attach(socket, code, player.id);

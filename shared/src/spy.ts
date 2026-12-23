@@ -259,6 +259,11 @@ export interface SavedSession {
   code: string;
   playerId: string;
   sessionToken: string;
+  /**
+   * The name the player came in with. A company's room comes back by it when the place is gone
+   * (a server restart). Sessions saved before it existed have none.
+   */
+  name?: string;
 }
 
 export type SettingsErrorCode =
@@ -327,7 +332,11 @@ export interface SpyClientToServerEvents {
     ack: (result: EnterRoomResult) => void,
   ) => void;
   /** Come back to a room after a lost connection or a page reload. */
-  'room:resume': (payload: SavedSession, ack: (result: EnterRoomResult) => void) => void;
+  /**
+   * Back to the saved place. If it is gone (a restart) but the code is a company's, the phone comes
+   * in again by its name, as a new player (a new playerId and sessionToken in the answer).
+   */
+  'room:resume': (payload: SavedSession & { ownerToken?: string }, ack: (result: EnterRoomResult) => void) => void;
   /** Leave for good: the place is freed at once. */
   'room:leave': () => void;
   /** Host only. Send just the fields that change. */
