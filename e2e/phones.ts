@@ -1,5 +1,35 @@
 // Helpers for E2E tests with several players: one browser context per phone.
-import { expect, type Browser, type Page } from '@playwright/test';
+import { test as base, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+
+/** What the browser blocked by the Content-Security-Policy during the current test. */
+export const cspViolations: string[] = [];
+
+/** Listens on every page of the context, those opened later too. */
+async function watchCsp(context: BrowserContext) {
+  await context.exposeFunction('reportCspViolation', (text: string) => void cspViolations.push(text));
+  await context.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) => {
+      const report = (window as unknown as { reportCspViolation(text: string): void }).reportCspViolation;
+      report(`${e.effectiveDirective} blocked ${e.blockedURI} on ${location.pathname}`);
+    });
+  });
+}
+
+/** Playwright's `test` that also fails if a page broke the Content-Security-Policy. Use it in every spec. */
+export const test = base.extend<{ noCspViolations: void }>({
+  context: async ({ context }, use) => {
+    await watchCsp(context);
+    await use(context);
+  },
+  noCspViolations: [
+    async ({}, use) => {
+      cspViolations.length = 0;
+      await use();
+      expect(cspViolations, 'Content-Security-Policy violations').toEqual([]);
+    },
+    { auto: true },
+  ],
+});
 
 export interface Phone {
   name: string;
@@ -16,6 +46,7 @@ export type SeenCard = { isSpy: true; category: string } | { isSpy: false; locat
 
 export async function openPhone(browser: Browser, name: string): Promise<Phone> {
   const context = await browser.newContext();
+  await watchCsp(context);
   const page = await context.newPage();
   const frames: string[] = [];
   page.on('websocket', (ws) => {

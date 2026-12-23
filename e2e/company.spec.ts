@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { openPhone, skipRules, typeName } from './phones';
+import { expect, type Page } from '@playwright/test';
+import { openPhone, skipRules, test, typeName } from './phones';
 
 async function joinByLink(page: Page, link: string, name: string) {
   await page.goto(link);

@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { openPhone, peekCard, readRules, rules, skipRules, typeName, type Phone, type SeenCard } from './phones';
+import { expect } from '@playwright/test';
+import { openPhone, peekCard, readRules, rules, skipRules, test, typeName, type Phone, type SeenCard } from './phones';
 
 // Four friends, four phones: every player gets their own browser context
 // (separate localStorage and cookies), just like separate devices.

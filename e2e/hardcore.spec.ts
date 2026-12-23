@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { openPhone, peekCard, rules, skipRules, typeName, type SeenCard } from './phones';
+import { expect } from '@playwright/test';
+import { openPhone, peekCard, rules, skipRules, test, typeName, type SeenCard } from './phones';
 
 // Hardcore: the spy sees no list and no category, and types the location.
 test('hardcore: the spy sees nothing and types the location', async ({ browser }) => {

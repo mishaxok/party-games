@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { openPhone, skipRules, typeName, type Phone } from './phones';
+import { expect, type Page } from '@playwright/test';
+import { openPhone, skipRules, test, typeName, type Phone } from './phones';
 
 // "Чей ход": everyone sees who asks; the asker taps whom they asked and the turn passes on.
 test('the turn passes to whoever was asked, never straight back', async ({ browser }) => {

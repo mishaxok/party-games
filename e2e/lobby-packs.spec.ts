@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { openPhone, peekCard, skipRules, typeName, type SeenCard } from './phones';
+import { expect } from '@playwright/test';
+import { openPhone, peekCard, skipRules, test, typeName, type SeenCard } from './phones';
 
 // The host plays a round on their own pack: made in "Мои паки", chosen in the lobby.
 const LOCATIONS = ['Чердак', 'Подвал', 'Сарай', 'Гараж', 'Баня'];

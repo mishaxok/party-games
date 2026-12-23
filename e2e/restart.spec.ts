@@ -2,8 +2,8 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
-import { openPhone, skipRules, typeName } from './phones';
+import { expect, type Page } from '@playwright/test';
+import { openPhone, skipRules, test, typeName } from './phones';
 
 // A deploy restarts the server, and every room in memory is gone. This test needs a server of its
 // own to stop and start again (the shared one from playwright.config.ts serves the other tests),

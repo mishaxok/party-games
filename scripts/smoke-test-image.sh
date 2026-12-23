@@ -59,6 +59,13 @@ echo "  /spy serves the app"
 curl -fsS "http://127.0.0.1:$PORT/packs" | grep -q '<div id="root">'
 echo "  /packs serves the app"
 
+headers=$(curl -fsS -o /dev/null -D - "http://127.0.0.1:$PORT/spy" | tr -d '\r')
+for header in "content-security-policy: .*script-src 'self';.*frame-ancestors 'none'" \
+  'x-content-type-options: nosniff' 'referrer-policy: no-referrer'; do
+  grep -qi "^$header" <<<"$headers" || { echo "missing header: $header"; echo "$headers"; exit 1; }
+done
+echo "  security headers are sent"
+
 curl -fsS -o /dev/null "http://127.0.0.1:$PORT/manifest.webmanifest"
 echo "  static files are served"
 

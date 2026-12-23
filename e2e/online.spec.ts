@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { openPhone, peekCard, skipRules, typeName, type Phone } from './phones';
+import { expect, type Page } from '@playwright/test';
+import { openPhone, peekCard, skipRules, test, typeName, type Phone } from './phones';
 
 // Online mode: the asker writes a question, the player asked answers, everyone reads the feed.
 test('an online round: a question, an answer, the turn passes, then a vote', async ({ browser }) => {

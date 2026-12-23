@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 import { openDatabase } from './db/database.js';
+import { SECURITY_HEADERS } from './securityHeaders.js';
 import { testCatalog } from './spy/catalog.fixture.js';
 import { cacheControlFor, isAppRoute } from './static.js';
 
@@ -51,6 +52,21 @@ describe('static files', () => {
 
   it.each(['/assets/missing.js', '/nope', '/spyware'])('returns 404 for %s', async (route) => {
     expect((await fetch(`${baseUrl}${route}`)).status).toBe(404);
+  });
+
+  it.each(['/spy', '/spy/ABCD/stats', '/packs', '/assets/main-abc123.js', '/', '/nope', '/health', '/api/packs'])(
+    'sends the security headers with %s',
+    async (route) => {
+      const res = await fetch(`${baseUrl}${route}`, { redirect: 'manual' });
+      for (const [name, value] of Object.entries(SECURITY_HEADERS)) expect(res.headers.get(name)).toBe(value);
+    },
+  );
+
+  it('allows only our own scripts and no embedding', () => {
+    const csp = SECURITY_HEADERS['Content-Security-Policy'];
+    expect(csp).toContain("script-src 'self';");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toMatch(/unsafe|\*|data:|https?:/);
   });
 
   it('does not let encoded ../ escape the static folder', async () => {

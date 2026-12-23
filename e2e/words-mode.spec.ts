@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { openPhone, peekCard, skipRules, typeName, type SeenCard } from './phones';
+import { expect } from '@playwright/test';
+import { openPhone, peekCard, skipRules, test, typeName, type SeenCard } from './phones';
 
 // Words mode: civilians share a word, the spy knows only its category and types a guess.
 test('a round of words: the spy reads the category and types the word', async ({ browser }) => {

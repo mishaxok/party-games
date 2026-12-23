@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './phones';
 
 // "Мои паки" on a phone: create (with a mistake first), survive a reload, copy, import, delete.
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });

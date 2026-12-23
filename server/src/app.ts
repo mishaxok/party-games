@@ -6,6 +6,7 @@ import { silentLogger, type Logger } from './logger.js';
 import { createMetrics, type Metrics } from './metrics.js';
 import { createPacksApi, type PacksApi } from './packs/http.js';
 import { createPackStore, type PackStore } from './packs/store.js';
+import { setSecurityHeaders } from './securityHeaders.js';
 import type { SpyCatalog } from './spy/content.js';
 import { registerSpy } from './spy/socket.js';
 import { createStatsApi, type StatsApi } from './stats/http.js';
@@ -75,6 +76,7 @@ export function createApp(options: AppOptions) {
   const statsApi = createStatsApi(companies, createStatsQueries(options.db), log);
   const metrics = options.metrics ?? createMetrics();
   const httpServer = createServer((req, res) => {
+    setSecurityHeaders(res); // on every answer: pages, the API, errors
     handleHttp(req, res, options, packsApi, statsApi).catch((error: unknown) => {
       // The path only, without the query string: it could carry anything.
       log.error({ err: error, path: req.url?.split('?')[0] }, 'HTTP handler failed');

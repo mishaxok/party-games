@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { openPhone, skipRules, typeName } from './phones';
+import { expect, type Page } from '@playwright/test';
+import { openPhone, skipRules, test, typeName } from './phones';
 
 /** The stats link opens a new tab: the game stays open in this one. */
 async function openStats(page: Page): Promise<Page> {

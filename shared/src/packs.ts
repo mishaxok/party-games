@@ -4,6 +4,10 @@
 import { z } from 'zod';
 import { PACK_LANGS, PACK_LIMITS } from './packLimits.js';
 
+// By default zod speeds itself up by building functions from strings. The site's Content-Security-Policy
+// forbids that (server/src/securityHeaders.ts), and even zod's harmless check whether it may would be
+// reported as a violation. Must come before the schemas below; packs are small, the speed is not missed.
+z.config({ jitless: true });
 
 /**
  * The key two texts are compared by: case, extra spaces and ё/е don't make them different.

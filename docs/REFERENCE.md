@@ -30,6 +30,11 @@
 - Тесты: Vitest. Логика игры — чистые функции (state, action) → state, без сокета внутри, покрыта тестами.
 - Никакого HTML из текста игроков: его показывает React (экранирует сам). web/src/noRawHtml.test.ts падает, если в
   коде сайта есть `dangerouslySetInnerHTML`, `.innerHTML`, `insertAdjacentHTML`, `document.write`, `eval(` и т.п.
+- Заголовки безопасности (server/src/securityHeaders.ts) — на каждом ответе, кроме самого Socket.IO:
+  `Content-Security-Policy` (всё только со своего адреса, без `unsafe-inline`/`unsafe-eval`, `frame-ancestors 'none'`),
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` (в адресе — код комнаты). В dev страницу отдаёт
+  Vite, там их нет. zod работает с `jitless` (shared/src/packs.ts): иначе он пробует `new Function`, и браузер пишет
+  о нарушении. E2E берут `test` из e2e/phones.ts, а не из Playwright: он падает при любом нарушении CSP.
 - Состояние комнат хранится в памяти процесса. SQLite (server/src/db) — для того, что должно жить дольше
   (паки, компании, статистика — этапы 5–7).
 - Код игры: shared/src/<игра>.ts (константы и типы событий), server/src/<игра>/ (чистая логика + socket.ts),
