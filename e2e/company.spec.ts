@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { openPhone, skipRules, test, typeName } from './phones';
+import { openPhone, test, typeName } from './phones';
 
 async function joinByLink(page: Page, link: string, name: string) {
   await page.goto(link);
@@ -15,7 +15,6 @@ test('the host pins the room for the company; its code works after everyone left
   const [misha, anya, oleg] = await Promise.all(['Миша', 'Аня', 'Олег'].map((name) => openPhone(browser, name)));
 
   await misha!.page.goto('/spy');
-  await skipRules(misha!.page);
   await typeName(misha!.page, 'Миша');
   await misha!.page.getByRole('button', { name: 'Создать комнату' }).click();
   await expect(misha!.page).toHaveURL(/\/spy\/[A-Z]{4}$/);
@@ -23,7 +22,6 @@ test('the host pins the room for the company; its code works after everyone left
   const code = link.slice(-4);
 
   await anya!.page.goto(link);
-  await skipRules(anya!.page);
   await joinByLink(anya!.page, link, 'Аня');
   await expect(anya!.page.getByRole('region', { name: 'Компания' })).toHaveCount(0); // only the host pins
 
@@ -50,7 +48,6 @@ test('the host pins the room for the company; its code works after everyone left
 
   // Oleg comes first by the same code: the company's room opens again, with Oleg as its host for now.
   await oleg!.page.goto(`/spy/${code}`);
-  await skipRules(oleg!.page);
   await joinByLink(oleg!.page, link, 'Олег');
   await expect(oleg!.page.getByText('🏠 Пятничные')).toBeVisible();
   await expect(isHostOn(oleg!.page)).toBeVisible();

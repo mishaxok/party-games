@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, type Page } from '@playwright/test';
-import { openPhone, skipRules, test, typeName } from './phones';
+import { openPhone, test, typeName } from './phones';
 
 // A deploy restarts the server, and every room in memory is gone. This test needs a server of its
 // own to stop and start again (the shared one from playwright.config.ts serves the other tests),
@@ -56,14 +56,12 @@ test("after a restart, the phones of a company's room come back in by themselves
   const [misha, anya] = await Promise.all(['Миша', 'Аня'].map((name) => openPhone(browser, name)));
 
   await misha!.page.goto(`${BASE}/spy`);
-  await skipRules(misha!.page);
   await typeName(misha!.page, 'Миша');
   await misha!.page.getByRole('button', { name: 'Создать комнату' }).click();
   await expect(misha!.page).toHaveURL(/\/spy\/[A-Z]{4}$/);
   const link = misha!.page.url();
 
   await anya!.page.goto(link);
-  await skipRules(anya!.page);
   await typeName(anya!.page, 'Аня');
   await anya!.page.getByRole('button', { name: 'Войти в комнату' }).click();
   await expect(inLobby(anya!.page)).toBeVisible();

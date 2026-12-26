@@ -59,20 +59,14 @@ export async function openPhone(browser: Browser, name: string): Promise<Phone> 
 
 export const rules = (page: Page) => page.getByRole('dialog', { name: 'Как играть' });
 
-/** A first visit opens the rules by themselves; read them to the end and close. */
+/** Opens the rules with the "?" button, reads them to the end and closes. */
 export async function readRules(page: Page) {
+  await page.getByRole('button', { name: 'Как играть' }).click();
   await expect(rules(page)).toBeVisible();
   while (await page.getByRole('button', { name: 'Дальше' }).isVisible()) {
     await page.getByRole('button', { name: 'Дальше' }).click();
   }
   await page.getByRole('button', { name: 'Понятно, играем!' }).click();
-  await expect(rules(page)).toBeHidden();
-}
-
-/** Close the rules right away with ✕. */
-export async function skipRules(page: Page) {
-  await expect(rules(page)).toBeVisible();
-  await page.getByRole('button', { name: 'Закрыть' }).click();
   await expect(rules(page)).toBeHidden();
 }
 

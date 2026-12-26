@@ -18,7 +18,6 @@ const PACK = [
 test('a player creates, keeps, copies, imports and deletes packs', async ({ page }) => {
   // From the Spy home screen.
   await page.goto('/spy');
-  await page.getByRole('button', { name: 'Закрыть' }).click(); // the rules open on a first visit
   await page.getByRole('link', { name: /Мои паки/ }).click();
   await expect(page).toHaveURL(/\/packs$/);
   await expect(page.getByRole('heading', { name: 'Мои паки' })).toBeVisible();

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { openPhone, peekCard, rules, skipRules, test, typeName, type SeenCard } from './phones';
+import { openPhone, peekCard, rules, test, typeName, type SeenCard } from './phones';
 
 // Hardcore: the spy sees no list and no category, and types the location.
 test('hardcore: the spy sees nothing and types the location', async ({ browser }) => {
@@ -8,13 +8,11 @@ test('hardcore: the spy sees nothing and types the location', async ({ browser }
   const guests = phones.slice(1);
 
   await host.page.goto('/spy');
-  await skipRules(host.page);
   await typeName(host.page, host.name);
   await host.page.getByRole('button', { name: 'Создать комнату' }).click();
   await expect(host.page).toHaveURL(/\/spy\/[A-Z]{4}$/);
   for (const guest of guests) {
     await guest.page.goto(host.page.url());
-    await skipRules(guest.page);
     await typeName(guest.page, guest.name);
     await guest.page.getByRole('button', { name: 'Войти в комнату' }).click();
     await expect(guest.page.getByText('Настройки выбирает хост')).toBeVisible();

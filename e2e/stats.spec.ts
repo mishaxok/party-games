@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { openPhone, skipRules, test, typeName } from './phones';
+import { openPhone, test, typeName } from './phones';
 
 /** The stats link opens a new tab: the game stays open in this one. */
 async function openStats(page: Page): Promise<Page> {
@@ -17,14 +17,12 @@ test("a company's statistics page: empty at first, then the round just played", 
   const host = phones[0]!;
 
   await host.page.goto('/spy');
-  await skipRules(host.page);
   await typeName(host.page, host.name);
   await host.page.getByRole('button', { name: 'Создать комнату' }).click();
   await expect(host.page).toHaveURL(/\/spy\/[A-Z]{4}$/);
   const code = host.page.url().slice(-4);
   for (const guest of phones.slice(1)) {
     await guest.page.goto(`/spy/${code}`);
-    await skipRules(guest.page);
     await typeName(guest.page, guest.name);
     await guest.page.getByRole('button', { name: 'Войти в комнату' }).click();
     await expect(guest.page.getByText('Настройки выбирает хост')).toBeVisible();

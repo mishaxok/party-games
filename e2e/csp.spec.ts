@@ -5,7 +5,7 @@ import { cspViolations, test } from './phones';
 // This one checks that the policy is really on, and that such a violation would be noticed.
 test('the browser does not run an injected script', async ({ page }) => {
   await page.goto('/spy');
-  await expect(page.getByRole('dialog', { name: 'Как играть' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Шпион' })).toBeVisible();
 
   const ran = await page.evaluate(() => {
     const script = document.createElement('script');

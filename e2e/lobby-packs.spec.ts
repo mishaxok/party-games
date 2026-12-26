@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { openPhone, peekCard, skipRules, test, typeName, type SeenCard } from './phones';
+import { openPhone, peekCard, test, typeName, type SeenCard } from './phones';
 
 // The host plays a round on their own pack: made in "Мои паки", chosen in the lobby.
 const LOCATIONS = ['Чердак', 'Подвал', 'Сарай', 'Гараж', 'Баня'];
@@ -20,13 +20,11 @@ test('a round on the host’s own pack: guests see its name and size, not its lo
 
   // 2. A room of three.
   await host.page.goto('/spy');
-  await skipRules(host.page);
   await typeName(host.page, host.name);
   await host.page.getByRole('button', { name: 'Создать комнату' }).click();
   await expect(host.page).toHaveURL(/\/spy\/[A-Z]{4}$/);
   for (const guest of guests) {
     await guest.page.goto(host.page.url());
-    await skipRules(guest.page);
     await typeName(guest.page, guest.name);
     await guest.page.getByRole('button', { name: 'Войти в комнату' }).click();
     await expect(guest.page.getByText('Настройки выбирает хост')).toBeVisible();

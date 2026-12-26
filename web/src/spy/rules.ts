@@ -85,33 +85,3 @@ const VOTE_RULE: HowToPlayCard = {
   title: 'Голосуйте за подозреваемого',
   text: 'Голосовать можно в любой момент. Большинство поймало шпиона — победа мирных. Обвинили мирного — победил шпион.',
 };
-
-export const HOW_TO_PLAY_SEEN_KEY = 'spy:howToPlaySeen';
-
-type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
-
-/** localStorage may be missing or throw (private mode in some browsers): then just show the rules. */
-function storage(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-/** Has this browser already seen the rules? Shown automatically only the first time. */
-export function hasSeenHowToPlay(store: Storage | null = storage()): boolean {
-  try {
-    return store?.getItem(HOW_TO_PLAY_SEEN_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function markHowToPlaySeen(store: Storage | null = storage()): void {
-  try {
-    store?.setItem(HOW_TO_PLAY_SEEN_KEY, '1');
-  } catch {
-    // Can't remember: the rules will show again next time, nothing worse.
-  }
-}
