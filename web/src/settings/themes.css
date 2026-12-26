@@ -1,0 +1,146 @@
+/* Colour themes. <html> carries data-theme and data-scheme (settings.ts); a swatch in the settings
+   carries its own, so it shows its theme's colours. themes.test.ts checks that everything is readable.
+
+   --bg, --text      the page
+   --accent          buttons and highlights; --on-accent is the text on them
+   --heading         the big title
+   --decor           the covered card: its border and stripes
+   --danger          the background of "dangerous" things, with white text; --danger-text is for texts */
+
+:root,
+[data-theme='violet'] {
+  --bg: Canvas;
+  --text: CanvasText;
+  --accent: #6d4aff;
+  --on-accent: #ffffff;
+  --heading: CanvasText;
+  --decor: #6d4aff;
+}
+
+:root,
+[data-scheme='light'] {
+  --danger: #d93a3a;
+  --danger-text: #c42b2b;
+}
+
+[data-scheme='light'] {
+  color-scheme: light;
+}
+
+[data-scheme='dark'] {
+  color-scheme: dark;
+  --danger-text: #ff8585;
+}
+
+/* New Year: a green fir, red candy stripes, white snow. */
+[data-theme='newyear'] {
+  --bg: #ffffff;
+  --text: #2b1a1a;
+  --accent: #14713d;
+  --on-accent: #ffffff;
+  --heading: #c2182b;
+  --decor: #c2182b;
+  --snow: #bcd5ea;
+}
+
+[data-theme='newyear'][data-scheme='dark'] {
+  --bg: #0f1f18;
+  --text: #f5f1ea;
+  --accent: #1c8348;
+  --heading: #ff8a8a;
+  --decor: #e5484d;
+  --snow: #ffffff;
+}
+
+[data-theme='ocean'] {
+  --bg: #f2f9fc;
+  --text: #0d2b3a;
+  --accent: #0b6e99;
+  --on-accent: #ffffff;
+  --heading: #0b6e99;
+  --decor: #0b6e99;
+}
+
+[data-theme='ocean'][data-scheme='dark'] {
+  --bg: #0a1c28;
+  --text: #e6f3f8;
+  --accent: #127ba8;
+  --heading: #6fcdf0;
+  --decor: #127ba8;
+}
+
+[data-theme='sunset'] {
+  --bg: #fff7f0;
+  --text: #3a1d14;
+  --accent: #9b3d7a;
+  --on-accent: #ffffff;
+  --heading: #b0440f;
+  --decor: #b0440f;
+}
+
+[data-theme='sunset'][data-scheme='dark'] {
+  --bg: #24121f;
+  --text: #fdeee6;
+  --accent: #b04a8b;
+  --heading: #ffa163;
+  --decor: #ffa163;
+}
+
+[data-theme='neon'] {
+  --bg: #faf7ff;
+  --text: #1c1033;
+  --accent: #b3007d;
+  --on-accent: #ffffff;
+  --heading: #5b21d6;
+  --decor: #5b21d6;
+}
+
+[data-theme='neon'][data-scheme='dark'] {
+  --bg: #0b0714;
+  --text: #f3eaff;
+  --accent: #00e5a8;
+  --on-accent: #04150f;
+  --heading: #ff5cd1;
+  --decor: #ff5cd1;
+}
+
+/* ---- New Year extras ---- */
+html[data-theme='newyear'] h1::before {
+  content: '🎄 ';
+}
+
+/* Snow behind the page: one tile of flakes, repeated. The layer is a tile taller than the screen and
+   slides down by exactly one tile, so the loop has no seam. Only `transform` moves: easy on the battery. */
+html[data-theme='newyear'] body::before {
+  content: '';
+  position: fixed;
+  inset: -240px 0 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.6;
+  background-image:
+    radial-gradient(circle at 30px 40px, var(--snow) 3px, transparent 4px),
+    radial-gradient(circle at 150px 90px, var(--snow) 2px, transparent 3px),
+    radial-gradient(circle at 90px 150px, var(--snow) 4px, transparent 5px),
+    radial-gradient(circle at 180px 210px, var(--snow) 3px, transparent 4px),
+    radial-gradient(circle at 20px 200px, var(--snow) 2px, transparent 3px);
+  background-size: 200px 240px;
+  animation: snow 16s linear infinite;
+}
+
+/* White dots on dark are much brighter: keep them from getting in the way of the text. */
+html[data-theme='newyear'][data-scheme='dark'] body::before {
+  opacity: 0.25;
+}
+
+@keyframes snow {
+  to {
+    transform: translateY(240px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme='newyear'] body::before {
+    animation: none;
+  }
+}

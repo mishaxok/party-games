@@ -255,7 +255,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
         {screen}
       </fieldset>
       {/* Outside the fieldset: the rules open even without a connection. */}
-      <button type="button" className="help-btn" aria-label="Как играть" onClick={() => setShowRules(true)}>
+      <button type="button" className="corner-btn" aria-label="Как играть" onClick={() => setShowRules(true)}>
         ?
       </button>
       {showRules && (

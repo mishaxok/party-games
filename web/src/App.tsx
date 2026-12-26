@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { SettingsButton } from './settings/SettingsButton';
 import { SpyApp } from './spy/SpyApp';
 
 // Loaded only when opened: players of the Spy don't download the pack editor (and zod).
@@ -13,6 +14,16 @@ const loading = <main className="app"><p className="muted hint">Загружае
  */
 export function App() {
   const path = window.location.pathname;
+  const isGame = !/^\/packs\/?$|\/stats\/?$/.test(path); // the game has the "?" button in the corner
+  return (
+    <>
+      <Page path={path} />
+      <SettingsButton besideHelp={isGame} />
+    </>
+  );
+}
+
+function Page({ path }: { path: string }) {
   if (/^\/packs\/?$/.test(path)) {
     return (
       <Suspense fallback={loading}>
