@@ -10,6 +10,9 @@ import {
   type PackIssue,
   type PackListResponse,
   type PackResponse,
+  type SharedPackInfo,
+  type SharedPackResponse,
+  type SharePackResponse,
 } from '@party/shared';
 import { loadOwnerToken, saveOwnerToken } from '../owner';
 import { plural } from '../spy/plural';
@@ -20,7 +23,7 @@ export const PACK_ERROR_TEXT: Record<PackApiErrorCode | 'NETWORK', string> = {
   TOO_MANY_PACKS: `Можно хранить не больше ${PACK_LIMITS.packsPerOwner} паков — удали ненужный`,
   NOT_FOUND: 'Пак не найден — возможно, его уже удалили',
   UNAUTHORIZED: 'Ключ к твоим пакам в этом браузере повреждён',
-  RATE_LIMITED: `Слишком много изменений подряд — подожди до ${PACK_LIMITS.changesWindowMinutes} минут`,
+  RATE_LIMITED: `Слишком много попыток подряд — подожди до ${PACK_LIMITS.changesWindowMinutes} минут`,
   BAD_REQUEST: 'Что-то пошло не так — попробуй ещё раз',
   TOO_LARGE: 'Пак слишком большой',
   NETWORK: 'Нет связи с сервером — попробуй ещё раз',
@@ -29,7 +32,7 @@ export const PACK_ERROR_TEXT: Record<PackApiErrorCode | 'NETWORK', string> = {
 /** RATE_LIMITED with the server's "try again in N seconds": say it in whole minutes. */
 function rateLimitedText(retryAfter: number): string {
   const minutes = Math.max(1, Math.ceil(retryAfter / 60));
-  return `Слишком много изменений подряд — попробуй через ${minutes} ${plural(minutes, ['минуту', 'минуты', 'минут'])}`;
+  return `Слишком много попыток подряд — попробуй через ${minutes} ${plural(minutes, ['минуту', 'минуты', 'минут'])}`;
 }
 
 /** A failed request, with a text ready to show and, for INVALID, the problems. */
@@ -76,7 +79,10 @@ export async function listPacks(): Promise<Pack[]> {
 
 /** Creates a pack; the first one gets a new owner token, kept in this browser. */
 export async function createPack(pack: PackInput): Promise<Pack> {
-  const result = (await request('POST', '', pack)) as PackResponse;
+  return keepToken((await request('POST', '', pack)) as PackResponse);
+}
+
+function keepToken(result: PackResponse): Pack {
   if (result.ownerToken) saveOwnerToken(result.ownerToken);
   return result.pack;
 }
@@ -88,4 +94,25 @@ export async function updatePack(id: string, pack: PackInput): Promise<Pack> {
 
 export async function deletePack(id: string): Promise<void> {
   await request('DELETE', `/${encodeURIComponent(id)}`);
+}
+
+/** The code friends copy this pack by. */
+export async function sharePack(id: string): Promise<string> {
+  return ((await request('POST', `/${encodeURIComponent(id)}/share`)) as SharePackResponse).code;
+}
+
+/** The code stops working; copies already made stay. */
+export async function unsharePack(id: string): Promise<void> {
+  await request('DELETE', `/${encodeURIComponent(id)}/share`);
+}
+
+const sharedPath = (code: string) => `/shared/${encodeURIComponent(code.trim())}`;
+
+export async function findSharedPack(code: string): Promise<SharedPackInfo> {
+  return ((await request('GET', sharedPath(code))) as SharedPackResponse).shared;
+}
+
+/** A copy of one's own; like the first pack made, it may bring this browser its owner token. */
+export async function copySharedPack(code: string): Promise<Pack> {
+  return keepToken((await request('POST', sharedPath(code))) as PackResponse);
 }

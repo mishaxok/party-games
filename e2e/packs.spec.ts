@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
-import { test } from './phones';
+import { openPhone, test } from './phones';
 
-// "Мои паки" on a phone: made field by field or from a list, corrected, copied, deleted.
+// "Мои паки" on a phone: made field by field or from a list, corrected, shared by a code, deleted.
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
 const PACK = [
@@ -118,14 +118,12 @@ test('locations with roles and a category; switching the type warns about the ro
   await save(page);
   await expect(myPacks(page)).toContainText('Локации · 5 локаций');
 
-  await myPacks(page).getByRole('button', { name: 'Скопировать' }).click();
-  await expect(myPacks(page).getByRole('button', { name: 'Скопировано' })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    '# Дача\nБаня: хозяин, гость\nСарай: хозяин, гость\nГараж: хозяин, гость\nЧердак: хозяин, гость\n\n## Участок\nОгород: садовник\n',
-  );
+  await page.getByRole('button', { name: 'Изменить' }).click();
+  await expect(page.getByRole('group', { name: 'Без категории' })).toContainText('Баня2 роли');
+  await expect(page.getByRole('group', { name: 'Участок' })).toContainText('Огород1 роль');
 });
 
-test('a pack from a list: kept after a reload, copied, pasted again, deleted', async ({ page }) => {
+test('a pack from a list: kept after a reload, deleted', async ({ page }) => {
   await page.goto('/packs');
   await newPackFromList(page, PACK);
   await expect(page.getByLabel('Название пака')).toHaveValue('Вечеринка');
@@ -140,10 +138,7 @@ test('a pack from a list: kept after a reload, copied, pasted again, deleted', a
   await page.reload();
   await expect(list.getByRole('listitem')).toHaveCount(1);
 
-  await list.getByRole('button', { name: 'Скопировать' }).click();
-  await expect(list.getByRole('button', { name: 'Скопировано' })).toBeVisible();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  await newPackFromList(page, copied.replace('# Вечеринка', '# Вечеринка 2'));
+  await newPackFromList(page, PACK.replace('# Вечеринка', '# Вечеринка 2'));
   await save(page);
   await expect(list.getByRole('listitem')).toHaveCount(2);
 
@@ -174,4 +169,51 @@ test('leaving with unsaved changes asks first', async ({ page }) => {
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Отмена' }).click();
   await expect(title).toBeHidden();
+});
+
+test('a friend adds a pack by its code and gets a copy of their own', async ({ page, browser }) => {
+  await page.goto('/packs');
+  await newPackFromList(page, PACK);
+  await save(page);
+  await page.getByRole('button', { name: 'Поделиться' }).click();
+  await page.getByRole('button', { name: 'Получить код' }).click();
+  await page.getByRole('button', { name: 'Скопировать код' }).click();
+  await expect(page.getByRole('button', { name: 'Скопировано' })).toBeVisible();
+  const code = await page.evaluate(() => navigator.clipboard.readText());
+  expect(code).toMatch(/^[A-Z]{4}$/);
+  await expect(myPacks(page)).toContainText(`5 локаций · код ${code}`);
+
+  // Another phone: a typo first, then the code in small letters.
+  const { page: friend } = await openPhone(browser, 'Аня');
+  await friend.goto('/packs');
+  await friend.getByRole('button', { name: 'Добавить по коду' }).click();
+  const field = friend.getByLabel('Код пака');
+  await field.fill('IIII'); // no code has an I
+  await friend.getByRole('button', { name: 'Найти' }).click();
+  await expect(friend.getByText('Пака с таким кодом нет')).toBeVisible();
+  await field.fill(code.toLowerCase());
+  await field.press('Enter');
+  await expect(friend.getByRole('status')).toContainText('Вечеринка');
+  await expect(friend.getByRole('status')).toContainText('Локации · 5 локаций');
+  await friend.getByRole('button', { name: 'Добавить себе' }).click();
+  await expect(myPacks(friend).getByRole('listitem')).toHaveCount(1);
+
+  // The copy is the friend's: renamed there, unchanged here.
+  await friend.getByRole('button', { name: 'Изменить' }).click();
+  await friend.getByLabel('Название пака').fill('Анина вечеринка');
+  await save(friend);
+  await expect(myPacks(friend)).toContainText('Анина вечеринка');
+  await page.reload();
+  await expect(myPacks(page).getByRole('heading', { name: 'Вечеринка' })).toBeVisible();
+
+  // Turned off: the code opens nothing, the copy stays.
+  await page.getByRole('button', { name: 'Поделиться' }).click();
+  await page.getByRole('button', { name: 'Отключить код' }).click();
+  await expect(page.getByRole('button', { name: 'Получить код' })).toBeVisible();
+  await friend.reload();
+  await expect(myPacks(friend)).toContainText('Анина вечеринка');
+  await friend.getByRole('button', { name: 'Добавить по коду' }).click();
+  await field.fill(code);
+  await friend.getByRole('button', { name: 'Найти' }).click();
+  await expect(friend.getByText('Пака с таким кодом нет')).toBeVisible();
 });

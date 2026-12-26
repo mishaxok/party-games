@@ -111,6 +111,8 @@ export type Pack = PackInput & {
   /** ISO time; null for built-in packs. */
   createdAt: string | null;
   updatedAt: string | null;
+  /** The code friends can copy this pack by; only its owner sees it here. Missing: not shared. */
+  shareCode?: string;
 };
 
 /** One problem with a pack, ready to show: where (e.g. "items.3.roles") and what. */
@@ -149,6 +151,23 @@ export interface PackResponse {
   pack: Pack;
   /** Only when the server has just issued a token (a first pack created without one). */
   ownerToken?: string;
+}
+
+/** POST /api/packs/:id/share */
+export interface SharePackResponse {
+  code: string;
+}
+
+/** What a code shows before copying: which pack it is, not what is in it. */
+export interface SharedPackInfo {
+  title: string;
+  type: PackInput['type'];
+  itemCount: number;
+}
+
+/** GET /api/packs/shared/:code; POST to the same address copies the pack (→ PackResponse). */
+export interface SharedPackResponse {
+  shared: SharedPackInfo;
 }
 
 /** Checks a pack; on failure, every problem found, in Russian. */

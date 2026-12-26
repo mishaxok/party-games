@@ -7,6 +7,8 @@ export interface RateLimiter {
    * and this many milliseconds are left until a new one starts.
    */
   take(key: string): number;
+  /** How long this key still has to wait (0: allowed), without counting anything. */
+  wait(key: string): number;
 }
 
 export function createRateLimiter(options: {
@@ -19,6 +21,12 @@ export function createRateLimiter(options: {
   const windows = new Map<string, { start: number; count: number }>();
 
   return {
+    wait(key) {
+      const window = windows.get(key);
+      const left = window ? window.start + options.windowMs - now() : 0;
+      return window && window.count >= options.limit ? Math.max(0, left) : 0;
+    },
+
     take(key) {
       const time = now();
       // Forget finished windows now and then, so the map doesn't grow forever.

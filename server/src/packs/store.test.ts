@@ -131,3 +131,66 @@ describe('pack store', () => {
     expect(packs.get('city')).toBe(builtIn);
   });
 });
+
+describe('sharing a pack by a code', () => {
+  function shared() {
+    const { db, packs } = store();
+    const created = packs.create('token-a', { ...locations });
+    if (!created.ok) throw new Error(created.error);
+    const { id } = created.pack;
+    return { db, packs, id, code: packs.share('token-a', id)! };
+  }
+
+  it('gives four letters, the same ones every time; only the owner can', () => {
+    const { packs, id, code } = shared();
+    expect(code).toMatch(/^[A-HJ-NP-Z]{4}$/);
+    expect(packs.share('token-a', id)).toBe(code);
+    expect(packs.listOwned('token-a')[0]!.shareCode).toBe(code);
+    expect(packs.share('token-b', id)).toBeNull();
+    expect(packs.unshare('token-b', id)).toBe(false);
+    expect(packs.share('token-a', 'city')).toBeNull(); // built-in
+  });
+
+  it('finds the pack however the code was typed; packs without a code are never found', () => {
+    const { packs, id, code } = shared();
+    packs.create('token-a', words());
+    expect(packs.findShared(` ${code.toLowerCase()} `)?.id).toBe(id);
+    for (const wrong of ['', 'null', 'I0I0']) expect(packs.findShared(wrong)).toBeUndefined();
+  });
+
+  it('a copy is independent of the original, both ways, and is not shared itself', () => {
+    const { packs, id, code } = shared();
+    const copy = packs.copyShared('token-b', code);
+    if (!copy.ok) throw new Error(copy.error);
+    expect(copy.pack).toMatchObject({ title: 'Мои места', lang: 'en', type: 'locations' });
+    expect(copy.pack.id).not.toBe(id);
+    expect(packs.listOwned('token-b')[0]!.shareCode).toBeUndefined();
+
+    packs.update('token-b', copy.pack.id, words('Переделал'));
+    expect(packs.get(id)!.title).toBe('Мои места');
+    packs.remove('token-a', id);
+    expect(packs.get(copy.pack.id)!.title).toBe('Переделал');
+  });
+
+  it('editing keeps the code, and it gives the pack as it is now', () => {
+    const { packs, id, code } = shared();
+    packs.update('token-a', id, words('Новое имя'));
+    expect(packs.findShared(code)).toMatchObject({ id, title: 'Новое имя' });
+  });
+
+  it('the code stops working when turned off or when the pack is deleted', () => {
+    const { packs, id, code } = shared();
+    expect(packs.unshare('token-a', id)).toBe(true);
+    expect(packs.findShared(code)).toBeUndefined();
+    expect(packs.copyShared('token-b', code)).toEqual({ ok: false, error: 'NOT_FOUND' });
+    const next = packs.share('token-a', id)!;
+    packs.remove('token-a', id);
+    expect(packs.findShared(next)).toBeUndefined();
+  });
+
+  it('a copy counts towards the limit of packs', () => {
+    const { packs, code } = shared();
+    for (let i = 0; i < PACK_LIMITS.packsPerOwner; i++) packs.create('token-b', words(`Пак ${i}`));
+    expect(packs.copyShared('token-b', code)).toEqual({ ok: false, error: 'TOO_MANY_PACKS' });
+  });
+});

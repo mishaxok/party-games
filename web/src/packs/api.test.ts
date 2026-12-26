@@ -27,16 +27,16 @@ describe('pack API errors as a player reads them', () => {
 
   it('tells how long to wait after too many changes', async () => {
     answer(429, { error: 'RATE_LIMITED', retryAfter: 330 });
-    expect((await failure()).message).toBe('Слишком много изменений подряд — попробуй через 6 минут');
+    expect((await failure()).message).toBe('Слишком много попыток подряд — попробуй через 6 минут');
     answer(429, { error: 'RATE_LIMITED', retryAfter: 20 });
-    expect((await failure()).message).toBe('Слишком много изменений подряд — попробуй через 1 минуту');
+    expect((await failure()).message).toBe('Слишком много попыток подряд — попробуй через 1 минуту');
     answer(429, { error: 'RATE_LIMITED', retryAfter: 150 });
-    expect((await failure()).message).toBe('Слишком много изменений подряд — попробуй через 3 минуты');
+    expect((await failure()).message).toBe('Слишком много попыток подряд — попробуй через 3 минуты');
     // An older server without the time: still a clear text.
     answer(429, { error: 'RATE_LIMITED' });
     const old = await failure();
     expect(old.code).toBe('RATE_LIMITED');
-    expect(old.message).toBe('Слишком много изменений подряд — подожди до 10 минут');
+    expect(old.message).toBe('Слишком много попыток подряд — подожди до 10 минут');
   });
 
   it('keeps the problems of an invalid pack and survives a body that is not JSON', async () => {

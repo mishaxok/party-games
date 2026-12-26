@@ -13,7 +13,12 @@ export const PACK_LIMITS = {
   /** Creating, changing and deleting packs from one IP address: this many per window. */
   changesPerIp: 30,
   changesWindowMinutes: 10,
+  /** Wrong pack codes from one IP address per window: enough for typos, not for guessing codes. */
+  wrongCodesPerIp: 20,
 } as const;
+
+/** A shared pack's code: letters, like a room's. */
+export const PACK_CODE_LENGTH = 4;
 
 export const PACK_TYPES = ['locations', 'words'] as const;
 export type PackType = (typeof PACK_TYPES)[number];

@@ -19,6 +19,7 @@ import {
   type SpyMode,
   spyHint,
 } from '@party/shared';
+import { CODE_ALPHABET, generateCode, normalizeCode } from '../codes.js';
 import { toLocationSetInfo, toWordSetInfo, type LocationSet, type SpyCatalog, type WordSet } from './content.js';
 
 export interface Player {
@@ -134,26 +135,18 @@ export function roomCatalog(room: Room, catalog: SpyCatalog): SpyCatalog {
 
 export type RoomResult = { ok: true; room: Room } | { ok: false; error: RoomErrorCode };
 
-/** Latin letters without I and O, which are easy to mix up with 1 and 0. */
-export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+export const ROOM_CODE_ALPHABET = CODE_ALPHABET;
 
 export function generateRoomCode(
   isTaken: (code: string) => boolean,
   random: () => number = Math.random,
 ): string {
-  for (;;) {
-    let code = '';
-    for (let i = 0; i < ROOM_CODE_LENGTH; i++) {
-      code += ROOM_CODE_ALPHABET[Math.floor(random() * ROOM_CODE_ALPHABET.length)];
-    }
-    if (!isTaken(code)) return code;
-  }
+  return generateCode(ROOM_CODE_LENGTH, isTaken, random);
 }
 
 /** Turns what a player typed (or what is in the link) into a room code. */
 export function normalizeRoomCode(input: string): string {
-  // Players type codes on phones, so be forgiving: "  abcd " -> "ABCD".
-  return input.trim().toUpperCase();
+  return normalizeCode(input);
 }
 
 export function isValidRoomCode(code: string): boolean {

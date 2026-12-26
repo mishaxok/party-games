@@ -189,6 +189,43 @@ describe('/api/packs', () => {
     const all = logLines.join('');
     for (const secret of [token, 'Мои слова', 'Секретное название', 'Кот']) expect(all).not.toContain(secret);
   });
+
+  it('shares a pack: the code shows the name and size, a copy goes to a new owner', async () => {
+    const { pack, token } = await newOwnerWithPack();
+    const { status, body } = await call('POST', `/${pack.id}/share`, { token });
+    expect(status).toBe(200);
+    const { code } = body as { code: string };
+
+    // No token needed, and the words themselves are not in the answer.
+    expect(await call('GET', `/shared/${code.toLowerCase()}`)).toMatchObject({
+      status: 200,
+      body: { shared: { title: 'Мои слова', type: 'words', itemCount: 5 } },
+    });
+    const copied = await call('POST', `/shared/${code}`);
+    expect(copied.status).toBe(201);
+    const copy = copied.body as unknown as PackResponse;
+    expect(copy.pack.id).not.toBe(pack.id);
+    expect(copy.pack.items).toEqual(pack.items);
+    expect(copy.ownerToken).toBeTruthy();
+    expect(JSON.stringify(copied.body)).not.toContain(token);
+
+    // Someone else can't turn the code off; the owner can.
+    expect((await call('DELETE', `/${pack.id}/share`, { token: copy.ownerToken })).status).toBe(404);
+    expect((await call('DELETE', `/${pack.id}/share`)).status).toBe(404);
+    expect((await call('DELETE', `/${pack.id}/share`, { token })).status).toBe(204);
+    expect((await call('GET', `/shared/${code}`)).status).toBe(404);
+    expect(logLines.join('')).not.toContain(code);
+  });
+
+  it('answers 404 and 405 around the share addresses', async () => {
+    const { pack, token } = await newOwnerWithPack();
+    expect((await call('POST', `/${pack.id}/share`)).status).toBe(404); // no token
+    expect((await call('GET', `/${pack.id}/share`, { token })).status).toBe(405);
+    expect((await call('PUT', '/shared/ABCD', { token, body: words() })).status).toBe(405);
+    expect((await call('GET', '/shared/')).status).toBe(404);
+    expect((await call('GET', '/shared/a/b')).status).toBe(404);
+    expect((await call('GET', '/shared/%E0')).status).toBe(404);
+  });
 });
 
 describe('/api/packs rate limit', () => {
@@ -220,6 +257,38 @@ describe('/api/packs rate limit', () => {
       expect((await fetch(url, { headers: { 'cf-connecting-ip': '1.1.1.1' } })).status).toBe(200);
       time += 6 * 60_000;
       expect((await post('1.1.1.1')).status).toBe(201);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it('stops guessing codes from one address: only wrong ones count, and then even a right one waits', async () => {
+    let time = 0;
+    const packs = createPackStore(openDatabase(':memory:'), []);
+    const created = packs.create('token-a', words());
+    if (!created.ok) throw new Error(created.error);
+    const code = packs.share('token-a', created.pack.id)!;
+    const wrong = code === 'AAAA' ? 'BBBB' : 'AAAA';
+    const api = createPacksApi(
+      packs,
+      silentLogger,
+      undefined,
+      createRateLimiter({ limit: 3, windowMs: 10 * 60_000, now: () => time }),
+    );
+    const server = createServer((req, res) => void api.handle(req, res));
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const url = `http://localhost:${(server.address() as AddressInfo).port}/api/packs/shared/`;
+    const get = async (what: string, ip = '1.1.1.1', method = 'GET') =>
+      (await fetch(url + what, { method, headers: { 'cf-connecting-ip': ip } })).status;
+    try {
+      for (let i = 0; i < 5; i++) expect(await get(code)).toBe(200);
+      for (let i = 0; i < 3; i++) expect(await get(wrong)).toBe(404);
+      expect(await get(wrong)).toBe(429);
+      expect(await get(code)).toBe(429);
+      expect(await get(code, '1.1.1.1', 'POST')).toBe(429);
+      expect(await get(code, '2.2.2.2')).toBe(200);
+      time += 10 * 60_000;
+      expect(await get(code)).toBe(200);
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }

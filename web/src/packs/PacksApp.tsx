@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { PACK_LIMITS, packToText, type Pack } from '@party/shared';
-import { plural } from '../spy/plural';
+import { PACK_LIMITS, type Pack } from '@party/shared';
+import { AddByCode } from './AddByCode';
 import { deletePack, listPacks, PackRequestError } from './api';
 import { PackEditor } from './PackEditor';
-
-const TYPE_TEXT = { locations: 'Локации', words: 'Слова' } as const;
+import { packSize } from './packSize';
+import { SharePanel } from './SharePanel';
 
 /** /packs: the player's own packs (kept on the server, the key is in this browser). */
 export function PacksApp() {
@@ -14,9 +14,9 @@ export function PacksApp() {
   const [editing, setEditing] = useState<'new' | string | null>(null);
   /** The pack waiting for "yes, delete". */
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  /** No clipboard (old browser): show the text to copy by hand. */
-  const [manualCopy, setManualCopy] = useState<{ id: string; text: string } | null>(null);
+  /** The pack whose "share" panel is open. */
+  const [sharingId, setSharingId] = useState<string | null>(null);
+  const [addingByCode, setAddingByCode] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,18 +28,6 @@ export function PacksApp() {
         setError(failure instanceof PackRequestError ? failure.message : String(failure));
       });
   }, []);
-
-  async function copy(pack: Pack) {
-    const text = packToText(pack);
-    try {
-      await navigator.clipboard.writeText(text);
-      setManualCopy(null);
-      setCopiedId(pack.id);
-      setTimeout(() => setCopiedId((id) => (id === pack.id ? null : id)), 2000);
-    } catch {
-      setManualCopy({ id: pack.id, text });
-    }
-  }
 
   async function remove(pack: Pack) {
     setBusyId(pack.id);
@@ -70,7 +58,7 @@ export function PacksApp() {
       <h1>Мои паки</h1>
       <p className="muted small">
         Свои наборы локаций и слов для игр. Они привязаны к этому браузеру: если очистить данные сайта, доступ
-        к ним пропадёт. Важные паки сохрани через «Скопировать».
+        к ним пропадёт. Важному паку сделай код кнопкой «Поделиться» и запиши его: по нему пак можно добавить снова.
       </p>
 
       {error && <p className="error">{error}</p>}
@@ -83,15 +71,32 @@ export function PacksApp() {
           }}
           onClose={() => setEditing(null)}
         />
+      ) : addingByCode ? (
+        <AddByCode
+          onAdded={(pack) => {
+            setPacks((list) => [...(list ?? []), pack]);
+            setAddingByCode(false);
+          }}
+          onClose={() => setAddingByCode(false)}
+        />
       ) : (
-        <button
-          type="button"
-          className="primary"
-          disabled={packs === null || full || editing !== null}
-          onClick={() => setEditing('new')}
-        >
-          Новый пак
-        </button>
+        <div className="row">
+          <button
+            type="button"
+            className="primary"
+            disabled={packs === null || full || editing !== null}
+            onClick={() => setEditing('new')}
+          >
+            Новый пак
+          </button>
+          <button
+            type="button"
+            disabled={packs === null || full || editing !== null}
+            onClick={() => setAddingByCode(true)}
+          >
+            Добавить по коду
+          </button>
+        </div>
       )}
       {full && (
         <p className="hint muted">
@@ -102,9 +107,9 @@ export function PacksApp() {
       {packs === null ? (
         <p className="muted hint">Загружаем…</p>
       ) : packs.length === 0 ? (
-        editing === null && (
+        editing === null && !addingByCode && (
           <p className="muted hint">
-            Паков пока нет. Создай первый — или вставь в него список, которым поделился друг.
+            Паков пока нет. Создай первый — или добавь пак друга по коду.
           </p>
         )
       ) : (
@@ -126,13 +131,8 @@ export function PacksApp() {
                 <div>
                   <h2>{pack.title}</h2>
                   <p className="muted small">
-                    {TYPE_TEXT[pack.type]} · {pack.items.length}{' '}
-                    {plural(
-                      pack.items.length,
-                      pack.type === 'locations'
-                        ? ['локация', 'локации', 'локаций']
-                        : ['слово', 'слова', 'слов'],
-                    )}
+                    {packSize(pack.type, pack.items.length)}
+                    {pack.shareCode && ` · код ${pack.shareCode}`}
                   </p>
                 </div>
 
@@ -163,27 +163,26 @@ export function PacksApp() {
                       <button type="button" onClick={() => setEditing(pack.id)} disabled={editing !== null}>
                         Изменить
                       </button>
-                      <button type="button" onClick={() => void copy(pack)}>
-                        {copiedId === pack.id ? 'Скопировано' : 'Скопировать'}
+                      <button
+                        type="button"
+                        aria-expanded={sharingId === pack.id}
+                        onClick={() => setSharingId((id) => (id === pack.id ? null : pack.id))}
+                      >
+                        Поделиться
                       </button>
                     </div>
+                    {sharingId === pack.id && (
+                      <SharePanel
+                        pack={pack}
+                        onChange={(shareCode) =>
+                          setPacks((list) => list?.map((p) => (p.id === pack.id ? { ...p, shareCode } : p)) ?? null)
+                        }
+                      />
+                    )}
                     <button type="button" className="quiet-danger" onClick={() => setConfirmingId(pack.id)}>
                       Удалить пак
                     </button>
                   </>
-                )}
-
-                {manualCopy?.id === pack.id && (
-                  <label className="field">
-                    <span>Скопируй текст вручную</span>
-                    <textarea
-                      className="pack-text"
-                      readOnly
-                      rows={8}
-                      value={manualCopy.text}
-                      onFocus={(e) => e.target.select()}
-                    />
-                  </label>
                 )}
               </li>
             ),

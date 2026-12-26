@@ -915,6 +915,28 @@ input[aria-invalid='true'],
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
+.share-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.share-code {
+  font-size: 2.4rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+  text-align: center;
+  user-select: all;
+}
+
+.pack-found {
+  overflow-wrap: anywhere;
+}
+
 button.quiet {
   align-self: flex-start;
   min-height: 40px;

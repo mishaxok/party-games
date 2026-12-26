@@ -154,4 +154,14 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE companies ADD COLUMN settings TEXT;
     `,
   },
+  {
+    version: 6,
+    name: 'pack share codes',
+    // The short code friends copy a pack by. NULL: not shared (every pack before this migration).
+    // In the pack's row, so a deleted pack's code stops working with it.
+    sql: `
+      ALTER TABLE packs ADD COLUMN share_code TEXT;
+      CREATE UNIQUE INDEX packs_by_share_code ON packs (share_code) WHERE share_code IS NOT NULL;
+    `,
+  },
 ];

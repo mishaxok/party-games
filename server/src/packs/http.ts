@@ -4,6 +4,8 @@
 //   POST   /api/packs       create (no token yet → the answer carries a new one)
 //   PUT    /api/packs/:id   change
 //   DELETE /api/packs/:id   delete
+//   POST   /api/packs/:id/share      get a code for friends (DELETE turns it off)
+//   GET    /api/packs/shared/:code   what pack a code opens; POST makes your own copy of it
 // The owner proves themselves with "Authorization: Bearer <token>"; the database keeps only
 // a hash of it. Someone else's pack answers NOT_FOUND, exactly like a missing one.
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -14,6 +16,8 @@ import {
   type PackApiErrorCode,
   type PackListResponse,
   type PackResponse,
+  type SharedPackResponse,
+  type SharePackResponse,
 } from '@party/shared';
 import type { Logger } from '../logger.js';
 import { isOwnerToken, newOwnerToken } from '../owner.js';
@@ -35,6 +39,11 @@ export function createPacksApi(
     limit: PACK_LIMITS.changesPerIp,
     windowMs: PACK_LIMITS.changesWindowMinutes * 60_000,
   }),
+  /** Counts only wrong codes: friends on one Wi-Fi may use a right one as often as they like. */
+  wrongCodes: RateLimiter = createRateLimiter({
+    limit: PACK_LIMITS.wrongCodesPerIp,
+    windowMs: PACK_LIMITS.changesWindowMinutes * 60_000,
+  }),
 ): PacksApi {
   return {
     async handle(req, res) {
@@ -46,20 +55,27 @@ export function createPacksApi(
   };
 
   async function route(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
-    const send = (status: number, body?: PackApiError | PackListResponse | PackResponse) => {
+    const send = (status: number, body?: PackApiError | PackListResponse | PackResponse | SharePackResponse | SharedPackResponse) => {
       res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(body === undefined ? undefined : JSON.stringify(body));
     };
     const fail = (status: number, error: PackApiErrorCode) => send(status, { error });
 
     let id: string | null = null;
+    /** /shared/:code */
+    let code: string | null = null;
+    /** /:id/share */
+    let sharing = false;
     if (path !== PACKS_API) {
       try {
-        id = decodeURIComponent(path.slice(PACKS_API.length + 1));
+        const parts = path.slice(PACKS_API.length + 1).split('/').map(decodeURIComponent);
+        if (parts.length === 2 && parts[0] === 'shared') code = parts[1]!;
+        else if (parts.length === 2 && parts[1] === 'share') [id, sharing] = [parts[0]!, true];
+        else if (parts.length === 1) id = parts[0]!;
       } catch {
         return fail(404, 'NOT_FOUND'); // a broken %-escape
       }
-      if (id === '' || id.includes('/')) return fail(404, 'NOT_FOUND');
+      if (!id && !code) return fail(404, 'NOT_FOUND');
     }
 
     const header = req.headers.authorization ?? '';
@@ -67,29 +83,74 @@ export function createPacksApi(
     if (token !== null && !isOwnerToken(token)) return fail(401, 'UNAUTHORIZED');
 
     const method = req.method ?? 'GET';
+    // Behind Cloudflare (the only way in: the container publishes no ports) the real address is
+    // in CF-Connecting-IP; without it (dev, tests) it is the socket's address.
+    const ip = String(req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress ?? 'unknown');
+    const tooMany = (waitMs: number) => {
+      const retryAfter = Math.ceil(waitMs / 1000);
+      res.setHeader('Retry-After', String(retryAfter));
+      send(429, { error: 'RATE_LIMITED', retryAfter });
+    };
+
+    // ---- a friend's code ----
+    if (code !== null && (method === 'GET' || method === 'POST')) {
+      const blockedMs = wrongCodes.wait(ip);
+      if (blockedMs > 0) {
+        log.warn('wrong pack codes rate limited');
+        return tooMany(blockedMs);
+      }
+      const pack = store.findShared(code);
+      if (!pack) {
+        wrongCodes.take(ip);
+        return fail(404, 'NOT_FOUND');
+      }
+      if (method === 'GET') {
+        return send(200, { shared: { title: pack.title, type: pack.type, itemCount: pack.items.length } });
+      }
+    }
 
     // ---- reading ----
-    if (method === 'GET') {
+    if (method === 'GET' && !sharing) {
       if (id === null) return send(200, { packs: token ? store.listOwned(token) : [] });
       const pack = token ? store.listOwned(token).find((p) => p.id === id) : undefined;
       return pack ? send(200, { pack }) : fail(404, 'NOT_FOUND');
     }
 
     // ---- changing ----
-    const allowed = id === null ? method === 'POST' : method === 'PUT' || method === 'DELETE';
+    const allowed = code !== null
+      ? method === 'POST'
+      : sharing
+        ? method === 'POST' || method === 'DELETE'
+        : id === null
+          ? method === 'POST'
+          : method === 'PUT' || method === 'DELETE';
     if (!allowed) {
-      res.setHeader('Allow', id === null ? 'GET, POST' : 'GET, PUT, DELETE');
+      res.setHeader('Allow', sharing ? 'POST, DELETE' : id === null ? 'GET, POST' : 'GET, PUT, DELETE');
       return fail(405, 'BAD_REQUEST');
     }
-    // Behind Cloudflare (the only way in: the container publishes no ports) the real address is
-    // in CF-Connecting-IP; without it (dev, tests) it is the socket's address.
-    const ip = String(req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress ?? 'unknown');
     const waitMs = limiter.take(ip);
     if (waitMs > 0) {
       log.warn('pack changes rate limited');
-      const retryAfter = Math.ceil(waitMs / 1000);
-      res.setHeader('Retry-After', String(retryAfter));
-      return send(429, { error: 'RATE_LIMITED', retryAfter } satisfies PackApiError);
+      return tooMany(waitMs);
+    }
+
+    // The code itself never goes into the log: it opens the pack.
+    if (code !== null) {
+      const owner = token ?? newOwnerToken();
+      const result = store.copyShared(owner, code);
+      if (result.ok) log.info({ pack: result.pack.id, items: result.pack.items.length }, 'shared pack copied');
+      return answer(result, 201, token ? undefined : owner);
+    }
+    if (sharing && method === 'POST') {
+      const shareCode = token && store.share(token, id!);
+      if (!shareCode) return fail(404, 'NOT_FOUND');
+      log.info({ pack: id }, 'pack shared');
+      return send(200, { code: shareCode });
+    }
+    if (sharing) {
+      if (!token || !store.unshare(token, id!)) return fail(404, 'NOT_FOUND');
+      log.info({ pack: id }, 'pack no longer shared');
+      return send(204);
     }
 
     if (method === 'DELETE') {
