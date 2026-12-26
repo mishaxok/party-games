@@ -2,7 +2,7 @@
 # The node image is pinned by digest (same in all three stages); Dependabot updates it weekly.
 
 # ---- 1. build: install everything, compile shared + server + web ----
-FROM node:26-slim@sha256:a4efc90226635fd02bc899aef20884ba9ecf4c7cd4934c4f574b354bb23cd2cd AS build
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS build
 WORKDIR /app
 # Copy only package manifests first: Docker caches `npm ci` until they change.
 COPY package.json package-lock.json ./
@@ -14,7 +14,7 @@ COPY . .
 RUN npm run build
 
 # ---- 2. prod-deps: only what the server needs at runtime ----
-FROM node:26-slim@sha256:a4efc90226635fd02bc899aef20884ba9ecf4c7cd4934c4f574b354bb23cd2cd AS prod-deps
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS prod-deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY shared/package.json shared/
@@ -23,7 +23,7 @@ COPY web/package.json web/
 RUN npm ci --omit=dev --workspace=server
 
 # ---- 3. runtime: small image, no compilers, no dev tools, not root ----
-FROM node:26-slim@sha256:a4efc90226635fd02bc899aef20884ba9ecf4c7cd4934c4f574b354bb23cd2cd
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 ENV NODE_ENV=production PORT=3000 INTERNAL_PORT=9300 DB_PATH=/app/data/party.db
 WORKDIR /app
 COPY --from=prod-deps /app/node_modules ./node_modules
