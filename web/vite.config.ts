@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  // Small files stay files: as data: links in the CSS the Content-Security-Policy would block them (fonts).
+  build: { assetsInlineLimit: 0 },
   server: {
     port: 5173,
     // In dev, the page is served by Vite (5173) but Socket.IO lives on the

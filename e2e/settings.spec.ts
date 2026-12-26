@@ -61,3 +61,53 @@ test('the settings are personal: another player in the room keeps their colours'
   await expect(host!.page.locator('html')).toHaveAttribute('data-theme', 'newyear');
   await expect(guest!.page.locator('html')).toHaveAttribute('data-theme', 'violet');
 });
+
+test('a font is downloaded only when chosen; the text grows; both stay after a reload', async ({ page }) => {
+  const fonts: string[] = [];
+  page.on('request', (request) => {
+    if (request.resourceType() === 'font') fonts.push(new URL(request.url()).pathname);
+  });
+  const html = page.locator('html');
+  const rootSize = () => html.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+
+  await page.goto('/spy');
+  await page.getByRole('button', { name: 'Настройки сайта' }).click();
+  const normal = await rootSize();
+  expect(fonts).toEqual([]);
+
+  await page.getByRole('radio', { name: 'Рукописный' }).click();
+  await page.getByRole('radio', { name: 'Огромный' }).click();
+  await expect.poll(() => fonts.some((path) => path.includes('caveat-cyrillic'))).toBe(true);
+  expect(fonts.every((path) => path.includes('caveat'))).toBe(true); // and no other font
+  // The letters really come from it: the file was not blocked or broken.
+  await expect.poll(() => page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').length)).toBeGreaterThan(0);
+  expect(await rootSize()).toBeCloseTo(normal * 1.3);
+
+  // After a reload they are there before the app starts, so nothing jumps.
+  await page.route('**/assets/*.js', (route) => route.abort());
+  await page.reload();
+  await expect(html).toHaveAttribute('data-font', 'hand');
+  await expect(html).toHaveAttribute('data-size', 'huge');
+});
+
+test('with the largest text nothing sticks out of a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const font of ['system', 'serif', 'round', 'hand', 'pixel']) {
+    await page.goto('/spy');
+    await page.evaluate((f) => localStorage.setItem('party:settings', JSON.stringify({ font: f, size: 'huge' })), font);
+    await page.reload();
+    await typeName(page, 'Миша');
+    await page.getByRole('button', { name: 'Создать комнату' }).click();
+    await expect(page.getByText('Наборы локаций')).toBeVisible();
+    await page.getByRole('button', { name: 'Настройки сайта' }).click();
+    await page.evaluate(() => document.fonts.ready);
+    const wide = await page.evaluate(() =>
+      [...document.querySelectorAll('button, .setting, .sheet-body')]
+        .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1)
+        .map((e) => e.textContent),
+    );
+    expect(wide, font).toEqual([]);
+    await page.getByRole('button', { name: 'Готово' }).click();
+    await page.getByRole('button', { name: 'Выйти из комнаты' }).click();
+  }
+});

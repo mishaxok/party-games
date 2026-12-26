@@ -1,6 +1,6 @@
 // The player's own settings: the language and how the site looks on this phone. Kept in this browser only,
 // nothing to do with the room's settings that the host chooses.
-// The colours are in themes.css; public/theme-boot.js applies the saved choice before the first paint.
+// The colours are in themes.css, fonts and text sizes in fonts.css; public/theme-boot.js applies the saved choice before the first paint.
 
 import { detectLang, LANGS, type Lang } from '../i18n/languages';
 
@@ -11,14 +11,29 @@ export type Theme = (typeof THEMES)[number];
 export const SCHEMES = ['auto', 'light', 'dark'] as const;
 export type Scheme = (typeof SCHEMES)[number];
 
+/** The first two are the phone's own fonts, the others are downloaded when chosen (fonts.css). */
+export const FONTS = ['system', 'serif', 'round', 'hand', 'pixel'] as const;
+export type Font = (typeof FONTS)[number];
+
+export const TEXT_SIZES = ['normal', 'large', 'huge'] as const;
+export type TextSize = (typeof TEXT_SIZES)[number];
+
 export interface PlayerSettings {
   theme: Theme;
   scheme: Scheme;
+  font: Font;
+  size: TextSize;
   /** null: not chosen, the phone's own language. */
   lang: Lang | null;
 }
 
-export const DEFAULT_SETTINGS: PlayerSettings = { theme: 'violet', scheme: 'auto', lang: null };
+export const DEFAULT_SETTINGS: PlayerSettings = {
+  theme: 'violet',
+  scheme: 'auto',
+  font: 'system',
+  size: 'normal',
+  lang: null,
+};
 
 /** The same key as in public/theme-boot.js. */
 export const SETTINGS_KEY = 'party:settings';
@@ -31,10 +46,12 @@ export function parseSettings(raw: string | null): PlayerSettings {
   } catch {
     saved = null;
   }
-  const { theme, scheme, lang } = (typeof saved === 'object' && saved !== null ? saved : {}) as Record<string, unknown>;
+  const { theme, scheme, font, size, lang } = (typeof saved === 'object' && saved !== null ? saved : {}) as Record<string, unknown>;
   return {
     theme: THEMES.find((t) => t === theme) ?? DEFAULT_SETTINGS.theme,
     scheme: SCHEMES.find((s) => s === scheme) ?? DEFAULT_SETTINGS.scheme,
+    font: FONTS.find((f) => f === font) ?? DEFAULT_SETTINGS.font,
+    size: TEXT_SIZES.find((s) => s === size) ?? DEFAULT_SETTINGS.size,
     lang: LANGS.find((l) => l === lang) ?? null,
   };
 }
@@ -66,6 +83,8 @@ function apply(settings: PlayerSettings): void {
   const root = document.documentElement;
   root.lang = getLang(); // screen readers and hyphenation
   root.dataset.theme = settings.theme;
+  root.dataset.font = settings.font;
+  root.dataset.size = settings.size;
   root.dataset.scheme = resolveScheme(settings.scheme, phoneDark().matches);
   // The browser's own bar takes the theme's colour too.
   const accent = getComputedStyle(root).getPropertyValue('--accent').trim();

@@ -1,0 +1,85 @@
+/* The player's own font and text size (settings.ts puts data-font and data-size on <html>).
+   A browser downloads a font only when text on the page uses it, so nobody pays for a font they
+   haven't chosen. Licences (SIL OFL 1.1) are next to the files
+   and, for the site's visitors, in public/font-licenses.txt. Every font has the Russian and Ukrainian letters.
+   size-adjust makes the small-looking ones as big as the usual font. */
+
+@font-face {
+  font-family: 'Nunito';
+  src: url('./fonts/nunito-cyrillic.woff2') format('woff2');
+  font-weight: 200 1000;
+  font-display: swap;
+  unicode-range: U+301, U+400-45F, U+490-491, U+2116;
+}
+
+@font-face {
+  font-family: 'Nunito';
+  src: url('./fonts/nunito-latin.woff2') format('woff2');
+  font-weight: 200 1000;
+  font-display: swap;
+  unicode-range: U+0-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+
+@font-face {
+  font-family: 'Caveat';
+  src: url('./fonts/caveat-cyrillic.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+  size-adjust: 125%;
+  unicode-range: U+301, U+400-45F, U+490-491, U+2116;
+}
+
+@font-face {
+  font-family: 'Caveat';
+  src: url('./fonts/caveat-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+  size-adjust: 125%;
+  unicode-range: U+0-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+
+@font-face {
+  font-family: 'Handjet';
+  src: url('./fonts/handjet-cyrillic.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 120%;
+  unicode-range: U+301, U+400-45F, U+490-491, U+2116;
+}
+
+@font-face {
+  font-family: 'Handjet';
+  src: url('./fonts/handjet-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 120%;
+  unicode-range: U+0-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+
+[data-font='serif'] {
+  font-family: ui-serif, Georgia, 'Noto Serif', 'Times New Roman', serif;
+}
+
+[data-font='round'] {
+  font-family: 'Nunito', system-ui, sans-serif;
+}
+
+[data-font='hand'] {
+  font-family: 'Caveat', system-ui, cursive;
+  line-height: 1.35;
+}
+
+[data-font='pixel'] {
+  font-weight: 500;
+  font-family: 'Handjet', system-ui, monospace;
+  line-height: 1.35;
+}
+
+/* Every size on the site is in rem, so everything grows together. */
+[data-size='large'] {
+  font-size: 115%;
+}
+
+[data-size='huge'] {
+  font-size: 130%;
+}

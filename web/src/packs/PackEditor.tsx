@@ -149,7 +149,7 @@ export function PackEditor({ pack, onSaved, onClose }: Props) {
 
       <div className="setting">
         <span>{t.type}</span>
-        <div className="segmented two" role="radiogroup" aria-label={t.type}>
+        <div className="segmented" role="radiogroup" aria-label={t.type}>
           {PACK_TYPES.map((option) => (
             <button
               key={option}

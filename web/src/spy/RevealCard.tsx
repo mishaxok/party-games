@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { useT } from '../i18n';
 
 interface Props {
@@ -17,6 +17,9 @@ export function RevealCard({ children }: Props) {
   const [revealed, setRevealed] = useState(false);
   /** Where the finger came down. */
   const startY = useRef(0);
+  const card = useRef<HTMLDivElement>(null);
+  /** The content is longer than the screen: say how to scroll it. */
+  const [tooLong, setTooLong] = useState(false);
 
   useEffect(() => {
     const hide = () => setRevealed(false);
@@ -28,19 +31,24 @@ export function RevealCard({ children }: Props) {
     };
   }, []);
 
+  // Depends on the list, the font and the text size, so measure (before the card is painted).
+  useLayoutEffect(() => {
+    setTooLong(revealed && card.current!.scrollHeight > card.current!.clientHeight);
+  }, [revealed]);
+
   const hide = () => setRevealed(false);
 
   /** Half a screen of sliding goes through the whole content, however long: the finger can't be lifted. */
   function scroll(e: PointerEvent<HTMLDivElement>) {
     if (!revealed) return;
-    const card = e.currentTarget;
-    const hidden = card.scrollHeight - card.clientHeight;
-    const speed = Math.max(1, hidden / (card.clientHeight / 2));
-    card.scrollTop = (startY.current - e.clientY) * speed;
+    const { scrollHeight, clientHeight } = e.currentTarget;
+    const speed = Math.max(1, (scrollHeight - clientHeight) / (clientHeight / 2));
+    e.currentTarget.scrollTop = (startY.current - e.clientY) * speed;
   }
 
   return (
     <div
+      ref={card}
       className={`reveal-card ${revealed ? 'revealed' : ''}`}
       role="button"
       tabIndex={0}
@@ -68,7 +76,10 @@ export function RevealCard({ children }: Props) {
       onContextMenu={(e) => e.preventDefault()}
     >
       {revealed ? (
-        <div className="reveal-content">{children}</div>
+        <div className="reveal-content">
+          {tooLong && <p className="muted">{t.card.scroll} 👆</p>}
+          {children}
+        </div>
       ) : (
         <div className="reveal-cover">
           <span className="reveal-icon">👆</span>

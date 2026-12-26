@@ -3,23 +3,27 @@ import { DEFAULT_SETTINGS, parseSettings, resolveScheme, startSettings, changeSe
 
 describe('saved settings', () => {
   it('reads what was saved', () => {
-    expect(parseSettings('{"theme":"newyear","scheme":"dark","lang":"uk"}')).toEqual({
+    expect(parseSettings('{"theme":"newyear","scheme":"dark","font":"hand","size":"large","lang":"uk"}')).toEqual({
       theme: 'newyear',
       scheme: 'dark',
+      font: 'hand',
+      size: 'large',
       lang: 'uk',
     });
   });
 
-  it('settings saved before there were languages: the phone decides', () => {
-    expect(parseSettings('{"theme":"ocean","scheme":"dark"}').lang).toBeNull();
+  it('settings saved before there were languages and fonts: the phone decides', () => {
+    const old = parseSettings('{"theme":"ocean","scheme":"dark"}');
+    expect(old).toEqual({ ...DEFAULT_SETTINGS, theme: 'ocean', scheme: 'dark' });
+    expect(old.lang).toBeNull();
   });
 
-  it.each([null, '', 'not json', 'null', '5', '[]', '{"theme":"pink","scheme":7,"lang":"de"}'])('%j → the defaults', (raw) => {
+  it.each([null, '', 'not json', 'null', '5', '[]', '{"theme":"pink","scheme":7,"font":"comic","size":2,"lang":"de"}'])('%j → the defaults', (raw) => {
     expect(parseSettings(raw)).toEqual(DEFAULT_SETTINGS);
   });
 
   it('keeps the good field when the other one is broken', () => {
-    expect(parseSettings('{"theme":"ocean","scheme":"?"}')).toEqual({ theme: 'ocean', scheme: 'auto', lang: null });
+    expect(parseSettings('{"theme":"ocean","scheme":"?"}')).toEqual({ ...DEFAULT_SETTINGS, theme: 'ocean' });
   });
 });
 
@@ -44,10 +48,11 @@ describe('without localStorage (private mode)', () => {
     vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
 
     startSettings();
-    expect(dataset).toEqual({ theme: 'violet', scheme: 'light' });
-    changeSettings({ theme: 'newyear', scheme: 'dark', lang: 'en' });
+    expect(dataset).toEqual({ theme: 'violet', scheme: 'light', font: 'system', size: 'normal' });
+    const chosen = { theme: 'newyear', scheme: 'dark', font: 'pixel', size: 'huge', lang: 'en' } as const;
+    changeSettings(chosen);
     expect(getLang()).toBe('en');
-    expect(dataset).toEqual({ theme: 'newyear', scheme: 'dark' });
-    expect(getSettings()).toEqual({ theme: 'newyear', scheme: 'dark', lang: 'en' });
+    expect(dataset).toEqual({ theme: 'newyear', scheme: 'dark', font: 'pixel', size: 'huge' });
+    expect(getSettings()).toEqual(chosen);
   });
 });

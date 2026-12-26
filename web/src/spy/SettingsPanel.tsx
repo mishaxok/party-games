@@ -207,7 +207,7 @@ export function SettingsPanel(props: Props) {
 
       <div className="setting">
         <span>{text.mode}</span>
-        <div className="segmented two" role="radiogroup" aria-label={text.mode}>
+        <div className="segmented" role="radiogroup" aria-label={text.mode}>
           {(['locations', 'words'] as const).map((option) => (
             <button
               key={option}
@@ -226,7 +226,7 @@ export function SettingsPanel(props: Props) {
 
       <div className="setting">
         <span>{text.how}</span>
-        <div className="segmented two" role="radiogroup" aria-label={text.how}>
+        <div className="segmented" role="radiogroup" aria-label={text.how}>
           {([false, true] as const).map((online) => (
             <button
               key={String(online)}

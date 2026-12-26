@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './index.css';
 import './settings/themes.css';
+import './settings/fonts.css';
 import { startSettings } from './settings/settings';
 
 startSettings();

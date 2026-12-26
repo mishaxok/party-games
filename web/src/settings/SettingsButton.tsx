@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import {
   changeSettings,
   DEFAULT_SETTINGS,
+  FONTS,
   getSettings,
   resolveScheme,
   SCHEMES,
+  TEXT_SIZES,
   THEMES,
   type PlayerSettings,
 } from './settings';
@@ -35,7 +37,9 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
   const lang = useLang();
   const [settings, setSettings] = useState(getSettings);
   const dialog = useRef<HTMLDivElement>(null);
-  const isDefault = settings.theme === DEFAULT_SETTINGS.theme && settings.scheme === DEFAULT_SETTINGS.scheme && settings.lang === null;
+  const isDefault = (Object.keys(DEFAULT_SETTINGS) as (keyof PlayerSettings)[]).every(
+    (key) => settings[key] === DEFAULT_SETTINGS[key],
+  );
   const scheme = resolveScheme(settings.scheme, window.matchMedia('(prefers-color-scheme: dark)').matches);
 
   // Focus the dialog so Esc works right away.
@@ -122,6 +126,42 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
             ))}
           </div>
           {settings.scheme === 'auto' && <p className="muted hint-left">{t.site.autoHint}</p>}
+        </div>
+
+        <div className="setting">
+          <span>{t.site.textSize}</span>
+          <div className="segmented" role="radiogroup" aria-label={t.site.textSize}>
+            {TEXT_SIZES.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={settings.size === option}
+                className={settings.size === option ? 'selected' : ''}
+                onClick={() => change({ ...settings, size: option })}
+              >
+                {t.site.sizes[option]}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="setting">
+          <span>{t.site.font}</span>
+          <div className="theme-list" role="radiogroup" aria-label={t.site.font}>
+            {FONTS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={settings.font === option}
+                className={settings.font === option ? 'selected' : ''}
+                onClick={() => change({ ...settings, font: option })}
+              >
+                {t.site.fonts[option]}
+              </button>
+            ))}
+          </div>
         </div>
 
         <button type="button" className="primary" onClick={onClose}>
