@@ -35,7 +35,8 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   scheme: 'auto',
   font: 'system',
   size: 'normal',
-  sound: true,
+  // Off until the player asks for them: a phone that suddenly beeps at the table is a nuisance.
+  sound: false,
   vibration: true,
   lang: null,
 };

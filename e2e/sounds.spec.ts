@@ -35,12 +35,20 @@ test('everyone hears the same, the spy too; only the player asked hears their tu
     await page.getByRole('button', { name: 'Войти в комнату' }).click();
     await expect(page.getByText('Настройки выбирает хост')).toBeVisible();
   }
-  // Ира switches both off, for herself only.
-  await quiet!.page.getByRole('button', { name: 'Настройки сайта' }).click();
-  await quiet!.page.getByRole('checkbox', { name: 'Звуки' }).uncheck();
-  await quiet!.page.getByRole('checkbox', { name: 'Вибрация' }).uncheck();
-  await quiet!.page.getByRole('button', { name: 'Готово' }).click();
-  expect(await heard(host!.page)).toEqual([]);
+  // Sounds are off at first. Everyone but Ира switches them on; she switches vibration off too.
+  for (const { page } of phones) {
+    await page.getByRole('button', { name: 'Настройки сайта' }).click();
+    const sound = page.getByRole('checkbox', { name: 'Звуки' });
+    await expect(sound).not.toBeChecked();
+    if (page === quiet!.page) await page.getByRole('checkbox', { name: 'Вибрация' }).uncheck();
+    else {
+      await sound.check();
+      // A sample of what it is like; after it, listen from a clean list.
+      await expect.poll(() => heard(page)).toEqual(['buzz 80,60,80', '880 Hz', '1175 Hz']);
+      await page.evaluate(() => void ((window as unknown as { heard: string[] }).heard.length = 0));
+    }
+    await page.getByRole('button', { name: 'Готово' }).click();
+  }
 
   await host!.page.getByRole('button', { name: 'Начать раунд' }).click();
   const start = ['buzz 60', '523 Hz', '659 Hz', '784 Hz'];
@@ -73,10 +81,10 @@ test('no switch where the phone cannot vibrate; the choice is remembered', async
   await page.goto('/spy');
   await page.getByRole('button', { name: 'Настройки сайта' }).click();
   const sound = page.getByRole('checkbox', { name: 'Звуки' });
-  await expect(sound).toBeChecked();
+  await expect(sound).not.toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Вибрация' })).toHaveCount(0);
-  await sound.uncheck();
+  await sound.check();
   await page.reload();
   await page.getByRole('button', { name: 'Настройки сайта' }).click();
-  await expect(sound).not.toBeChecked();
+  await expect(sound).toBeChecked();
 });
