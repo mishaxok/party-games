@@ -34,6 +34,7 @@ COPY --from=build /app/server/package.json ./server/
 COPY --from=build /app/server/dist ./server/dist
 COPY --from=build /app/web/dist ./web/dist
 COPY --from=build /app/content ./content
+COPY --from=build /app/LICENSE ./
 # The only writable place: the database folder, mounted as a volume (compose.yaml).
 # Created here and owned by "node", so a fresh volume starts with the right owner.
 RUN mkdir -p /app/data && chown node:node /app/data

@@ -79,6 +79,8 @@ export function HomeScreen({ initialCode, busy, error, onCreate, onJoin }: Props
           {t.home.packs}
         </a>
       )}
+
+      <p className="hint muted">© 2026 Mykhailo Peresypkin</p>
     </>
   );
 }
