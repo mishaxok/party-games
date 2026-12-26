@@ -19,6 +19,17 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # Usually it takes about 50 MB. Whatever happens to it, the rest of the home server goes on.
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 2
+    pids_limit: 200
+    # Without a limit the log of a busy (or attacked) site would fill the disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
 
 networks:
   proxy:

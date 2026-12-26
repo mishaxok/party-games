@@ -1,8 +1,10 @@
 // HTTP API of the statistics: GET /api/companies/:code/stats (types in shared/src/stats.ts).
 // Anyone who knows the code may see them: the same people who can come into the company's room
-// and see the names there. ?lang=en: the built-in items in that language. Read-only, so no owner token and no rate limit.
+// and see the names there. ?lang=en: the built-in items in that language. Read-only, so no owner token.
+// Wrong codes are limited together with those of the rooms (guard.ts): nobody can try them all.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { CompanyStatsError, CompanyStatsResponse } from '@party/shared';
+import { addressOf, type Guard } from '../guard.js';
 import type { CompanyStore } from '../companies/store.js';
 import type { Logger } from '../logger.js';
 import { parseLang } from '../localText.js';
@@ -22,6 +24,7 @@ export function createStatsApi(
   queries: StatsQueries,
   translateItem: ItemTranslator,
   log: Logger,
+  guard: Pick<Guard, 'codesBlocked' | 'wrongCode'>,
 ): StatsApi {
   return {
     handle(req, res) {
@@ -40,8 +43,14 @@ export function createStatsApi(
       }
       // Codes are 4 capital letters; anything else can't be a company (and never reaches SQL).
       const code = match[1]!;
+      const address = addressOf(req.headers, req.socket.remoteAddress);
+      if (guard.codesBlocked(address)) {
+        send(429, { error: 'RATE_LIMITED' });
+        return true;
+      }
       const company = isValidRoomCode(code) ? companies.get(code) : undefined;
       if (!company) {
+        guard.wrongCode(address);
         send(404, { error: 'NOT_FOUND' });
         return true;
       }

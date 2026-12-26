@@ -37,7 +37,7 @@ export interface CompanyStatsResponse {
   stats: CompanyStats;
 }
 
-/** No company with this code (never was, or deleted). */
+/** No company with this code (never was, or deleted), or too many wrong codes from this address. */
 export interface CompanyStatsError {
-  error: 'NOT_FOUND';
+  error: 'NOT_FOUND' | 'RATE_LIMITED';
 }

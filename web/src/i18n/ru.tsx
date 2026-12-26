@@ -291,6 +291,8 @@ export const ru = {
       NAME_TAKEN: 'Это имя уже занято в комнате',
       GAME_IN_PROGRESS: 'В комнате уже идёт раунд — подожди, пока он закончится',
       SESSION_NOT_FOUND: 'Тебя уже нет в этой комнате — войди заново',
+      TOO_MANY_TRIES: 'Слишком много попыток — подожди 10 минут',
+      SERVER_FULL: 'Сервер переполнен — попробуй чуть позже',
       NO_RESPONSE,
     } satisfies Record<RoomErrorCode | 'NO_RESPONSE', string>,
     pin: {
@@ -298,6 +300,7 @@ export const ru = {
       NOT_HOST: 'Закрепить комнату может только хост',
       ALREADY_PINNED: 'Комната уже закреплена',
       INVALID_COMPANY_NAME: `Введи название (до ${MAX_COMPANY_NAME_LENGTH} символов)`,
+      TOO_MANY_TRIES: 'Слишком много закреплённых комнат за день — попробуй завтра',
       TOO_MANY_COMPANIES: `У тебя уже ${count(MAX_COMPANIES_PER_OWNER, ['компания', 'компании', 'компаний'])} — больше нельзя`,
       NO_RESPONSE,
     } satisfies Record<PinErrorCode | 'NO_RESPONSE', string>,

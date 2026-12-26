@@ -1,6 +1,13 @@
 // Helpers for E2E tests with several players: one browser context per phone.
 import { test as base, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
+/**
+ * Every test is a home of its own for the server's limits (server/src/guard.ts), as if it came
+ * through Cloudflare; otherwise all tests together would look like one very busy address.
+ */
+let home = 0;
+const homeHeaders = () => ({ 'cf-connecting-ip': `10.0.${home >> 8}.${home & 255}` });
+
 /** What the browser blocked by the Content-Security-Policy during the current test. */
 export const cspViolations: string[] = [];
 
@@ -18,12 +25,14 @@ async function watchCsp(context: BrowserContext) {
 /** Playwright's `test` that also fails if a page broke the Content-Security-Policy. Use it in every spec. */
 export const test = base.extend<{ noCspViolations: void }>({
   context: async ({ context }, use) => {
+    await context.setExtraHTTPHeaders(homeHeaders());
     await watchCsp(context);
     await use(context);
   },
   noCspViolations: [
     async ({}, use) => {
       cspViolations.length = 0;
+      home++;
       await use();
       expect(cspViolations, 'Content-Security-Policy violations').toEqual([]);
     },
@@ -45,7 +54,7 @@ export interface Phone {
 export type SeenCard = { isSpy: true; category: string } | { isSpy: false; location: string; role: string };
 
 export async function openPhone(browser: Browser, name: string): Promise<Phone> {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ extraHTTPHeaders: homeHeaders() });
   await watchCsp(context);
   const page = await context.newPage();
   const frames: string[] = [];

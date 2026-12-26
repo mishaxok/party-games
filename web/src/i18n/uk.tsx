@@ -283,6 +283,8 @@ export const uk: Texts = {
       NAME_TAKEN: 'Це ім’я вже зайняте в кімнаті',
       GAME_IN_PROGRESS: 'У кімнаті вже триває раунд — зачекай, поки він закінчиться',
       SESSION_NOT_FOUND: 'Тебе вже немає в цій кімнаті — увійди знову',
+      TOO_MANY_TRIES: 'Забагато спроб — зачекай 10 хвилин',
+      SERVER_FULL: 'Сервер переповнений — спробуй трохи пізніше',
       NO_RESPONSE,
     },
     pin: {
@@ -290,6 +292,7 @@ export const uk: Texts = {
       NOT_HOST: 'Закріпити кімнату може лише хост',
       ALREADY_PINNED: 'Кімнату вже закріплено',
       INVALID_COMPANY_NAME: `Введи назву (до ${MAX_COMPANY_NAME_LENGTH} символів)`,
+      TOO_MANY_TRIES: 'Забагато закріплених кімнат за день — спробуй завтра',
       TOO_MANY_COMPANIES: `У тебе вже ${count(MAX_COMPANIES_PER_OWNER, ['компанія', 'компанії', 'компаній'])} — більше не можна`,
       NO_RESPONSE,
     },

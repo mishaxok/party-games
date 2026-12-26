@@ -288,6 +288,8 @@ export const en: Texts = {
       NAME_TAKEN: 'This name is already taken in the room',
       GAME_IN_PROGRESS: 'A round is already on in this room — wait until it ends',
       SESSION_NOT_FOUND: 'You are no longer in this room — join again',
+      TOO_MANY_TRIES: 'Too many tries — wait 10 minutes',
+      SERVER_FULL: 'The server is full — try again a little later',
       NO_RESPONSE,
     },
     pin: {
@@ -295,6 +297,7 @@ export const en: Texts = {
       NOT_HOST: 'Only the host can pin the room',
       ALREADY_PINNED: 'The room is already pinned',
       INVALID_COMPANY_NAME: `Enter a name (up to ${MAX_COMPANY_NAME_LENGTH} characters)`,
+      TOO_MANY_TRIES: 'Too many pinned rooms today — try again tomorrow',
       TOO_MANY_COMPANIES: `You already have ${countEn(MAX_COMPANIES_PER_OWNER, 'group')} — that’s the limit`,
       NO_RESPONSE,
     },

@@ -21,6 +21,8 @@ import {
 } from '@party/shared';
 import type { Logger } from '../logger.js';
 import { isOwnerToken, newOwnerToken } from '../owner.js';
+import { addressOf } from '../guard.js';
+import type { BlockKind } from '../metrics.js';
 import { createRateLimiter, type RateLimiter } from './rateLimit.js';
 import type { PackChangeResult, PackStore } from './store.js';
 
@@ -35,15 +37,25 @@ export interface PacksApi {
 export function createPacksApi(
   store: PackStore,
   log: Logger,
-  limiter: RateLimiter = createRateLimiter({
-    limit: PACK_LIMITS.changesPerIp,
-    windowMs: PACK_LIMITS.changesWindowMinutes * 60_000,
-  }),
-  /** Counts only wrong codes: friends on one Wi-Fi may use a right one as often as they like. */
-  wrongCodes: RateLimiter = createRateLimiter({
-    limit: PACK_LIMITS.wrongCodesPerIp,
-    windowMs: PACK_LIMITS.changesWindowMinutes * 60_000,
-  }),
+  {
+    limiter = createRateLimiter({
+      limit: PACK_LIMITS.changesPerIp,
+      windowMs: PACK_LIMITS.changesWindowMinutes * 60_000,
+    }),
+    /** Counts only wrong codes: friends on one Wi-Fi may use a right one as often as they like. */
+    wrongCodes = createRateLimiter({
+      limit: PACK_LIMITS.wrongCodesPerIp,
+      windowMs: PACK_LIMITS.changesWindowMinutes * 60_000,
+    }),
+    newPacks = createRateLimiter({ limit: PACK_LIMITS.newPacksPerDay, windowMs: 24 * 60 * 60_000 }),
+    report = () => {},
+  }: {
+    limiter?: RateLimiter;
+    wrongCodes?: RateLimiter;
+    newPacks?: RateLimiter;
+    /** Counts refusals (guard.ts). */
+    report?: (kind: BlockKind) => void;
+  } = {},
 ): PacksApi {
   return {
     async handle(req, res) {
@@ -83,9 +95,7 @@ export function createPacksApi(
     if (token !== null && !isOwnerToken(token)) return fail(401, 'UNAUTHORIZED');
 
     const method = req.method ?? 'GET';
-    // Behind Cloudflare (the only way in: the container publishes no ports) the real address is
-    // in CF-Connecting-IP; without it (dev, tests) it is the socket's address.
-    const ip = String(req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress ?? 'unknown');
+    const ip = addressOf(req.headers, req.socket.remoteAddress);
     const tooMany = (waitMs: number) => {
       const retryAfter = Math.ceil(waitMs / 1000);
       res.setHeader('Retry-After', String(retryAfter));
@@ -96,7 +106,7 @@ export function createPacksApi(
     if (code !== null && (method === 'GET' || method === 'POST')) {
       const blockedMs = wrongCodes.wait(ip);
       if (blockedMs > 0) {
-        log.warn('wrong pack codes rate limited');
+        report('pack_codes');
         return tooMany(blockedMs);
       }
       const pack = store.findShared(code);
@@ -130,8 +140,16 @@ export function createPacksApi(
     }
     const waitMs = limiter.take(ip);
     if (waitMs > 0) {
-      log.warn('pack changes rate limited');
+      report('pack_changes');
       return tooMany(waitMs);
+    }
+    // New packs stay in the database, so there is a limit for a day as well.
+    if (method === 'POST' && !sharing) {
+      const dayMs = newPacks.take(ip);
+      if (dayMs > 0) {
+        report('pack_changes');
+        return tooMany(dayMs);
+      }
     }
 
     // The code itself never goes into the log: it opens the pack.

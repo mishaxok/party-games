@@ -37,7 +37,7 @@ describe('/api/packs', () => {
     const api = createPacksApi(
       createPackStore(db, [builtIn]),
       log,
-      createRateLimiter({ limit: 1000, windowMs: 60_000 }),
+      { limiter: createRateLimiter({ limit: 1000, windowMs: 60_000 }) },
     );
     server = createServer((req, res) => {
       void api.handle(req, res).then((handled) => {
@@ -234,7 +234,7 @@ describe('/api/packs rate limit', () => {
     const api = createPacksApi(
       createPackStore(openDatabase(':memory:'), []),
       silentLogger,
-      createRateLimiter({ limit: 3, windowMs: 10 * 60_000, now: () => time }),
+      { limiter: createRateLimiter({ limit: 3, windowMs: 10 * 60_000, now: () => time }) },
     );
     const server = createServer((req, res) => void api.handle(req, res));
     await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -272,8 +272,7 @@ describe('/api/packs rate limit', () => {
     const api = createPacksApi(
       packs,
       silentLogger,
-      undefined,
-      createRateLimiter({ limit: 3, windowMs: 10 * 60_000, now: () => time }),
+      { wrongCodes: createRateLimiter({ limit: 3, windowMs: 10 * 60_000, now: () => time }) },
     );
     const server = createServer((req, res) => void api.handle(req, res));
     await new Promise<void>((resolve) => server.listen(0, resolve));

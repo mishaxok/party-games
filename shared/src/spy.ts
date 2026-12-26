@@ -245,7 +245,11 @@ export type RoomErrorCode =
   | 'NAME_TAKEN'
   | 'GAME_IN_PROGRESS'
   /** Resume failed: no such player in the room (left, timed out) or a wrong token. */
-  | 'SESSION_NOT_FOUND';
+  | 'SESSION_NOT_FOUND'
+  /** Too many wrong codes or new rooms from this address (server/src/guard.ts). */
+  | 'TOO_MANY_TRIES'
+  /** The server has as many rooms as it can hold. */
+  | 'SERVER_FULL';
 
 export type EnterRoomResult =
   | {
@@ -317,6 +321,8 @@ export type PinErrorCode =
   | 'ALREADY_PINNED'
   /** Empty or longer than MAX_COMPANY_NAME_LENGTH. */
   | 'INVALID_COMPANY_NAME'
+  /** Too many companies from this address today. */
+  | 'TOO_MANY_TRIES'
   | 'TOO_MANY_COMPANIES';
 
 export type DeleteCompanyErrorCode = 'NOT_IN_ROOM' | 'NOT_PINNED' | 'NOT_OWNER';

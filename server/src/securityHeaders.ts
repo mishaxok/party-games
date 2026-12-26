@@ -31,6 +31,10 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'X-Content-Type-Options': 'nosniff',
   // The address holds the room code: do not tell it to other sites.
   'Referrer-Policy': 'no-referrer',
+  // The game needs none of these, so no script may ask for them.
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  // A page that opened ours in a new window can't reach into it.
+  'Cross-Origin-Opener-Policy': 'same-origin',
 };
 
 /** Puts the headers on a response; a later writeHead() keeps them. */

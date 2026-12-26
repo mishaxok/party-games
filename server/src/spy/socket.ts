@@ -35,6 +35,7 @@ import {
 } from './rooms.js';
 import type { CompanyStore } from '../companies/store.js';
 import { parseLang } from '../localText.js';
+import { addressOf, type Guard } from '../guard.js';
 import { silentLogger, type Logger } from '../logger.js';
 import type { Metrics } from '../metrics.js';
 import { hashOwnerToken, isOwnerToken, newOwnerToken } from '../owner.js';
@@ -75,6 +76,8 @@ export interface SpyOptions {
   stats?: StatsStore;
   /** Counters for /metrics on the internal port. Without them, nothing is counted. */
   metrics?: Metrics;
+  /** The limits against abuse. Without it (tests), there are none. */
+  guard?: Guard;
 }
 
 /** Does the token (as the client sent it: anything) belong to the company's owner? */
@@ -112,6 +115,7 @@ export function registerSpy(
   const nsp = io.of(SPY_NAMESPACE) as unknown as SpyNamespace;
   const graceMs = options.reconnectGraceMs ?? RECONNECT_GRACE_MS;
   const log = (options.log ?? silentLogger).child({ game: 'spy' });
+  const guard = options.guard;
   const rooms = new Map<string, Room>();
   /** player id -> the connection that currently plays for them. */
   const activeSocket = new Map<string, SpySocket>();
@@ -326,10 +330,27 @@ export function registerSpy(
   }
 
   nsp.on('connection', (socket) => {
+    const address = addressOf(socket.handshake.headers, socket.handshake.address);
+
+    // A phone sends a few messages a minute; hundreds a second are not a game.
+    let windowStart = Date.now();
+    let messages = 0;
+    socket.use((_event, next) => {
+      const time = Date.now();
+      if (time - windowStart >= 5000) [windowStart, messages] = [time, 0];
+      messages++;
+      if (!guard || messages <= guard.limits.messages) return next();
+      guard.report('messages');
+      socket.disconnect(true);
+    });
+
     socket.on('room:create', (payload, ack) => {
       if (typeof ack !== 'function') return;
       const name = normalizeName(asString(payload?.name));
       if (!name) return ack({ ok: false, error: 'INVALID_NAME' });
+
+      if (guard && !guard.mayCreateRoom(address)) return ack({ ok: false, error: 'TOO_MANY_TRIES' });
+      if (guard && rooms.size >= guard.limits.rooms) return ack({ ok: false, error: 'SERVER_FULL' });
 
       leave(socket);
       const host = newPlayer(randomUUID(), name, randomUUID(), parseLang(payload?.lang));
@@ -347,7 +368,10 @@ export function registerSpy(
       if (!name) return ack({ ok: false, error: 'INVALID_NAME' });
       const code = normalizeRoomCode(asString(payload?.code));
       if (!isValidRoomCode(code)) return ack({ ok: false, error: 'INVALID_CODE' });
-      ack(enterRoom(socket, code, name, payload));
+      if (guard?.codesBlocked(address)) return ack({ ok: false, error: 'TOO_MANY_TRIES' });
+      const result = enterRoom(socket, code, name, payload);
+      if (!result.ok && result.error === 'ROOM_NOT_FOUND') guard?.wrongCode(address);
+      ack(result);
     });
 
     socket.on('room:resume', (payload, ack) => {
@@ -356,6 +380,8 @@ export function registerSpy(
       const room = rooms.get(code);
       const player = room && findSession(room, asString(payload?.playerId), asString(payload?.sessionToken));
       if (!room || !player) {
+        // The answer tells whether the code exists, so it counts as a try, like room:join.
+        if (guard?.codesBlocked(address)) return ack({ ok: false, error: 'TOO_MANY_TRIES' });
         // The place is gone: the server restarted (rooms live in memory), or the player was
         // offline too long. A company's code still works, so the phone comes in again by the
         // name it remembers, as a new player. An ordinary room is simply over.
@@ -365,6 +391,7 @@ export function registerSpy(
           if (result.ok) log.info({ room: code }, 'came back into a company room as a new player');
           return ack(result);
         }
+        guard?.wrongCode(address);
         return ack({ ok: false, error: room ? 'SESSION_NOT_FOUND' : 'ROOM_NOT_FOUND' });
       }
 
@@ -409,6 +436,7 @@ export function registerSpy(
       const ownerToken = isOwnerToken(payload?.ownerToken) ? payload.ownerToken : newOwnerToken();
       const pinned = pinRoom(room, playerId, asString(payload?.name), hashOwnerToken(ownerToken));
       if (!pinned.ok) return ack(pinned);
+      if (guard && !guard.mayPinCompany(address)) return ack({ ok: false, error: 'TOO_MANY_TRIES' });
       const company = pinned.room.company!;
       const stored = companies.create(ownerToken, room.code, company.name);
       // CODE_TAKEN can't happen (new rooms never get a company's code), but don't pin twice.

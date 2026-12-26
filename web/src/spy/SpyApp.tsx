@@ -78,7 +78,8 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
           setSession(toSession(result, lang));
           setError('');
         } else {
-          clearSession();
+          // Refused for now, not gone: the next connection tries again.
+          if (result.error !== 'TOO_MANY_TRIES') clearSession();
           setSession(null);
           setError(
             result.error === 'ROOM_NOT_FOUND'

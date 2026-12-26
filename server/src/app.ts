@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { Server } from 'socket.io';
 import { createCompanyStore, type CompanyStore } from './companies/store.js';
 import { isDatabaseOk, type Database } from './db/database.js';
+import { addressOf, createGuard, type Guard, type Limits } from './guard.js';
 import { silentLogger, type Logger } from './logger.js';
 import { createMetrics, type Metrics } from './metrics.js';
 import { createPacksApi, type PacksApi } from './packs/http.js';
@@ -33,6 +34,8 @@ export interface AppOptions {
   stats?: StatsStore;
   /** Counters for /metrics (internal.ts); a fresh set if not given. */
   metrics?: Metrics;
+  /** Tests only: other limits than the usual ones (guard.ts). */
+  limits?: Partial<Limits>;
 }
 
 async function handleHttp(
@@ -41,6 +44,7 @@ async function handleHttp(
   options: AppOptions,
   packsApi: PacksApi,
   statsApi: StatsApi,
+  guard: Guard,
 ): Promise<void> {
   // Liveness probe for the Docker healthcheck and Uptime Kuma: 503 if the database is gone.
   // Public, so it says nothing about rooms: that is on the internal port (internal.ts).
@@ -49,6 +53,16 @@ async function handleHttp(
     res.writeHead(db ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({ ok: db, db }));
     return;
+  }
+
+  if (req.url?.startsWith('/api/')) {
+    const waitMs = guard.apiWait(addressOf(req.headers, req.socket.remoteAddress));
+    if (waitMs > 0) {
+      const retryAfter = Math.ceil(waitMs / 1000);
+      res.writeHead(429, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Retry-After': retryAfter });
+      res.end(JSON.stringify({ error: 'RATE_LIMITED', retryAfter }));
+      return;
+    }
   }
 
   if (await packsApi.handle(req, res)) return;
@@ -71,13 +85,14 @@ async function handleHttp(
 export function createApp(options: AppOptions) {
   const log = options.log ?? silentLogger;
   const packs = options.packs ?? createPackStore(options.db, []);
-  const packsApi = createPacksApi(packs, log);
-  const companies = options.companies ?? createCompanyStore(options.db);
-  const statsApi = createStatsApi(companies, createStatsQueries(options.db), itemTranslator(options.spyCatalog), log);
   const metrics = options.metrics ?? createMetrics();
+  const guard = createGuard({ log, metrics, limits: options.limits });
+  const packsApi = createPacksApi(packs, log, { report: guard.report });
+  const companies = options.companies ?? createCompanyStore(options.db);
+  const statsApi = createStatsApi(companies, createStatsQueries(options.db), itemTranslator(options.spyCatalog), log, guard);
   const httpServer = createServer((req, res) => {
     setSecurityHeaders(res); // on every answer: pages, the API, errors
-    handleHttp(req, res, options, packsApi, statsApi).catch((error: unknown) => {
+    handleHttp(req, res, options, packsApi, statsApi, guard).catch((error: unknown) => {
       // The path only, without the query string: it could carry anything.
       log.error({ err: error, path: req.url?.split('?')[0] }, 'HTTP handler failed');
       metrics.error('http_handler');
@@ -87,13 +102,24 @@ export function createApp(options: AppOptions) {
   });
 
   // One Socket.IO server for the whole platform; every game gets its own namespace.
-  const io = new Server(httpServer);
+  const io = new Server(httpServer, {
+    // The longest real message is a room's settings, about 2 KB; the default would be 1 MB.
+    maxHttpBufferSize: 32 * 1024,
+    // Asked once per connection, before anything is kept for it.
+    allowRequest: (req, answer) => answer(null, guard.mayConnect(addressOf(req.headers, req.socket.remoteAddress))),
+  });
+  io.engine.on('connection', (connection: { request: IncomingMessage; once(event: 'close', listener: () => void): void }) => {
+    const address = addressOf(connection.request.headers, connection.request.socket.remoteAddress);
+    guard.connected(address);
+    connection.once('close', () => guard.disconnected(address));
+  });
   const spy = registerSpy(io, options.spyCatalog, companies, {
     reconnectGraceMs: options.reconnectGraceMs,
     log,
     packs,
     stats: options.stats ?? createStatsStore(options.db),
     metrics,
+    guard,
   });
 
   // `spy` and `metrics`: numbers for the internal port (internal.ts).

@@ -78,13 +78,13 @@ export async function serveStatic(
   if (req.method !== 'GET' && req.method !== 'HEAD') return false;
 
   const root = path.resolve(rootDir);
-  const { pathname } = new URL(req.url ?? '/', 'http://localhost');
-
+  let pathname: string;
   let decoded: string;
   try {
+    ({ pathname } = new URL(req.url ?? '/', 'http://localhost'));
     decoded = decodeURIComponent(pathname);
   } catch {
-    return false; // malformed %-encoding
+    return false; // not an address ("//") or malformed %-encoding
   }
 
   // Never let "../" escape the static folder.

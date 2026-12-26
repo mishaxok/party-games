@@ -15,6 +15,7 @@ trap cleanup EXIT
 
 # A throwaway volume for the database, like party-data in compose.yaml (removed with the container).
 docker run -d --name "$NAME" --read-only --cap-drop ALL \
+  --memory 512m --memory-swap 512m --pids-limit 200 \
   --security-opt no-new-privileges:true --mount type=volume,dst=/app/data \
   -p "127.0.0.1:$PORT:3000" "$IMAGE" >/dev/null
 
@@ -61,7 +62,8 @@ echo "  /packs serves the app"
 
 headers=$(curl -fsS -o /dev/null -D - "http://127.0.0.1:$PORT/spy" | tr -d '\r')
 for header in "content-security-policy: .*script-src 'self';.*frame-ancestors 'none'" \
-  'x-content-type-options: nosniff' 'referrer-policy: no-referrer'; do
+  'x-content-type-options: nosniff' 'referrer-policy: no-referrer' 'permissions-policy: camera=()' \
+  'cross-origin-opener-policy: same-origin'; do
   grep -qi "^$header" <<<"$headers" || { echo "missing header: $header"; echo "$headers"; exit 1; }
 done
 echo "  security headers are sent"

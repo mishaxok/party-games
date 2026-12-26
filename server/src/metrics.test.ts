@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMetrics, type ErrorKind } from './metrics.js';
+import { BLOCK_KINDS, createMetrics, type ErrorKind } from './metrics.js';
 
 const idle = { rooms: 0, playersOnline: 0, roundsInProgress: 0 };
 
@@ -21,6 +21,7 @@ describe('metrics', () => {
       'party_errors_total{kind="round_not_saved"} 0',
       'party_errors_total{kind="settings_not_saved"} 0',
       'party_errors_total{kind="http_handler"} 0',
+      ...BLOCK_KINDS.map((kind) => `party_blocked_total{kind="${kind}"} 0`),
     ]);
   });
 

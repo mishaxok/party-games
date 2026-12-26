@@ -12,6 +12,19 @@ const WINNERS = ['spy', 'civilians'] as const satisfies readonly Winner[];
 export const ERROR_KINDS = ['round_not_saved', 'settings_not_saved', 'http_handler'] as const;
 export type ErrorKind = (typeof ERROR_KINDS)[number];
 
+/** What was refused because somebody asked for too much (guard.ts, packs/http.ts). */
+export const BLOCK_KINDS = [
+  'room_codes',
+  'new_rooms',
+  'new_companies',
+  'api',
+  'connections',
+  'messages',
+  'pack_codes',
+  'pack_changes',
+] as const;
+export type BlockKind = (typeof BLOCK_KINDS)[number];
+
 /** The numbers that are read at the moment of the scrape (see SpyStats in spy/socket.ts). */
 export interface Gauges {
   rooms: number;
@@ -23,6 +36,7 @@ export interface Metrics {
   roundStarted: (mode: SpyMode) => void;
   roundFinished: (mode: SpyMode, winner: Winner) => void;
   error: (kind: ErrorKind) => void;
+  blocked: (kind: BlockKind) => void;
   /** The whole /metrics page. */
   render: (gauges: Gauges) => string;
 }
@@ -76,11 +90,17 @@ export function createMetrics(): Metrics {
     'Errors that did not stop the server, by kind.',
     ERROR_KINDS.map((kind) => ({ kind })),
   );
+  const blocked = createCounter(
+    'party_blocked_total',
+    'Requests refused by the limits, by kind.',
+    BLOCK_KINDS.map((kind) => ({ kind })),
+  );
 
   return {
     roundStarted: (mode) => started.inc({ mode }),
     roundFinished: (mode, winner) => finished.inc({ mode, winner }),
     error: (kind) => errors.inc({ kind }),
+    blocked: (kind) => blocked.inc({ kind }),
     render: (gauges) =>
       [
         gauge('party_rooms', 'Rooms that exist right now.', gauges.rooms),
@@ -89,6 +109,7 @@ export function createMetrics(): Metrics {
         started.render(),
         finished.render(),
         errors.render(),
+        blocked.render(),
       ].join('\n') + '\n',
   };
 }

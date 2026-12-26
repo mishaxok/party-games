@@ -13,6 +13,8 @@ export const PACK_LIMITS = {
   /** Creating, changing and deleting packs from one IP address: this many per window. */
   changesPerIp: 30,
   changesWindowMinutes: 10,
+  /** New packs from one IP address per day: they stay in the database. */
+  newPacksPerDay: 100,
   /** Wrong pack codes from one IP address per window: enough for typos, not for guessing codes. */
   wrongCodesPerIp: 20,
 } as const;
