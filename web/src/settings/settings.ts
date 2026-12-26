@@ -23,6 +23,9 @@ export interface PlayerSettings {
   scheme: Scheme;
   font: Font;
   size: TextSize;
+  /** Both are only about this phone (sound/play.ts). */
+  sound: boolean;
+  vibration: boolean;
   /** null: not chosen, the phone's own language. */
   lang: Lang | null;
 }
@@ -32,6 +35,8 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   scheme: 'auto',
   font: 'system',
   size: 'normal',
+  sound: true,
+  vibration: true,
   lang: null,
 };
 
@@ -46,12 +51,14 @@ export function parseSettings(raw: string | null): PlayerSettings {
   } catch {
     saved = null;
   }
-  const { theme, scheme, font, size, lang } = (typeof saved === 'object' && saved !== null ? saved : {}) as Record<string, unknown>;
+  const { theme, scheme, font, size, sound, vibration, lang } = (typeof saved === 'object' && saved !== null ? saved : {}) as Record<string, unknown>;
   return {
     theme: THEMES.find((t) => t === theme) ?? DEFAULT_SETTINGS.theme,
     scheme: SCHEMES.find((s) => s === scheme) ?? DEFAULT_SETTINGS.scheme,
     font: FONTS.find((f) => f === font) ?? DEFAULT_SETTINGS.font,
     size: TEXT_SIZES.find((s) => s === size) ?? DEFAULT_SETTINGS.size,
+    sound: typeof sound === 'boolean' ? sound : DEFAULT_SETTINGS.sound,
+    vibration: typeof vibration === 'boolean' ? vibration : DEFAULT_SETTINGS.vibration,
     lang: LANGS.find((l) => l === lang) ?? null,
   };
 }

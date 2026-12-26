@@ -3,11 +3,13 @@ import { DEFAULT_SETTINGS, parseSettings, resolveScheme, startSettings, changeSe
 
 describe('saved settings', () => {
   it('reads what was saved', () => {
-    expect(parseSettings('{"theme":"newyear","scheme":"dark","font":"hand","size":"large","lang":"uk"}')).toEqual({
+    expect(parseSettings('{"theme":"newyear","scheme":"dark","font":"hand","size":"large","sound":false,"vibration":false,"lang":"uk"}')).toEqual({
       theme: 'newyear',
       scheme: 'dark',
       font: 'hand',
       size: 'large',
+      sound: false,
+      vibration: false,
       lang: 'uk',
     });
   });
@@ -18,7 +20,7 @@ describe('saved settings', () => {
     expect(old.lang).toBeNull();
   });
 
-  it.each([null, '', 'not json', 'null', '5', '[]', '{"theme":"pink","scheme":7,"font":"comic","size":2,"lang":"de"}'])('%j → the defaults', (raw) => {
+  it.each([null, '', 'not json', 'null', '5', '[]', '{"theme":"pink","scheme":7,"font":"comic","size":2,"sound":"no","vibration":0,"lang":"de"}'])('%j → the defaults', (raw) => {
     expect(parseSettings(raw)).toEqual(DEFAULT_SETTINGS);
   });
 
@@ -49,7 +51,7 @@ describe('without localStorage (private mode)', () => {
 
     startSettings();
     expect(dataset).toEqual({ theme: 'violet', scheme: 'light', font: 'system', size: 'normal' });
-    const chosen = { theme: 'newyear', scheme: 'dark', font: 'pixel', size: 'huge', lang: 'en' } as const;
+    const chosen = { theme: 'newyear', scheme: 'dark', font: 'pixel', size: 'huge', sound: false, vibration: true, lang: 'en' } as const;
     changeSettings(chosen);
     expect(getLang()).toBe('en');
     expect(dataset).toEqual({ theme: 'newyear', scheme: 'dark', font: 'pixel', size: 'huge' });

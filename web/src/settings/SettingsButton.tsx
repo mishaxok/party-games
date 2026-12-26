@@ -10,6 +10,7 @@ import {
   THEMES,
   type PlayerSettings,
 } from './settings';
+import { canVibrate, playCue, wakeSound } from '../sound/play';
 import { useLang, useT } from '../i18n';
 import { LANG_NAME, LANGS } from '../i18n/languages';
 
@@ -162,6 +163,39 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="setting">
+          <span>{t.site.signals}</span>
+          <ul className="toggle-list">
+            <li>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={settings.sound}
+                  onChange={(e) => {
+                    change({ ...settings, sound: e.target.checked });
+                    // Switched on: let them hear what it is like.
+                    if (e.target.checked) void wakeSound().then(() => playCue('turn'));
+                  }}
+                />
+                <span className="toggle-name">{t.site.sound}</span>
+              </label>
+            </li>
+            {canVibrate() && (
+              <li>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={settings.vibration}
+                    onChange={(e) => change({ ...settings, vibration: e.target.checked })}
+                  />
+                  <span className="toggle-name">{t.site.vibration}</span>
+                </label>
+              </li>
+            )}
+          </ul>
+          <p className="muted hint-left">{t.site.signalsHint}</p>
         </div>
 
         <button type="button" className="primary" onClick={onClose}>

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RoundInfo } from '@party/shared';
 import { useT } from '../i18n';
+import { timerCue } from '../sound/cues';
+import { playCue } from '../sound/play';
 import { formatRemaining, serverNow } from './clock';
 
 const WARNING_MS = 60_000;
@@ -9,7 +11,6 @@ const WARNING_MS = 60_000;
 export function RoundTimer({ round }: { round: RoundInfo }) {
   const t = useT();
   const [now, setNow] = useState(serverNow);
-  const buzzed = useRef(false);
 
   useEffect(() => {
     const id = setInterval(() => setNow(serverNow()), 250);
@@ -19,13 +20,12 @@ export function RoundTimer({ round }: { round: RoundInfo }) {
   const remaining = round.endsAt - now;
   const timeUp = remaining <= 0;
 
+  const before = useRef(remaining);
   useEffect(() => {
-    // Buzz once when the time runs out (phones that support it).
-    if (timeUp && !buzzed.current) {
-      buzzed.current = true;
-      navigator.vibrate?.([200, 100, 200]);
-    }
-  }, [timeUp]);
+    const cue = timerCue(before.current, remaining);
+    before.current = remaining;
+    if (cue) playCue(cue);
+  }, [remaining]);
 
   const share = Math.min(1, Math.max(0, remaining / round.durationMs));
   const state = timeUp ? 'up' : remaining <= WARNING_MS ? 'warning' : '';

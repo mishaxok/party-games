@@ -8,6 +8,8 @@ import {
   type RoomView,
   type SavedSession,
 } from '@party/shared';
+import { roomCue } from '../sound/cues';
+import { playCue } from '../sound/play';
 import { gameActions } from './actions';
 import { loadOwnerToken, saveOwnerToken } from '../owner';
 import { getT, useLang, useT } from '../i18n';
@@ -143,6 +145,16 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
       })
       .catch(() => undefined); // no answer: coming back to the room brings the language too
   }, [connected, serverLang, lang]);
+
+  // Sounds: what has changed in the room since the last time.
+  const heardRoom = useRef<RoomView | null>(null);
+  const room = session?.room ?? null;
+  const playerId = session?.playerId ?? '';
+  useEffect(() => {
+    const cue = roomCue(heardRoom.current, room, playerId);
+    heardRoom.current = room;
+    if (cue) playCue(cue);
+  }, [room, playerId]);
 
   // In a room, the screen stays on (a locked phone loses its connection).
   useWakeLock(session !== null);
