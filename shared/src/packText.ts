@@ -10,12 +10,15 @@
 // In a words pack every line is just a word (no colon). Pure functions, used by the editor
 // (preview while typing) and by import; the server checks the result with the schema again.
 import type { PackLang, PackType } from './packLimits.js';
-import { checkPack, textKey, type PackInput, type PackItem } from './packs.js';
+import { checkPack, textKey, type PackInput, type PackIssueCode, type PackItem } from './packs.js';
 
-/** A message about one line of the text (null: about the pack as a whole). */
+/** What can be wrong with the text itself; the rest comes from the schema. */
+export type PackTextCode = PackIssueCode | 'NO_TITLE' | 'SECOND_TITLE' | 'EMPTY_CATEGORY' | 'REPEATED_ITEM';
+
+/** A remark about one line of the text (null: about the pack as a whole). */
 export interface PackTextMessage {
   line: number | null;
-  message: string;
+  code: PackTextCode;
 }
 
 export interface PackTextResult {
@@ -50,7 +53,7 @@ export function parsePackText(text: string, options: ParsePackTextOptions = {}):
   let category: string | undefined;
   /** Every item line as written; the type decides later what to keep. */
   const parsed: { line: number; text: string; roles: string[] | null; category?: string }[] = [];
-  const seen = new Map<string, number>(); // textKey → first line
+  const seen = new Set<string>(); // textKey
 
   text.split(/\r\n|\r|\n/).forEach((raw, index) => {
     const line = index + 1;
@@ -59,13 +62,13 @@ export function parsePackText(text: string, options: ParsePackTextOptions = {}):
 
     if (content.startsWith('##')) {
       const name = tidy(content.slice(2));
-      if (name === '') errors.push({ line, message: 'Пустая категория: напиши её после ##' });
+      if (name === '') errors.push({ line, code: 'EMPTY_CATEGORY' });
       category = name || undefined;
       return;
     }
     if (content.startsWith('#')) {
       if (titleLine !== null) {
-        errors.push({ line, message: `Название уже есть в строке ${titleLine}` });
+        errors.push({ line, code: 'SECOND_TITLE' });
         return;
       }
       title = tidy(content.slice(1));
@@ -83,16 +86,15 @@ export function parsePackText(text: string, options: ParsePackTextOptions = {}):
         .map(tidy)
         .filter((role) => role !== '');
       roles = all.filter((role, i) => all.findIndex((r) => textKey(r) === textKey(role)) === i);
-      if (roles.length < all.length) notes.push({ line, message: 'Повторы ролей убраны' });
+      if (roles.length < all.length) notes.push({ line, code: 'REPEATED_ROLES' });
     }
 
     const key = textKey(itemText);
-    const first = seen.get(key);
-    if (first !== undefined) {
-      notes.push({ line, message: `«${itemText}» уже есть в строке ${first} — пропущено` });
+    if (seen.has(key)) {
+      notes.push({ line, code: 'REPEATED_ITEM' });
       return;
     }
-    seen.set(key, line);
+    seen.add(key);
     parsed.push({ line, text: itemText, roles, ...(category ? { category } : {}) });
   });
 
@@ -102,14 +104,10 @@ export function parsePackText(text: string, options: ParsePackTextOptions = {}):
     return type === 'locations' ? { ...base, roles: roles ?? [], line } : { ...base, line };
   });
 
-  if (title === null) errors.push({ line: null, message: 'Нет названия: первой строкой напиши «# Название»' });
+  if (title === null) errors.push({ line: null, code: 'NO_TITLE' });
   if (type === 'locations') {
     for (const item of parsed) {
-      if (item.roles === null) {
-        errors.push({ line: item.line, message: 'У локации нужны роли: «Место: роль, роль»' });
-      } else if (item.roles.length === 0) {
-        errors.push({ line: item.line, message: 'После двоеточия нужны роли через запятую' });
-      }
+      if (!item.roles?.length) errors.push({ line: item.line, code: 'NEED_ROLES' });
     }
   }
 
@@ -133,7 +131,7 @@ export function parsePackText(text: string, options: ParsePackTextOptions = {}):
         line = items[Number(index)]?.line ?? null;
         if (line !== null && reported.has(`${line}`)) continue; // one message per line is enough
       }
-      errors.push({ line, message: issue.message });
+      errors.push({ line, code: issue.code });
     }
   }
   errors.sort((a, b) => (a.line ?? 0) - (b.line ?? 0));

@@ -64,8 +64,8 @@ describe('parsePackText', () => {
     expect(result.pack?.items[0]).toEqual({ text: 'Пляж', roles: ['турист', 'спасатель'] });
     expect(result.pack?.items).toHaveLength(5);
     expect(result.notes).toEqual([
-      { line: 2, message: 'Повторы ролей убраны' },
-      { line: 4, message: '«пляж» уже есть в строке 2 — пропущено' },
+      { line: 2, code: 'REPEATED_ROLES' },
+      { line: 4, code: 'REPEATED_ITEM' },
     ]);
   });
 
@@ -80,7 +80,7 @@ describe('parsePackText', () => {
     const asLocations = parsePackText(lines('# Звери', ...five), { type: 'locations' });
     expect(asLocations.pack).toBeNull();
     expect(asLocations.errors.map((e) => e.line)).toEqual([2, 3, 4, 5, 6]);
-    expect(asLocations.errors[0]?.message).toBe('У локации нужны роли: «Место: роль, роль»');
+    expect(asLocations.errors[0]?.code).toBe('NEED_ROLES');
   });
 
   it('points every error at its line', () => {
@@ -98,12 +98,12 @@ describe('parsePackText', () => {
     );
     expect(result.pack).toBeNull();
     expect(result.errors).toEqual([
-      { line: 1, message: 'Название: не длиннее 50 символов' },
-      { line: 3, message: 'После двоеточия нужны роли через запятую' },
-      { line: 4, message: 'Название уже есть в строке 1' },
-      { line: 5, message: 'Роль: не длиннее 40 символов' },
-      { line: 6, message: 'У локации нужны роли: «Место: роль, роль»' },
-      { line: 7, message: 'Пустая категория: напиши её после ##' },
+      { line: 1, code: 'TOO_LONG' },
+      { line: 3, code: 'NEED_ROLES' },
+      { line: 4, code: 'SECOND_TITLE' },
+      { line: 5, code: 'TOO_LONG' },
+      { line: 6, code: 'NEED_ROLES' },
+      { line: 7, code: 'EMPTY_CATEGORY' },
     ]);
     // The preview still shows what was understood.
     expect(result.items.map((i) => i.text)).toEqual(['Пляж', 'Порт', 'Рынок', 'Цирк', 'Музей']);
@@ -111,10 +111,10 @@ describe('parsePackText', () => {
 
   it('reports problems of the whole pack without a line', () => {
     expect(parsePackText(lines(...five)).errors).toEqual([
-      { line: null, message: 'Нет названия: первой строкой напиши «# Название»' },
+      { line: null, code: 'NO_TITLE' },
     ]);
     expect(parsePackText(lines('# Мало', 'Кот', 'Пёс')).errors).toEqual([
-      { line: null, message: 'Элементов — хотя бы 5' },
+      { line: null, code: 'TOO_FEW_ITEMS' },
     ]);
     expect(parsePackText('').errors).toHaveLength(2);
   });

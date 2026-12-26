@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { PACK_CODE_LENGTH, type Pack, type SharedPackInfo } from '@party/shared';
 import { copySharedPack, findSharedPack, PackRequestError } from './api';
-import { packSize } from './packSize';
+import { useT } from '../i18n';
+import { usePackTexts } from './texts';
+import { packErrorText } from './texts/errorText';
 
 interface Props {
   onAdded: (pack: Pack) => void;
@@ -10,6 +12,8 @@ interface Props {
 
 /** A friend's code → what pack it is → a copy of one's own. */
 export function AddByCode({ onAdded, onClose }: Props) {
+  const t = usePackTexts();
+  const common = useT();
   const [code, setCode] = useState('');
   const [found, setFound] = useState<SharedPackInfo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -25,7 +29,7 @@ export function AddByCode({ onAdded, onClose }: Props) {
     } catch (failure) {
       if (!(failure instanceof PackRequestError)) throw failure;
       setFound(null);
-      setError(failure.code === 'NOT_FOUND' ? 'Пака с таким кодом нет: проверь буквы' : failure.message);
+      setError(failure.code === 'NOT_FOUND' ? t.byCode.notFound : packErrorText(t, failure));
     } finally {
       setBusy(false);
     }
@@ -33,9 +37,9 @@ export function AddByCode({ onAdded, onClose }: Props) {
 
   return (
     <form className="card" onSubmit={(e) => void submit(e)}>
-      <h2>Добавить по коду</h2>
+      <h2>{t.addByCode}</h2>
       <label className="field">
-        <span>Код пака</span>
+        <span>{t.byCode.code}</span>
         <input
           className="code-input"
           value={code}
@@ -56,7 +60,9 @@ export function AddByCode({ onAdded, onClose }: Props) {
       {found && (
         <div role="status">
           <b className="pack-found">{found.title}</b>
-          <p className="muted small">{packSize(found.type, found.itemCount)}. У тебя будет своя копия, её можно менять.</p>
+          <p className="muted small">
+            {common.settings.modes[found.type]} · {t.items(found.type, found.itemCount)}. {t.byCode.yourCopy}
+          </p>
         </div>
       )}
       {error && (
@@ -66,10 +72,10 @@ export function AddByCode({ onAdded, onClose }: Props) {
       )}
       <div className="row">
         <button type="button" onClick={onClose} disabled={busy}>
-          Отмена
+          {common.cancel}
         </button>
         <button type="submit" className="primary" disabled={busy || code.trim().length !== PACK_CODE_LENGTH}>
-          {found ? 'Добавить себе' : 'Найти'}
+          {found ? t.byCode.add : t.byCode.find}
         </button>
       </div>
     </form>

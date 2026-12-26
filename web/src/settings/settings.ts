@@ -1,6 +1,8 @@
-// The player's own settings: how the site looks on this phone. Kept in this browser only,
+// The player's own settings: the language and how the site looks on this phone. Kept in this browser only,
 // nothing to do with the room's settings that the host chooses.
 // The colours are in themes.css; public/theme-boot.js applies the saved choice before the first paint.
+
+import { detectLang, LANGS, type Lang } from '../i18n/languages';
 
 export const THEMES = ['violet', 'newyear', 'ocean', 'sunset', 'neon'] as const;
 export type Theme = (typeof THEMES)[number];
@@ -12,9 +14,11 @@ export type Scheme = (typeof SCHEMES)[number];
 export interface PlayerSettings {
   theme: Theme;
   scheme: Scheme;
+  /** null: not chosen, the phone's own language. */
+  lang: Lang | null;
 }
 
-export const DEFAULT_SETTINGS: PlayerSettings = { theme: 'violet', scheme: 'auto' };
+export const DEFAULT_SETTINGS: PlayerSettings = { theme: 'violet', scheme: 'auto', lang: null };
 
 /** The same key as in public/theme-boot.js. */
 export const SETTINGS_KEY = 'party:settings';
@@ -27,10 +31,11 @@ export function parseSettings(raw: string | null): PlayerSettings {
   } catch {
     saved = null;
   }
-  const { theme, scheme } = (typeof saved === 'object' && saved !== null ? saved : {}) as Record<string, unknown>;
+  const { theme, scheme, lang } = (typeof saved === 'object' && saved !== null ? saved : {}) as Record<string, unknown>;
   return {
     theme: THEMES.find((t) => t === theme) ?? DEFAULT_SETTINGS.theme,
     scheme: SCHEMES.find((s) => s === scheme) ?? DEFAULT_SETTINGS.scheme,
+    lang: LANGS.find((l) => l === lang) ?? null,
   };
 }
 
@@ -45,14 +50,27 @@ let current: PlayerSettings = DEFAULT_SETTINGS;
 
 export const getSettings = () => current;
 
+/** What the site speaks now: chosen here, or the phone's language, or Russian. */
+export const getLang = (): Lang => current.lang ?? detectLang(navigator.languages ?? [navigator.language]);
+
+const listeners = new Set<() => void>();
+
+/** For useSyncExternalStore; returns how to stop listening. */
+export function onSettingsChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
 function apply(settings: PlayerSettings): void {
   current = settings;
   const root = document.documentElement;
+  root.lang = getLang(); // screen readers and hyphenation
   root.dataset.theme = settings.theme;
   root.dataset.scheme = resolveScheme(settings.scheme, phoneDark().matches);
   // The browser's own bar takes the theme's colour too.
   const accent = getComputedStyle(root).getPropertyValue('--accent').trim();
   if (accent) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', accent);
+  for (const listener of listeners) listener();
 }
 
 export function changeSettings(settings: PlayerSettings): void {

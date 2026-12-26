@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useT } from '../i18n';
 
 interface Props {
   /** Rendered only while the card is held, so it never sits in the page otherwise. */
@@ -11,6 +12,7 @@ interface Props {
  * accident — lifting the finger, sliding off, switching apps — closes it.
  */
 export function RevealCard({ children }: Props) {
+  const t = useT();
   const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export function RevealCard({ children }: Props) {
       role="button"
       tabIndex={0}
       aria-pressed={revealed}
-      aria-label="Твоя карточка: держи, чтобы посмотреть"
+      aria-label={t.card.label}
       onPointerDown={(e) => {
         // Keep receiving pointerup even if the finger slides a bit.
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -56,8 +58,8 @@ export function RevealCard({ children }: Props) {
       ) : (
         <div className="reveal-cover">
           <span className="reveal-icon">👆</span>
-          <span>Держи палец, чтобы посмотреть</span>
-          <span className="muted">Отпусти — и карточка закроется</span>
+          <span>{t.card.hold}</span>
+          <span className="muted">{t.card.release}</span>
         </div>
       )}
     </div>

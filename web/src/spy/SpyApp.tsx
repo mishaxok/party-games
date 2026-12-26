@@ -10,7 +10,8 @@ import {
 } from '@party/shared';
 import { gameActions } from './actions';
 import { loadOwnerToken, saveOwnerToken } from '../owner';
-import { ROOM_ERROR_TEXT, type DeleteCompanyOutcome, type PinOutcome, type SettingsOutcome } from './errors';
+import { getT, useT } from '../i18n';
+import type { DeleteCompanyOutcome, PinOutcome, SettingsOutcome } from './errors';
 import { syncClock } from './clock';
 import { GameScreen } from './GameScreen';
 import { HomeScreen } from './HomeScreen';
@@ -30,6 +31,7 @@ interface Session {
 }
 
 export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
+  const t = useT();
   const [connected, setConnected] = useState(socket.connected);
   /** The server said it is stopping for an update: explain the coming disconnect. */
   const [restarting, setRestarting] = useState(false);
@@ -69,8 +71,8 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
           setSession(null);
           setError(
             result.error === 'ROOM_NOT_FOUND'
-              ? 'Комната закрылась — создай новую или войди по коду'
-              : ROOM_ERROR_TEXT[result.error],
+              ? getT().connection.roomClosed
+              : getT().errors.room[result.error],
           );
         }
       } catch {
@@ -100,7 +102,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     const onEnded = () => {
       replaced.current = true;
       setSession(null);
-      setError('Игра открыта в другой вкладке или на другом устройстве');
+      setError(getT().connection.otherTab);
     };
 
     socket.on('connect', onConnect);
@@ -123,8 +125,8 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
 
   // The tab title names the room: handy with several tabs or in the app switcher.
   useEffect(() => {
-    document.title = session ? `Шпион · ${session.room.code}` : 'Шпион';
-  }, [session]);
+    document.title = session ? `${t.spy} · ${session.room.code}` : t.spy;
+  }, [session, t]);
 
   // Keep the address bar in sync, so the lobby URL is the invite link.
   useEffect(() => {
@@ -148,10 +150,10 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
           wordSets: result.wordSets,
         });
       } else {
-        setError(ROOM_ERROR_TEXT[result.error]);
+        setError(t.errors.room[result.error]);
       }
     } catch {
-      setError('Сервер не ответил — попробуй ещё раз');
+      setError(t.errors.room.NO_RESPONSE);
     } finally {
       setBusy(false);
     }
@@ -201,7 +203,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
 
   let screen;
   if (resumingCode && !session) {
-    screen = <p className="muted hint">Возвращаемся в комнату {resumingCode}… ⏳</p>;
+    screen = <p className="muted hint">{t.connection.returning(resumingCode)} ⏳</p>;
   } else if (session?.room.phase === 'playing') {
     screen = <GameScreen room={session.room} playerId={session.playerId} actions={gameActions} onLeave={leave} />;
   } else if (session?.room.phase === 'results') {
@@ -241,12 +243,12 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     <main className="app">
       {restarting ? (
         <p className="banner" role="status">
-          Сервер обновляется — через минуту можно будет играть снова ⏳
+          {t.connection.updating} ⏳
         </p>
       ) : (
         !connected && (
           <p className="banner">
-            {session ? 'Нет связи — переподключаемся, твоё место сохранено… ⏳' : 'Нет связи с сервером… ⏳'}
+            {session ? t.connection.lostInRoom : t.connection.lost} ⏳
           </p>
         )
       )}
@@ -255,13 +257,13 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
         {screen}
       </fieldset>
       {/* Outside the fieldset: the rules open even without a connection. */}
-      <button type="button" className="corner-btn" aria-label="Как играть" onClick={() => setShowRules(true)}>
+      <button type="button" className="corner-btn" aria-label={t.rules.title} onClick={() => setShowRules(true)}>
         ?
       </button>
       {showRules && (
         <HowToPlay
-          cards={spyRules(settings?.mode, settings?.difficulty, settings?.online)}
-          label={settings && rulesLabel(settings.mode, settings.difficulty, settings.online)}
+          cards={spyRules(t, settings?.mode, settings?.difficulty, settings?.online)}
+          label={settings && rulesLabel(t, settings.mode, settings.difficulty, settings.online)}
           onClose={() => setShowRules(false)}
         />
       )}

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { MAX_NAME_LENGTH, ROOM_CODE_LENGTH } from '@party/shared';
+import { useT } from '../i18n';
 
 const NAME_KEY = 'party:name';
 
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function HomeScreen({ initialCode, busy, error, onCreate, onJoin }: Props) {
+  const t = useT();
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
   const [code, setCode] = useState(initialCode);
   const invited = initialCode !== '';
@@ -29,10 +31,10 @@ export function HomeScreen({ initialCode, busy, error, onCreate, onJoin }: Props
 
   return (
     <>
-      <h1>Шпион</h1>
+      <h1>{t.spy}</h1>
 
       <label className="field">
-        <span>Твоё имя</span>
+        <span>{t.home.name}</span>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -40,13 +42,13 @@ export function HomeScreen({ initialCode, busy, error, onCreate, onJoin }: Props
           autoComplete="nickname"
           autoCapitalize="words"
           enterKeyHint="next"
-          placeholder="Имя или прозвище"
+          placeholder={t.home.namePlaceholder}
         />
       </label>
 
       <form className="card" onSubmit={join}>
         <label className="field">
-          <span>Код комнаты</span>
+          <span>{t.home.code}</span>
           <input
             className="code-input"
             value={code}
@@ -60,13 +62,13 @@ export function HomeScreen({ initialCode, busy, error, onCreate, onJoin }: Props
           />
         </label>
         <button type="submit" className={invited ? 'primary' : ''} disabled={busy}>
-          Войти в комнату
+          {t.home.join}
         </button>
       </form>
 
       {!invited && (
         <button type="button" className="primary" disabled={busy} onClick={() => onCreate(rememberName())}>
-          Создать комнату
+          {t.home.create}
         </button>
       )}
 
@@ -74,7 +76,7 @@ export function HomeScreen({ initialCode, busy, error, onCreate, onJoin }: Props
 
       {!invited && (
         <a className="hint muted pack-link" href="/packs">
-          Мои паки — свои локации и слова
+          {t.home.packs}
         </a>
       )}
     </>

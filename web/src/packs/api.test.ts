@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PackInput } from '@party/shared';
 import { createPack, PackRequestError } from './api';
+import { packErrorText } from './texts/errorText';
+import { ru } from './texts/ru';
 
 /** A browser's localStorage, enough for the owner token. */
 function memoryStorage(): Pick<Storage, 'getItem' | 'setItem'> {
@@ -27,22 +29,22 @@ describe('pack API errors as a player reads them', () => {
 
   it('tells how long to wait after too many changes', async () => {
     answer(429, { error: 'RATE_LIMITED', retryAfter: 330 });
-    expect((await failure()).message).toBe('Слишком много попыток подряд — попробуй через 6 минут');
+    expect(packErrorText(ru, await failure())).toBe('Слишком много попыток подряд — попробуй через 6 минут');
     answer(429, { error: 'RATE_LIMITED', retryAfter: 20 });
-    expect((await failure()).message).toBe('Слишком много попыток подряд — попробуй через 1 минуту');
+    expect(packErrorText(ru, await failure())).toBe('Слишком много попыток подряд — попробуй через 1 минуту');
     answer(429, { error: 'RATE_LIMITED', retryAfter: 150 });
-    expect((await failure()).message).toBe('Слишком много попыток подряд — попробуй через 3 минуты');
+    expect(packErrorText(ru, await failure())).toBe('Слишком много попыток подряд — попробуй через 3 минуты');
     // An older server without the time: still a clear text.
     answer(429, { error: 'RATE_LIMITED' });
     const old = await failure();
     expect(old.code).toBe('RATE_LIMITED');
-    expect(old.message).toBe('Слишком много попыток подряд — подожди до 10 минут');
+    expect(packErrorText(ru, old)).toBe('Слишком много попыток подряд — подожди до 10 минут');
   });
 
   it('keeps the problems of an invalid pack and survives a body that is not JSON', async () => {
-    answer(400, { error: 'INVALID', issues: [{ path: 'title', message: 'Название: пусто' }] });
+    answer(400, { error: 'INVALID', issues: [{ path: 'title', code: 'EMPTY' }] });
     const invalid = await failure();
-    expect(invalid.message).toBe('Пак не прошёл проверку');
+    expect(packErrorText(ru, invalid)).toBe('Пак не прошёл проверку');
     expect(invalid.issues).toHaveLength(1);
 
     vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Bad gateway</html>', { status: 502 })));

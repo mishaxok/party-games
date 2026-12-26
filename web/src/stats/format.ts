@@ -1,14 +1,15 @@
-// Numbers of the statistics page, the Russian way.
+// Numbers of the statistics page.
 import type { CompanyStats } from '@party/shared';
+import type { Lang } from '../i18n/languages';
 
 /** 0.6667 → "67%". */
 export function percent(share: number): string {
   return `${Math.round(share * 100)}%`;
 }
 
-/** 1.4 → "1,4"; 2 → "2". */
-export function decimal(n: number): string {
-  return n.toLocaleString('ru-RU', { maximumFractionDigits: 1 });
+/** 1.4 → "1,4" ("1.4" in English); 2 → "2". */
+export function decimal(n: number, lang: Lang): string {
+  return n.toLocaleString(lang, { maximumFractionDigits: 1 });
 }
 
 /**

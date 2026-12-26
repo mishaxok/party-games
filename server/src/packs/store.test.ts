@@ -81,7 +81,7 @@ describe('pack store', () => {
     expect(packs.create('token-a', { ...words(), title: '' })).toEqual({
       ok: false,
       error: 'INVALID',
-      issues: [{ path: 'title', message: 'Название: пусто' }],
+      issues: [{ path: 'title', code: 'EMPTY' }],
     });
     expect(packs.listOwned('token-a')).toEqual([]);
   });

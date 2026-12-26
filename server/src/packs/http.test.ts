@@ -129,7 +129,7 @@ describe('/api/packs', () => {
     expect(bad).toEqual(
       expect.objectContaining({
         status: 400,
-        body: { error: 'INVALID', issues: [{ path: 'title', message: 'Название: не длиннее 50 символов' }] },
+        body: { error: 'INVALID', issues: [{ path: 'title', code: 'TOO_LONG' }] },
       }),
     );
     // A new owner with an invalid pack gets no token: nothing was created.

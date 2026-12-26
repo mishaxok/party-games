@@ -9,10 +9,12 @@ describe('statistics numbers', () => {
     expect(percent(1)).toBe('100%');
   });
 
-  it('decimals with a comma and at most one digit', () => {
-    expect(decimal(1.4)).toBe('1,4');
-    expect(decimal(2)).toBe('2');
-    expect(decimal(1 / 3)).toBe('0,3');
+  it('decimals the way the language writes them, at most one digit', () => {
+    expect(decimal(1.4, 'ru')).toBe('1,4');
+    expect(decimal(1.4, 'uk')).toBe('1,4');
+    expect(decimal(1.4, 'en')).toBe('1.4');
+    expect(decimal(2, 'ru')).toBe('2');
+    expect(decimal(1 / 3, 'ru')).toBe('0,3');
   });
 
   it('splits items into the hardest and the easiest without repeats', () => {

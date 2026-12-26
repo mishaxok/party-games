@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { MIN_PLAYERS, type RoomView, type RoundOutcome, type SpyMode } from '@party/shared';
 import type { GameActions } from './actions';
 import { StatsLink } from './StatsLink';
-import { GAME_ERROR_TEXT, type GameOutcome } from './errors';
+import type { GameOutcome } from './errors';
+import { useT, type Texts } from '../i18n';
 
 interface Props {
   room: RoomView;
@@ -11,23 +12,23 @@ interface Props {
   onLeave: () => void;
 }
 
-function explain(outcome: RoundOutcome, mode: SpyMode): string {
-  const what = mode === 'words' ? 'слово' : 'локацию';
+function explain(t: Texts['results'], outcome: RoundOutcome, mode: SpyMode): string {
   switch (outcome.kind) {
     case 'spy-caught':
-      return 'Большинство вычислило шпиона';
+      return t.caught;
     case 'wrong-accusation':
-      return `Обвинили мирного игрока — ${outcome.accusedName}`;
+      return t.wrongAccusation(outcome.accusedName);
     case 'spy-guessed':
-      return `Шпион угадал ${what}: «${outcome.guess}»`;
+      return t.guessed[mode](outcome.guess);
     case 'spy-missed':
-      return `Шпион ошибся и назвал «${outcome.guess}»`;
+      return t.missed(outcome.guess);
     case 'no-decision':
-      return 'Шпиона так и не вычислили';
+      return t.noDecision;
   }
 }
 
 export function ResultsScreen({ room, playerId, actions, onLeave }: Props) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const result = room.result;
@@ -43,48 +44,48 @@ export function ResultsScreen({ room, playerId, actions, onLeave }: Props) {
     setBusy(true);
     setError('');
     const outcome = await action();
-    if (!outcome.ok) setError(GAME_ERROR_TEXT[outcome.error]);
+    if (!outcome.ok) setError(t.errors.game[outcome.error]);
     setBusy(false);
   }
 
   return (
     <>
-      <p className="muted round-label">Итоги раунда {result.roundNumber}</p>
+      <p className="muted round-label">{t.results.title(result.roundNumber)}</p>
 
       <div className={`result-banner ${result.winner}`}>
-        <p className="result-title">{result.winner === 'spy' ? 'Шпион победил 🕵️' : 'Мирные победили 🎉'}</p>
-        <p>{explain(result.outcome, result.mode)}</p>
+        <p className="result-title">{result.winner === 'spy' ? t.results.spyWon : t.results.civiliansWon}</p>
+        <p>{explain(t.results, result.outcome, result.mode)}</p>
       </div>
 
       {iPlayed && (
         <p className="result-personal">
-          {myTeamWon ? 'Твоя команда победила! 🏆' : 'Твоя команда проиграла 😔'}
+          {myTeamWon ? t.results.teamWon : t.results.teamLost}
         </p>
       )}
 
       <div className="card result-facts">
         <p>
-          <span className="muted">Шпион: </span>
+          <span className="muted">{t.spy}: </span>
           <b>{result.spyName}</b>
-          {iWasSpy && <span className="muted"> (ты)</span>}
+          {iWasSpy && <span className="muted"> {t.you}</span>}
         </p>
         <p>
-          <span className="muted">{result.mode === 'words' ? 'Слово: ' : 'Локация: '}</span>
+          <span className="muted">{result.mode === 'words' ? t.word : t.location}: </span>
           <b>{result.location}</b>
         </p>
       </div>
 
-      <h2>Кто за кого голосовал</h2>
+      <h2>{t.results.whoVoted}</h2>
       <ul className="players">
         {result.votes.map((v) => (
           <li key={v.voterId}>
             <span>
               {v.voterName}
-              {v.voterId === playerId && <span className="muted"> (ты)</span>}
-              {v.voterId === result.spyId && <span title="Шпион"> 🕵️</span>}
+              {v.voterId === playerId && <span className="muted"> {t.you}</span>}
+              {v.voterId === result.spyId && <span title={t.spy}> 🕵️</span>}
             </span>
             <span className={v.suspectName === result.spyName ? 'vote-right' : 'muted'}>
-              {v.suspectName ? `→ ${v.suspectName}` : 'не голосовал(а)'}
+              {v.suspectName ? `→ ${v.suspectName}` : t.results.didNotVote}
             </span>
           </li>
         ))}
@@ -98,22 +99,22 @@ export function ResultsScreen({ room, playerId, actions, onLeave }: Props) {
             disabled={busy || missing > 0}
             onClick={() => void run(actions.start)}
           >
-            Ещё раунд
+            {t.results.again}
           </button>
-          {missing > 0 && <p className="muted hint">Для нового раунда нужно ещё игроков: {missing}</p>}
+          {missing > 0 && <p className="muted hint">{t.results.needPlayers(missing)}</p>}
           <button type="button" disabled={busy} onClick={() => void run(actions.toLobby)}>
-            В лобби — сменить настройки
+            {t.results.toLobby}
           </button>
         </>
       ) : (
-        <p className="muted hint">Ждём, пока хост начнёт новый раунд</p>
+        <p className="muted hint">{t.results.waitHost}</p>
       )}
       {error && <p className="error">{error}</p>}
 
       <StatsLink room={room} />
 
       <button type="button" onClick={onLeave}>
-        Выйти из комнаты
+        {t.leaveRoom}
       </button>
     </>
   );

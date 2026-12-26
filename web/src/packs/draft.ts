@@ -7,6 +7,7 @@ import {
   type Pack,
   type PackInputDraft,
   type PackIssue,
+  type PackIssueCode,
   type PackType,
 } from '@party/shared';
 
@@ -162,14 +163,17 @@ export function draftContent(draft: PackDraft): string {
   ]);
 }
 
+/** What is wrong with a field; texts/ says it in words. */
+export type PackProblem = PackIssueCode | 'NO_TITLE' | 'NO_TYPE' | 'REPEATED' | 'TITLE_TOO_LONG';
+
 /** Which field is wrong → what to say next to it. Keys: title, type, items, or `<kind>:<row id>`. */
-export type Problems = ReadonlyMap<string, string>;
+export type Problems = ReadonlyMap<string, PackProblem>;
 
 /** The schema's problems (paths like "items.3.roles.0") at the fields of the form. */
 export function locateIssues(draft: PackDraft, issues: readonly PackIssue[]): Problems {
   const rows = draft.groups.flatMap((group) => group.items.map((item) => ({ group, item })));
-  const problems = new Map<string, string>();
-  for (const { path, message } of issues) {
+  const problems = new Map<string, PackProblem>();
+  for (const { path, code } of issues) {
     const [field, index, part, roleIndex] = path.split('.');
     const row = field === 'items' && index !== undefined ? rows[Number(index)] : undefined;
     let key = field === 'title' || field === 'type' ? field : 'items';
@@ -180,35 +184,32 @@ export function locateIssues(draft: PackDraft, issues: readonly PackIssue[]): Pr
       else if (part === 'category') key = `category:${row.group.id}`;
       else key = `item:${row.item.id}`;
     }
-    if (!problems.has(key)) problems.set(key, nextToField(key, message));
+    if (!problems.has(key)) problems.set(key, key === 'title' ? titleProblem(code) : code);
   }
   return problems;
 }
 
-/** "Элемент: без двоеточия" → "Без двоеточия": the message stands next to its field anyway. */
-function nextToField(key: string, message: string): string {
-  const text = message.replace(/^(Название|Элемент|Категория|Роль): /, '');
-  if (text === 'пусто') return key === 'title' ? 'Напиши название' : 'Пусто: заполни или удали';
-  return text[0]!.toUpperCase() + text.slice(1);
-}
+/** The title has its own limit, and "empty: delete it" makes no sense for it. */
+const titleProblem = (code: PackIssueCode): PackProblem =>
+  code === 'EMPTY' ? 'NO_TITLE' : code === 'TOO_LONG' ? 'TITLE_TOO_LONG' : code;
 
 /** Every mistake of the draft; none means it can be saved. */
 export function checkDraft(draft: PackDraft): Problems {
   const { type } = draft;
   if (type === null) {
-    const problems = new Map([['type', 'Выбери, что в паке: локации или слова']]);
-    if (tidy(draft.title) === '') problems.set('title', 'Напиши название');
+    const problems = new Map<string, PackProblem>([['type', 'NO_TYPE']]);
+    if (tidy(draft.title) === '') problems.set('title', 'NO_TITLE');
     return problems;
   }
   const checked = checkPack(draftToInput({ ...draft, type }));
-  const problems = new Map(checked.ok ? [] : locateIssues(draft, checked.issues));
+  const problems = new Map<string, PackProblem>(checked.ok ? [] : locateIssues(draft, checked.issues));
 
   // The schema only says that something repeats; show which rows.
   const markRepeats = (rows: readonly { id: string; text: string }[], kind: string) => {
     const seen = new Set<string>();
     for (const { id, text } of rows) {
       const key = textKey(text);
-      if (key !== '' && seen.has(key) && !problems.has(`${kind}:${id}`)) problems.set(`${kind}:${id}`, 'Уже есть');
+      if (key !== '' && seen.has(key) && !problems.has(`${kind}:${id}`)) problems.set(`${kind}:${id}`, 'REPEATED');
       seen.add(key);
     }
   };
@@ -234,7 +235,7 @@ export function addList(draft: PackDraft, text: string): { draft: PackDraft; add
   const parsed = parsePackText(text, { type: draft.type ?? undefined });
   const fresh = parsed.items.filter((item) => !hasItem(draft, item.text));
   // Repeats inside the text itself are in `notes` (so are repeated roles, those don't count).
-  const repeats = parsed.notes.filter((note) => note.message.includes('уже есть')).length;
+  const repeats = parsed.notes.filter((note) => note.code === 'REPEATED_ITEM').length;
   return {
     draft: {
       title: tidy(draft.title) === '' ? (parsed.title ?? '') : draft.title,

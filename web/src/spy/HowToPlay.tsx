@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '../i18n';
 import type { HowToPlayCard } from './rules';
 
 interface Props {
   cards: readonly HowToPlayCard[];
-  /** What the room chose ("Слова · Хардкор · Онлайн"); none outside a room. */
+  /** What the room chose (rulesLabel); none outside a room. */
   label?: string;
   onClose: () => void;
 }
@@ -13,6 +14,7 @@ const SWIPE_PX = 50;
 
 /** Full-screen rules: one short card at a time, turned by buttons, swipes or arrow keys. */
 export function HowToPlay({ cards, label, onClose }: Props) {
+  const t = useT();
   const [index, setIndex] = useState(0);
   const swipeStart = useRef<number | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -51,10 +53,10 @@ export function HowToPlay({ cards, label, onClose }: Props) {
       <div className="sheet-body how-to-play-body">
         <div className="how-to-play-top">
           <div>
-            <h2 id="how-to-play-title">Как играть</h2>
-            {label && <p className="how-to-play-label muted">В этой комнате: {label}</p>}
+            <h2 id="how-to-play-title">{t.rules.title}</h2>
+            {label && <p className="how-to-play-label muted">{t.rules.inThisRoom}: {label}</p>}
           </div>
-          <button type="button" className="icon-btn" aria-label="Закрыть" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label={t.close} onClick={onClose}>
             ✕
           </button>
         </div>
@@ -67,7 +69,7 @@ export function HowToPlay({ cards, label, onClose }: Props) {
           <p>{card.text}</p>
         </section>
 
-        <div className="dots" aria-label={`Карточка ${index + 1} из ${cards.length}`}>
+        <div className="dots" aria-label={t.rules.page(index + 1, cards.length)}>
           {cards.map((c, i) => (
             <span key={c.title} className={i === index ? 'dot active' : 'dot'} />
           ))}
@@ -75,15 +77,15 @@ export function HowToPlay({ cards, label, onClose }: Props) {
 
         <div className="how-to-play-nav">
           <button type="button" disabled={index === 0} onClick={() => go(index - 1)}>
-            Назад
+            {t.rules.back}
           </button>
           {isLast ? (
             <button type="button" className="primary" onClick={onClose}>
-              Понятно, играем!
+              {t.rules.done}
             </button>
           ) : (
             <button type="button" className="primary" onClick={() => go(index + 1)}>
-              Дальше
+              {t.rules.next}
             </button>
           )}
         </div>

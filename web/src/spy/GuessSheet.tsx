@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { MAX_GUESS_LENGTH, type Card } from '@party/shared';
+import { useT } from '../i18n';
 
 interface Props {
   /** The spy's card: with `choices` the spy picks from them, without them types the guess. */
@@ -12,16 +13,16 @@ interface Props {
 /** Full-screen sheet for the spy to name the location or the word. */
 export function GuessSheet({ card, busy, onGuess, onClose }: Props) {
   const [typed, setTyped] = useState('');
-  const isWords = card.mode === 'words';
+  const t = useT();
 
   return (
-    <div className="sheet" role="dialog" aria-modal="true" aria-label={isWords ? 'Назвать слово' : 'Назвать локацию'}>
+    <div className="sheet" role="dialog" aria-modal="true" aria-label={t.guess.label[card.mode]}>
       <div className="sheet-body">
-        <h2>{isWords ? 'Какое слово? 🕵️' : 'Где мы? 🕵️'}</h2>
-        <p className="muted">Угадаешь — победа твоя. Ошибёшься — победят мирные. Попытка одна.</p>
+        <h2>{t.guess.title[card.mode]}</h2>
+        <p className="muted">{t.guess.about}</p>
         {card.category !== null && (
           <p>
-            Категория: <b>{card.category}</b>
+            {t.category}: <b>{card.category}</b>
           </p>
         )}
         {card.choices === null ? (
@@ -33,7 +34,7 @@ export function GuessSheet({ card, busy, onGuess, onClose }: Props) {
             }}
           >
             <label className="field">
-              <span>Твой ответ</span>
+              <span>{t.guess.answer}</span>
               <input
                 value={typed}
                 maxLength={MAX_GUESS_LENGTH}
@@ -43,9 +44,9 @@ export function GuessSheet({ card, busy, onGuess, onClose }: Props) {
                 onChange={(e) => setTyped(e.target.value)}
               />
             </label>
-            <p className="muted hint-left">Регистр и «ё» не важны.</p>
+            <p className="muted hint-left">{t.guess.hint}</p>
             <button type="submit" className="primary" disabled={busy || !typed.trim()}>
-              Назвать
+              {t.guess.submit}
             </button>
           </form>
         ) : (
@@ -60,7 +61,7 @@ export function GuessSheet({ card, busy, onGuess, onClose }: Props) {
           </ul>
         )}
         <button type="button" onClick={onClose}>
-          Отмена
+          {t.cancel}
         </button>
       </div>
     </div>

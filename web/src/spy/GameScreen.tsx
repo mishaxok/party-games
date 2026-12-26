@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Card, RoomView } from '@party/shared';
 import type { GameActions } from './actions';
-import { GAME_ERROR_TEXT, type GameOutcome } from './errors';
+import type { GameOutcome } from './errors';
 import { GuessSheet } from './GuessSheet';
-import { plural, VOTES } from './plural';
+import { useT } from '../i18n';
 import { RevealCard } from './RevealCard';
 import { RoundTimer } from './RoundTimer';
 import { OnlinePanel } from './OnlinePanel';
@@ -17,22 +17,22 @@ interface Props {
 }
 
 export function CardFace({ card }: { card: Card }) {
+  const t = useT();
   if (card.isSpy) {
     // What the spy is told depends on the difficulty (spyHint): a category, a list, both, or nothing.
-    const words = card.mode === 'words';
     return (
       <>
-        <p className="card-title">Ты шпион 🕵️</p>
-        <p className="muted">{words ? 'Все знают слово, кроме тебя.' : 'Все знают, где вы, кроме тебя.'}</p>
+        <p className="card-title">{t.card.spy} 🕵️</p>
+        <p className="muted">{t.card.spyAbout[card.mode]}</p>
         {card.category !== null && (
           <>
-            <p className="muted">Категория</p>
+            <p className="muted">{t.category}</p>
             <p className="card-role">{card.category}</p>
           </>
         )}
         {card.choices !== null ? (
           <>
-            <p className="muted">{words ? 'Возможные слова:' : 'Возможные локации:'}</p>
+            <p className="muted">{t.card.choices[card.mode]}</p>
             <ul className="location-grid">
               {card.choices.map((name) => (
                 <li key={name}>{name}</li>
@@ -40,7 +40,7 @@ export function CardFace({ card }: { card: Card }) {
             </ul>
           </>
         ) : (
-          card.category === null && <p className="muted">Подсказок нет — слушай вопросы и ответы.</p>
+          card.category === null && <p className="muted">{t.card.noHints}</p>
         )}
       </>
     );
@@ -48,22 +48,23 @@ export function CardFace({ card }: { card: Card }) {
   if (card.mode === 'words') {
     return (
       <>
-        <p className="muted">Слово</p>
+        <p className="muted">{t.word}</p>
         <p className="card-title">{card.word}</p>
       </>
     );
   }
   return (
     <>
-      <p className="muted">Локация</p>
+      <p className="muted">{t.location}</p>
       <p className="card-title">{card.location}</p>
-      <p className="muted">Твоя роль</p>
+      <p className="muted">{t.card.role}</p>
       <p className="card-role">{card.role}</p>
     </>
   );
 }
 
 export function GameScreen({ room, playerId, actions, onLeave }: Props) {
+  const t = useT();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [guessing, setGuessing] = useState(false);
@@ -85,37 +86,36 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
     setBusy(true);
     setError('');
     const result = await action();
-    if (!result.ok) showError(GAME_ERROR_TEXT[result.error]);
+    if (!result.ok) showError(t.errors.game[result.error]);
     setBusy(false);
     return result;
   }
 
   function vote(suspectId: string, name: string) {
     if (myVote === suspectId) return run(() => actions.vote(null)); // tap again = take the vote back
-    const question = `Голосуешь за то, что шпион — ${name}?\nЕсли наберётся большинство, раунд закончится.`;
+    const question = t.game.confirmVote(name);
     if (window.confirm(question)) return run(() => actions.vote(suspectId));
   }
 
   function openGuess() {
     // Everyone has this button, so a peek at someone's screen gives nothing away.
-    if (!room.card?.isSpy) return showError(GAME_ERROR_TEXT.NOT_SPY);
+    if (!room.card?.isSpy) return showError(t.errors.game.NOT_SPY);
     setGuessing(true);
   }
 
   async function guess(answer: string) {
-    if (!window.confirm(`Назвать «${answer}»? Попытка одна.`)) return;
+    if (!window.confirm(t.game.confirmGuess(answer))) return;
     setGuessing(false);
     await run(() => actions.guess(answer));
   }
 
   function endRound() {
-    const question = 'Закончить раунд без решения?\nШпиона не вычислили — значит, он победил.';
-    if (window.confirm(question)) void run(actions.end);
+    if (window.confirm(t.game.confirmEnd)) void run(actions.end);
   }
 
   return (
     <>
-      <p className="muted round-label">Раунд {room.roundNumber}</p>
+      <p className="muted round-label">{t.game.round(room.roundNumber)}</p>
       {round && <RoundTimer round={round} />}
 
       {round && !room.settings.online && (
@@ -134,10 +134,10 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
           <CardFace card={room.card} />
         </RevealCard>
       ) : (
-        <p className="error">Карточка не пришла — попроси хоста начать раунд заново</p>
+        <p className="error">{t.card.missing}</p>
       )}
 
-      <p className="muted hint">Не показывай карточку другим.</p>
+      <p className="muted hint">{t.card.secret}</p>
 
       {round && room.settings.online && (
         <OnlinePanel
@@ -150,12 +150,9 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
         />
       )}
 
-      <h2>Кто шпион?</h2>
+      <h2>{t.game.whoIsSpy}</h2>
       {round && (
-        <p className="muted vote-hint">
-          Чтобы обвинить, нужно {round.votesNeeded} {plural(round.votesNeeded, VOTES)} из {room.players.length}.
-          Нажми ещё раз, чтобы забрать голос.
-        </p>
+        <p className="muted vote-hint">{t.game.voteHint(round.votesNeeded, room.players.length)}</p>
       )}
       <ul className="players">
         {room.players.map((p) => {
@@ -165,14 +162,14 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
             <li key={p.id}>
               <span className={p.connected ? '' : 'offline'}>
                 {p.name}
-                {isMe && <span className="muted"> (ты)</span>}
-                {!p.connected && <span title="Нет связи — место сохранено"> 📵</span>}{' '}
-                {p.id === round?.askerId && <span title="Сейчас спрашивает">🎤</span>}
-                {p.isHost && <span title="Хост">👑</span>}
+                {isMe && <span className="muted"> {t.you}</span>}
+                {!p.connected && <span title={t.offlinePlace}> 📵</span>}{' '}
+                {p.id === round?.askerId && <span title={t.game.asksNow}>🎤</span>}
+                {p.isHost && <span title={t.host}>👑</span>}
               </span>
               <span className="vote-cell">
                 {count > 0 && (
-                  <span className="badge" title={`${count} ${plural(count, VOTES)}`}>
+                  <span className="badge" title={t.game.votes(count)}>
                     🗳 {count}
                   </span>
                 )}
@@ -184,7 +181,7 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
                     aria-pressed={myVote === p.id}
                     onClick={() => vote(p.id, p.name)}
                   >
-                    {myVote === p.id ? 'Мой голос ✓' : 'Шпион?'}
+                    {myVote === p.id ? t.game.myVote : t.game.vote}
                   </button>
                 )}
               </span>
@@ -194,18 +191,18 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
       </ul>
 
       <button type="button" disabled={busy} onClick={openGuess}>
-        {room.settings.mode === 'words' ? '🕵️ Я шпион — назвать слово' : '🕵️ Я шпион — назвать локацию'}
+        🕵️ {t.game.guess[room.settings.mode]}
       </button>
 
       {isHost && (
         <button type="button" disabled={busy} onClick={endRound}>
-          Закончить раунд без решения
+          {t.game.end}
         </button>
       )}
       {error && <p className="error">{error}</p>}
 
       <button type="button" onClick={onLeave}>
-        Выйти из комнаты
+        {t.leaveRoom}
       </button>
 
       {guessing && room.card?.isSpy && (

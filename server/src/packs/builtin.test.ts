@@ -76,7 +76,7 @@ describe('loadBuiltinPacks', () => {
   it('stops the server on a broken file, naming the file and the problem', () => {
     expect(() => loadBuiltinPacks(folderWith({ 'bad.json': '{' }))).toThrow(/bad\.json: not valid JSON/);
     expect(() => loadBuiltinPacks(folderWith({ 'short.json': words('x'.repeat(51)) }))).toThrow(
-      /short\.json: title: Название: не длиннее 50 символов/,
+      /short\.json: title: TOO_LONG/,
     );
     expect(() => loadBuiltinPacks(folderWith({ 'Big Name.json': words('А') }))).toThrow(/file name/);
     expect(() => loadBuiltinPacks(folderWith({}))).toThrow(/No built-in packs/);

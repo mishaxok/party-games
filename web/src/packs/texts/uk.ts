@@ -1,0 +1,126 @@
+import { PACK_LIMITS } from '@party/shared';
+import { count } from '../../i18n/plural';
+import type { PackTexts } from './ru';
+
+const { titleMax, itemMax, itemsMin, itemsMax, rolesMin, rolesMax, packsPerOwner, changesWindowMinutes } = PACK_LIMITS;
+const LOCATIONS = ['локація', 'локації', 'локацій'] as const;
+const WORDS = ['слово', 'слова', 'слів'] as const;
+const ROLES = ['роль', 'ролі', 'ролей'] as const;
+
+export const uk: PackTexts = {
+  title: 'Мої паки',
+  toGame: '← До гри',
+  about:
+    'Власні набори локацій і слів для ігор. Вони прив’язані до цього браузера: якщо очистити дані сайту, доступ до них зникне. Важливому паку зроби код кнопкою «Поділитися» й запиши його: за ним пак можна додати знову.',
+  newPack: 'Новий пак',
+  addByCode: 'Додати за кодом',
+  limit: `Це максимум — ${count(packsPerOwner, ['пак', 'паки', 'паків'])}. Видали непотрібний, щоб додати новий.`,
+  empty: 'Паків поки немає. Створи перший — або додай пак друга за кодом.',
+  items: (type, n) => count(n, type === 'locations' ? LOCATIONS : WORDS),
+  code: (code) => `код ${code}`,
+  edit: 'Змінити',
+  share: 'Поділитися',
+  delete: 'Видалити пак',
+  confirm: 'Підтвердження видалення',
+  deleteQuestion: (title) => `Видалити «${title}»? Повернути його не вийде.`,
+  deleteYes: 'Так, видалити',
+
+  sharing: {
+    label: 'Поділитися паком',
+    how: 'Друг вводить цей код у «Мої паки» → «Додати за кодом» і отримує власну копію: твій пак він не змінить.',
+    copy: 'Скопіювати код',
+    copied: 'Скопійовано',
+    copyFailed: 'Не вийшло скопіювати — просто продиктуй код',
+    turnOff: 'Вимкнути код',
+    about: 'Пак отримає код із 4 літер. Скопіювати пак зможе будь-хто, хто знає код. Його можна вимкнути.',
+    get: 'Отримати код',
+  },
+
+  byCode: {
+    code: 'Код пака',
+    notFound: 'Пака з таким кодом немає: перевір літери',
+    yourCopy: 'У тебе буде власна копія, її можна змінювати.',
+    add: 'Додати собі',
+    find: 'Знайти',
+  },
+
+  editor: {
+    editing: (title) => `Змінити «${title}»`,
+    title: 'Назва пака',
+    titlePlaceholder: 'Наприклад, Наш офіс',
+    type: 'Що в паку',
+    typeAbout: { locations: 'Місця, і в кожного — ролі для гравців.', words: 'Просто слова, без ролей.' },
+    hiddenRoles: 'У паку слів ролей немає: якщо зберегти так, ролі зникнуть. Повернеш «Локації» — повернуться.',
+    atLeast: `потрібно хоча б ${itemsMin}`,
+    addCategory: '+ Категорія',
+    categoryAbout: 'Категорії — за бажанням: це підказка для шпигуна, наприклад «Транспорт».',
+    noCategory: 'Без категорії',
+    categoryName: 'Назва категорії',
+    removeCategory: (name) => `Видалити категорію «${name}»`,
+    confirmCategory: (name) => `Видалити категорію «${name}» і все, що в ній?`,
+    newItem: { locations: 'Нова локація', words: 'Нове слово' },
+    remove: (text) => `Видалити «${text}»`,
+    unnamed: 'Без назви',
+    noRoles: 'немає ролей',
+    roles: (n) => count(n, ROLES),
+    openLocation: (text) => `Локація «${text}»`,
+    locationName: 'Назва локації',
+    rolesAbout: `Ролі: від ${rolesMin} до ${rolesMax}. Якщо гравців більше, ролі повторяться.`,
+    role: 'Роль',
+    newRole: 'Нова роль',
+    removeRole: (text) => `Видалити роль «${text}»`,
+    confirmLocation: (text) => `Видалити «${text}» разом із ролями?`,
+    fold: 'Згорнути',
+    add: 'Додати',
+    addWhat: (what) => `Додати: ${what.toLowerCase()}`,
+    itemRepeats: 'Уже є в цьому паку',
+    roleRepeats: 'Така роль уже є',
+    save: 'Зберегти',
+    cannotSave: 'Поки не зберегти: виправ те, що позначено червоним',
+    confirmLeave: 'Вийти без збереження? Зміни зникнуть.',
+  },
+
+  list: {
+    open: 'Вставити списком',
+    about: 'Кожен рядок — слово або локація з ролями: «Пляж: рятувальник, турист». Категорія — рядок «## Транспорт».',
+    label: 'Список',
+    example: 'Пляж: рятувальник, турист\nЛітак: пілот, пасажир',
+    add: 'Додати до пака',
+    allRepeat: 'Усе це вже є в паку',
+    nothing: 'У списку нічого немає',
+    added: (added, skipped) => `Додано: ${added}${skipped > 0 ? `, повторів пропущено: ${skipped}` : ''}`,
+  },
+
+  problems: {
+    NO_TITLE: 'Напиши назву',
+    NO_TYPE: 'Обери, що в паку: локації чи слова',
+    REPEATED: 'Уже є',
+    EMPTY: 'Порожньо: заповни або видали',
+    TITLE_TOO_LONG: `Не довше ${titleMax} символів`,
+    TOO_LONG: `Не довше ${itemMax} символів`,
+    ONE_LINE: 'Без перенесення рядків',
+    NO_COLON: 'Без двокрапки',
+    NO_HASH: 'Не може починатися з #',
+    NO_COMMA: 'Без коми',
+    NEED_ROLES: `Потрібна хоча б ${count(rolesMin, ROLES)}`,
+    TOO_MANY_ROLES: `Ролей — не більше ${rolesMax}`,
+    REPEATED_ROLES: 'Ролі не мають повторюватися',
+    WORD_WITH_ROLES: 'У слів немає ролей',
+    TOO_FEW_ITEMS: `Потрібно хоча б ${itemsMin}`,
+    TOO_MANY_ITEMS: `Не більше ${itemsMax}`,
+    REPEATED_ITEMS: 'Є повтори',
+    WRONG_SHAPE: 'Щось не так із паком — онови сторінку',
+  },
+
+  errors: {
+    INVALID: 'Пак не пройшов перевірку',
+    TOO_MANY_PACKS: `Можна зберігати не більше ${packsPerOwner} паків — видали непотрібний`,
+    NOT_FOUND: 'Пак не знайдено — можливо, його вже видалили',
+    UNAUTHORIZED: 'Ключ до твоїх паків у цьому браузері пошкоджено',
+    RATE_LIMITED: `Забагато спроб поспіль — зачекай до ${changesWindowMinutes} хвилин`,
+    BAD_REQUEST: 'Щось пішло не так — спробуй ще раз',
+    TOO_LARGE: 'Пак завеликий',
+    NETWORK: 'Немає зв’язку із сервером — спробуй ще раз',
+  },
+  waitMinutes: (n) => `Забагато спроб поспіль — спробуй через ${count(n, ['хвилину', 'хвилини', 'хвилин'])}`,
+};

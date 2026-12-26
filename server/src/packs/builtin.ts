@@ -31,7 +31,7 @@ export function loadBuiltinPacks(dir: string): Pack[] {
       return fail(`not valid JSON (${(error as Error).message})`);
     }
     const result = checkPack(data);
-    if (!result.ok) return fail(result.issues.map((i) => `${i.path || 'pack'}: ${i.message}`).join('; '));
+    if (!result.ok) return fail(result.issues.map((i) => `${i.path || 'pack'}: ${i.code}`).join('; '));
     return { ...result.pack, id, builtIn: true, createdAt: null, updatedAt: null };
   });
 }

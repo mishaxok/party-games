@@ -1,7 +1,6 @@
 // Talking to /api/packs (server/src/packs/http.ts). The owner token (../owner.ts) is the only
 // key to the player's packs: it goes to our server only.
 import {
-  PACK_LIMITS,
   PACKS_API,
   type Pack,
   type PackApiError,
@@ -15,34 +14,16 @@ import {
   type SharePackResponse,
 } from '@party/shared';
 import { loadOwnerToken, saveOwnerToken } from '../owner';
-import { plural } from '../spy/plural';
 
-
-export const PACK_ERROR_TEXT: Record<PackApiErrorCode | 'NETWORK', string> = {
-  INVALID: 'Пак не прошёл проверку',
-  TOO_MANY_PACKS: `Можно хранить не больше ${PACK_LIMITS.packsPerOwner} паков — удали ненужный`,
-  NOT_FOUND: 'Пак не найден — возможно, его уже удалили',
-  UNAUTHORIZED: 'Ключ к твоим пакам в этом браузере повреждён',
-  RATE_LIMITED: `Слишком много попыток подряд — подожди до ${PACK_LIMITS.changesWindowMinutes} минут`,
-  BAD_REQUEST: 'Что-то пошло не так — попробуй ещё раз',
-  TOO_LARGE: 'Пак слишком большой',
-  NETWORK: 'Нет связи с сервером — попробуй ещё раз',
-};
-
-/** RATE_LIMITED with the server's "try again in N seconds": say it in whole minutes. */
-function rateLimitedText(retryAfter: number): string {
-  const minutes = Math.max(1, Math.ceil(retryAfter / 60));
-  return `Слишком много попыток подряд — попробуй через ${minutes} ${plural(minutes, ['минуту', 'минуты', 'минут'])}`;
-}
-
-/** A failed request, with a text ready to show and, for INVALID, the problems. */
+/** A failed request; for INVALID, with the problems. packErrorText (texts/errorText.ts) says it in words. */
 export class PackRequestError extends Error {
   constructor(
     readonly code: PackApiErrorCode | 'NETWORK',
     readonly issues: PackIssue[] = [],
-    retryAfter?: number,
+    /** RATE_LIMITED: seconds to wait, if the server said so. */
+    readonly retryAfter?: number,
   ) {
-    super(code === 'RATE_LIMITED' && retryAfter ? rateLimitedText(retryAfter) : PACK_ERROR_TEXT[code]);
+    super(code);
   }
 }
 

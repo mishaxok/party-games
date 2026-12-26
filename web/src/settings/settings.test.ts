@@ -1,17 +1,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS, parseSettings, resolveScheme, startSettings, changeSettings, getSettings } from './settings';
+import { DEFAULT_SETTINGS, parseSettings, resolveScheme, startSettings, changeSettings, getLang, getSettings } from './settings';
 
 describe('saved settings', () => {
   it('reads what was saved', () => {
-    expect(parseSettings('{"theme":"newyear","scheme":"dark"}')).toEqual({ theme: 'newyear', scheme: 'dark' });
+    expect(parseSettings('{"theme":"newyear","scheme":"dark","lang":"uk"}')).toEqual({
+      theme: 'newyear',
+      scheme: 'dark',
+      lang: 'uk',
+    });
   });
 
-  it.each([null, '', 'not json', 'null', '5', '[]', '{"theme":"pink","scheme":7}'])('%j → the defaults', (raw) => {
+  it('settings saved before there were languages: the phone decides', () => {
+    expect(parseSettings('{"theme":"ocean","scheme":"dark"}').lang).toBeNull();
+  });
+
+  it.each([null, '', 'not json', 'null', '5', '[]', '{"theme":"pink","scheme":7,"lang":"de"}'])('%j → the defaults', (raw) => {
     expect(parseSettings(raw)).toEqual(DEFAULT_SETTINGS);
   });
 
   it('keeps the good field when the other one is broken', () => {
-    expect(parseSettings('{"theme":"ocean","scheme":"?"}')).toEqual({ theme: 'ocean', scheme: 'auto' });
+    expect(parseSettings('{"theme":"ocean","scheme":"?"}')).toEqual({ theme: 'ocean', scheme: 'auto', lang: null });
   });
 });
 
@@ -37,8 +45,9 @@ describe('without localStorage (private mode)', () => {
 
     startSettings();
     expect(dataset).toEqual({ theme: 'violet', scheme: 'light' });
-    changeSettings({ theme: 'newyear', scheme: 'dark' });
+    changeSettings({ theme: 'newyear', scheme: 'dark', lang: 'en' });
+    expect(getLang()).toBe('en');
     expect(dataset).toEqual({ theme: 'newyear', scheme: 'dark' });
-    expect(getSettings()).toEqual({ theme: 'newyear', scheme: 'dark' });
+    expect(getSettings()).toEqual({ theme: 'newyear', scheme: 'dark', lang: 'en' });
   });
 });

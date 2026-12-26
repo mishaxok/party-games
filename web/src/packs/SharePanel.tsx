@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Pack } from '@party/shared';
-import { PackRequestError, sharePack, unsharePack } from './api';
+import { sharePack, unsharePack } from './api';
+import { usePackTexts } from './texts';
+import { packErrorText } from './texts/errorText';
 
 interface Props {
   pack: Pack;
@@ -10,6 +12,8 @@ interface Props {
 
 /** The pack's code for friends: made on demand, copied, turned off. */
 export function SharePanel({ pack, onChange }: Props) {
+  const texts = usePackTexts();
+  const t = texts.sharing;
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
@@ -22,7 +26,7 @@ export function SharePanel({ pack, onChange }: Props) {
     try {
       onChange(await action());
     } catch (failure) {
-      setError(failure instanceof PackRequestError ? failure.message : String(failure));
+      setError(packErrorText(texts, failure));
     } finally {
       setBusy(false);
     }
@@ -33,20 +37,18 @@ export function SharePanel({ pack, onChange }: Props) {
       await navigator.clipboard.writeText(code!);
       setCopied(true);
     } catch {
-      setError('Не получилось скопировать — просто продиктуй код');
+      setError(t.copyFailed);
     }
   }
 
   return (
-    <section className="share-panel" aria-label="Поделиться паком">
+    <section className="share-panel" aria-label={t.label}>
       {code ? (
         <>
           <p className="share-code">{code}</p>
-          <p className="muted small">
-            Друг вводит этот код в «Мои паки» → «Добавить по коду» и получает свою копию: твой пак он не изменит.
-          </p>
+          <p className="muted small">{t.how}</p>
           <button type="button" className="primary" onClick={() => void copy()}>
-            {copied ? 'Скопировано' : 'Скопировать код'}
+            {copied ? t.copied : t.copy}
           </button>
           <button
             type="button"
@@ -54,16 +56,14 @@ export function SharePanel({ pack, onChange }: Props) {
             disabled={busy}
             onClick={() => void run(() => unsharePack(pack.id).then(() => undefined))}
           >
-            Отключить код
+            {t.turnOff}
           </button>
         </>
       ) : (
         <>
-          <p className="muted small">
-            Пак получит код из 4 букв. Скопировать пак сможет любой, кто знает код. Его можно отключить.
-          </p>
+          <p className="muted small">{t.about}</p>
           <button type="button" className="primary" disabled={busy} onClick={() => void run(() => sharePack(pack.id))}>
-            Получить код
+            {t.get}
           </button>
         </>
       )}

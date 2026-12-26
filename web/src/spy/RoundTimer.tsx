@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RoundInfo } from '@party/shared';
+import { useT } from '../i18n';
 import { formatRemaining, serverNow } from './clock';
 
 const WARNING_MS = 60_000;
 
 /** Countdown to the server's end time; every phone shows the same numbers. */
 export function RoundTimer({ round }: { round: RoundInfo }) {
+  const t = useT();
   const [now, setNow] = useState(serverNow);
   const buzzed = useRef(false);
 
@@ -32,8 +34,8 @@ export function RoundTimer({ round }: { round: RoundInfo }) {
     <div className={`timer ${state}`} role="timer" aria-live={timeUp ? 'assertive' : 'off'}>
       {timeUp ? (
         <>
-          <p className="timer-value">Время вышло! ⏰</p>
-          <p className="muted">Обсудите, кто шпион</p>
+          <p className="timer-value">{t.game.timeUp}</p>
+          <p className="muted">{t.game.discuss}</p>
         </>
       ) : (
         <p className="timer-value">{formatRemaining(remaining)}</p>

@@ -1,4 +1,5 @@
 import type { PlayerView, RoundInfo } from '@party/shared';
+import { useT } from '../i18n';
 
 interface Props {
   round: RoundInfo;
@@ -14,6 +15,7 @@ interface Props {
  * to that player. Not to yourself, and not right back to whoever just asked you.
  */
 export function TurnPanel({ round, players, playerId, busy, onAsk }: Props) {
+  const t = useT();
   const asker = players.find((p) => p.id === round.askerId);
   if (!asker) return null;
   const askedBy = players.find((p) => p.id === round.askedById);
@@ -21,9 +23,9 @@ export function TurnPanel({ round, players, playerId, busy, onAsk }: Props) {
 
   if (asker.id !== playerId) {
     return (
-      <section className="turn" aria-label="Чей ход">
+      <section className="turn" aria-label={t.turn.label}>
         <p>
-          {first ? 'Первым спрашивает' : 'Сейчас спрашивает'}: <b>{asker.name}</b>
+          {first ? t.turn.first : t.turn.now}: <b>{asker.name}</b>
         </p>
       </section>
     );
@@ -31,9 +33,9 @@ export function TurnPanel({ round, players, playerId, busy, onAsk }: Props) {
 
   const targets = players.filter((p) => p.id !== playerId && p.id !== askedBy?.id);
   return (
-    <section className="turn me" aria-label="Чей ход">
-      <p className="turn-title">{first ? 'Ты спрашиваешь первым! 🎤' : 'Твоя очередь спрашивать! 🎤'}</p>
-      <p>Задай вопрос и нажми, кому:</p>
+    <section className="turn me" aria-label={t.turn.label}>
+      <p className="turn-title">{first ? t.turn.youFirst : t.turn.you}</p>
+      <p>{t.turn.askAloud}</p>
       <ul className="turn-targets">
         {targets.map((p) => (
           <li key={p.id}>
@@ -43,7 +45,7 @@ export function TurnPanel({ round, players, playerId, busy, onAsk }: Props) {
           </li>
         ))}
       </ul>
-      {askedBy && <p className="turn-note">{askedBy.name} только что спрашивал(а) тебя — в ответ нельзя.</p>}
+      {askedBy && <p className="turn-note">{t.turn.notBack(askedBy.name)}</p>}
     </section>
   );
 }

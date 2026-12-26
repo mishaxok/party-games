@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { MAX_COMPANY_NAME_LENGTH, type CompanyView } from '@party/shared';
-import { DELETE_COMPANY_ERROR_TEXT, PIN_ERROR_TEXT, type DeleteCompanyOutcome, type PinOutcome } from './errors';
+import { useT } from '../i18n';
+import type { DeleteCompanyOutcome, PinOutcome } from './errors';
 
 interface Props {
   code: string;
@@ -22,6 +23,7 @@ export function CompanyPanel({ code, company, isHost, onPin, onDelete }: Props) 
 
 /** The host pins the room for their company: the code stays theirs, friends come back by it any day. */
 function PinPanel({ code, onPin }: Pick<Props, 'code' | 'onPin'>) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,43 +36,41 @@ function PinPanel({ code, onPin }: Pick<Props, 'code' | 'onPin'>) {
     const result = await onPin(name);
     // On success the room comes back with its company ('room:state') and this panel is gone.
     if (!result.ok) {
-      setError(PIN_ERROR_TEXT[result.error]);
+      setError(t.errors.pin[result.error]);
       setBusy(false);
     }
   }
 
   return (
-    <section className="card" aria-label="Компания">
-      <h2>Играете часто? 🏠</h2>
-      <p className="muted hint-left">
-        Закрепи комнату: код <b>{code}</b> останется за вашей компанией, заходите по нему в любой день.
-      </p>
+    <section className="card" aria-label={t.company.label}>
+      <h2>{t.company.pinTitle}</h2>
+      <p className="muted hint-left">{t.company.pinAbout(code)}</p>
       {open ? (
         <form className="company-form" onSubmit={pin}>
           <label className="field">
-            <span>Название компании</span>
+            <span>{t.company.name}</span>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={MAX_COMPANY_NAME_LENGTH}
               autoCapitalize="sentences"
               enterKeyHint="done"
-              placeholder="Например, Пятничные"
+              placeholder={t.company.namePlaceholder}
               autoFocus
             />
           </label>
           <div className="row">
             <button type="button" onClick={() => setOpen(false)}>
-              Отмена
+              {t.cancel}
             </button>
             <button type="submit" className="primary" disabled={busy || name.trim() === ''}>
-              Закрепить
+              {t.company.pin}
             </button>
           </div>
         </form>
       ) : (
         <button type="button" onClick={() => setOpen(true)}>
-          Закрепить комнату
+          {t.company.pinRoom}
         </button>
       )}
       {error && <p className="error">{error}</p>}
@@ -80,6 +80,7 @@ function PinPanel({ code, onPin }: Pick<Props, 'code' | 'onPin'>) {
 
 /** The owner may delete the company with all its statistics, after a confirmation. */
 function OwnerPanel({ name, onDelete }: { name: string; onDelete: Props['onDelete'] }) {
+  const t = useT();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -90,35 +91,30 @@ function OwnerPanel({ name, onDelete }: { name: string; onDelete: Props['onDelet
     const result = await onDelete();
     // On success the room comes back as an ordinary one and this panel is gone.
     if (!result.ok) {
-      setError(DELETE_COMPANY_ERROR_TEXT[result.error]);
+      setError(t.errors.deleteCompany[result.error]);
       setBusy(false);
     }
   }
 
   return (
-    <section className="card" aria-label="Компания">
-      <h2>Твоя компания 🏠</h2>
-      <p className="muted hint-left">
-        Ты владелец этой компании: код останется за вами, пока ты её не удалишь.
-      </p>
+    <section className="card" aria-label={t.company.label}>
+      <h2>{t.company.mineTitle}</h2>
+      <p className="muted hint-left">{t.company.mineAbout}</p>
       {confirming ? (
-        <div className="confirm" role="group" aria-label="Подтверждение удаления">
-          <p>
-            Удалить «{name}» вместе со всей статистикой? Вернуть её не получится. Доиграть сейчас можно, а
-            потом код перестанет работать.
-          </p>
+        <div className="confirm" role="group" aria-label={t.company.confirm}>
+          <p>{t.company.deleteQuestion(name)}</p>
           <div className="row">
             <button type="button" onClick={() => setConfirming(false)} disabled={busy}>
-              Отмена
+              {t.cancel}
             </button>
             <button type="button" className="danger" onClick={() => void remove()} disabled={busy}>
-              Да, удалить
+              {t.company.deleteYes}
             </button>
           </div>
         </div>
       ) : (
         <button type="button" className="quiet-danger" onClick={() => setConfirming(true)}>
-          Удалить компанию
+          {t.company.delete}
         </button>
       )}
       {error && <p className="error">{error}</p>}

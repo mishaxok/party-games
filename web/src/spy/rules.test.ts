@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { rulesLabel, spyHintText, spyRules } from './rules';
+import { en } from '../i18n/en';
+import { ru } from '../i18n/ru';
+import { uk } from '../i18n/uk';
+import * as rules from './rules';
+
+type Rest<F> = F extends (t: never, ...rest: infer R) => unknown ? R : never;
+const spyRules = (...args: Rest<typeof rules.spyRules>) => rules.spyRules(ru, ...args);
+const rulesLabel = (...args: Rest<typeof rules.rulesLabel>) => rules.rulesLabel(ru, ...args);
+const spyHintText = (...args: Rest<typeof rules.spyHintText>) => rules.spyHintText(ru, ...args);
 
 describe('how to play: cards', () => {
   const all = (['locations', 'words'] as const).flatMap((mode) =>
@@ -9,11 +17,13 @@ describe('how to play: cards', () => {
   it.each(all.flatMap(([m, d]) => [[m, d, false], [m, d, true]] as const))(
     'has 4–5 short cards with unique titles (%s, %s, online: %s)',
     (mode, difficulty, online) => {
-      const cards = spyRules(mode, difficulty, online);
-      expect(cards.length).toBeGreaterThanOrEqual(4);
-      expect(cards.length).toBeLessThanOrEqual(5);
-      expect(new Set(cards.map((c) => c.title)).size).toBe(cards.length);
-      for (const card of cards) expect(card.text.length).toBeLessThanOrEqual(160);
+      for (const texts of [ru, uk, en]) {
+        const cards = rules.spyRules(texts, mode, difficulty, online);
+        expect(cards.length).toBeGreaterThanOrEqual(4);
+        expect(cards.length).toBeLessThanOrEqual(5);
+        expect(new Set(cards.map((c) => c.title)).size).toBe(cards.length);
+        for (const card of cards) expect(card.text.length, card.text).toBeLessThanOrEqual(170);
+      }
     },
   );
 

@@ -1,11 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { MIN_SAMPLE, spyRoomPath, type CompanyStats, type CompanyStatsResponse } from '@party/shared';
-import { plural, VOTES } from '../spy/plural';
+import { spyRoomPath, type CompanyStats, type CompanyStatsResponse } from '@party/shared';
+import { useLang } from '../i18n';
 import { fetchCompanyStats } from './api';
 import { decimal, hardestAndEasiest, percent, type StatsItem } from './format';
-
-const ROUNDS = ['раунд', 'раунда', 'раундов'] as const;
-const TIMES = ['раз', 'раза', 'раз'] as const;
+import { useStatsTexts } from './texts';
+import type { StatsTexts } from './texts/ru';
 
 type State =
   | { kind: 'loading' }
@@ -15,6 +14,7 @@ type State =
 
 /** /spy/CODE/stats: what a company's rounds say about its players (SPEC 4), made for a phone. */
 export function StatsPage({ code }: { code: string }) {
+  const t = useStatsTexts();
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   useEffect(() => {
@@ -28,25 +28,25 @@ export function StatsPage({ code }: { code: string }) {
   }, [code]);
 
   useEffect(() => {
-    document.title = state.kind === 'ready' ? `Статистика · ${state.data.company.name}` : 'Статистика';
-  }, [state]);
+    document.title = state.kind === 'ready' ? `${t.title} · ${state.data.company.name}` : t.title;
+  }, [state, t]);
 
   return (
     <main className="app stats">
       <a className="back-link" href={spyRoomPath(code)}>
-        ← В комнату {code}
+        {t.back(code)}
       </a>
-      {state.kind === 'loading' && <p className="muted hint">Считаем… ⏳</p>}
+      {state.kind === 'loading' && <p className="muted hint">{t.counting}</p>}
       {state.kind === 'not-found' && (
         <>
-          <h1>Статистика</h1>
-          <p className="muted hint">Компании с кодом {code} нет: её удалили, или в коде ошибка.</p>
+          <h1>{t.title}</h1>
+          <p className="muted hint">{t.notFound(code)}</p>
         </>
       )}
       {state.kind === 'offline' && (
         <>
-          <h1>Статистика</h1>
-          <p className="error">Сервер не ответил — обнови страницу чуть позже.</p>
+          <h1>{t.title}</h1>
+          <p className="error">{t.offline}</p>
         </>
       )}
       {state.kind === 'ready' && <Stats name={state.data.company.name} code={code} stats={state.data.stats} />}
@@ -55,19 +55,18 @@ export function StatsPage({ code }: { code: string }) {
 }
 
 function Stats({ name, code, stats }: { name: string; code: string; stats: CompanyStats }) {
+  const t = useStatsTexts();
+  const lang = useLang();
   if (stats.rounds === 0) {
     return (
       <>
         <h1>📊 {name}</h1>
         <section className="card stats-empty">
           <p className="stats-empty-icon" aria-hidden="true">🎲</p>
-          <h2>Раундов пока нет</h2>
-          <p className="muted">
-            Сыграйте хотя бы один раунд в комнате {code} — и здесь появится, кто лучший шпион, кто вычисляет
-            шпиона и кого чаще всех спрашивают.
-          </p>
+          <h2>{t.noRounds}</h2>
+          <p className="muted">{t.noRoundsAbout(code)}</p>
           <a className="button primary" href={spyRoomPath(code)}>
-            Играть
+            {t.play}
           </a>
         </section>
       </>
@@ -78,55 +77,49 @@ function Stats({ name, code, stats }: { name: string; code: string; stats: Compa
   return (
     <>
       <h1>📊 {name}</h1>
-      <section className="card stats-summary" aria-label="Итоги">
+      <section className="card stats-summary" aria-label={t.summary}>
         <div>
           <b className="stats-big">{stats.rounds}</b>
-          <span className="muted">{plural(stats.rounds, ROUNDS)} сыграно</span>
+          <span className="muted">{t.roundsPlayed(stats.rounds)}</span>
         </div>
         <div>
           <b className="stats-big">{percent(stats.spyWinRate ?? 0)}</b>
-          <span className="muted">побед шпиона</span>
+          <span className="muted">{t.spyWins}</span>
         </div>
       </section>
 
       <Section
         icon="🕵️"
-        title="Лучшие шпионы"
-        about="Как часто игрок побеждает, когда он шпион."
-        need={`нужно хотя бы ${MIN_SAMPLE} ${plural(MIN_SAMPLE, ROUNDS)} шпионом`}
-        rows={stats.spies.map((s) => ({ name: s.name, value: percent(s.winRate), detail: `${s.wins} из ${s.rounds}` }))}
+        {...head(t.spies)}
+        rows={stats.spies.map((s) => ({ name: s.name, value: percent(s.winRate), detail: t.outOf(s.wins, s.rounds) }))}
       />
       <Section
         icon="🔎"
-        title="Лучшие сыщики"
-        about="Какая доля голосов мирного попала в настоящего шпиона."
-        need={`нужно хотя бы ${MIN_SAMPLE} ${plural(MIN_SAMPLE, VOTES)} мирным`}
-        rows={stats.detectives.map((d) => ({ name: d.name, value: percent(d.accuracy), detail: `${d.onSpy} из ${d.votes}` }))}
+        {...head(t.detectives)}
+        rows={stats.detectives.map((d) => ({ name: d.name, value: percent(d.accuracy), detail: t.outOf(d.onSpy, d.votes) }))}
       />
       <Section
         icon="🤨"
-        title="Под подозрением"
-        about="Сколько голосов против игрока в среднем за раунд."
-        need={`нужно хотя бы ${MIN_SAMPLE} ${plural(MIN_SAMPLE, ROUNDS)}`}
+        {...head(t.suspects)}
         rows={stats.suspects.map((s) => ({
           name: s.name,
-          value: decimal(s.perRound),
-          detail: `${s.votesAgainst} ${plural(s.votesAgainst, VOTES)} за ${s.rounds} ${plural(s.rounds, ROUNDS)}`,
+          value: decimal(s.perRound, lang),
+          detail: t.suspects.detail(s.votesAgainst, s.rounds),
         }))}
       />
-      <section className="card" aria-label="Сложные и лёгкие">
-        <h2>🧩 Сложные и лёгкие</h2>
-        <p className="muted hint-left">Как часто шпион побеждает с этой локацией или словом.</p>
+      <section className="card" aria-label={t.items.title}>
+        <h2>🧩 {t.items.title}</h2>
+        <p className="muted hint-left">{t.items.about}</p>
         {stats.items.length === 0 ? (
-          <NotEnough need={`каждую нужно сыграть хотя бы ${MIN_SAMPLE} ${plural(MIN_SAMPLE, TIMES)}`} />
+          <NotEnough need={t.items.need} />
         ) : (
           <>
-            <h3>Шпиону проще всего</h3>
-            <Rows rows={hardest.map(itemRow)} />
+            <h3>{t.items.forSpy}</h3>
+            <Rows rows={hardest.map((item) => itemRow(t, item))} />
             {easiest.length > 0 && (
               <>
-                <h3>Мирным проще всего</h3>
-                <Rows rows={easiest.map(itemRow)} />
+                <h3>{t.items.forCivilians}</h3>
+                <Rows rows={easiest.map((item) => itemRow(t, item))} />
               </>
             )}
           </>
@@ -134,12 +127,11 @@ function Stats({ name, code, stats }: { name: string; code: string; stats: Compa
       </section>
       <Section
         icon="🎤"
-        title="Кого спрашивают"
-        about="Сколько вопросов досталось игроку и какая это доля от всех."
+        {...head(t.asked)}
         rows={stats.asked.map((a) => ({
           name: a.name,
           value: percent(a.share),
-          detail: `${a.timesAsked} ${plural(a.timesAsked, TIMES)}`,
+          detail: t.asked.detail(a.timesAsked),
         }))}
       />
     </>
@@ -152,11 +144,14 @@ interface Row {
   detail: string;
 }
 
-function itemRow(item: StatsItem): Row {
+/** The heading part of a section's texts. */
+const head = ({ title, about, need }: { title: string; about: string; need?: string }) => ({ title, about, need });
+
+function itemRow(t: StatsTexts, item: StatsItem): Row {
   return {
-    name: item.mode === 'words' ? `${item.item} (слово)` : item.item,
+    name: item.mode === 'words' ? t.items.word(item.item) : item.item,
     value: percent(item.spyWinRate),
-    detail: `${item.spyWins} из ${item.rounds}`,
+    detail: t.outOf(item.spyWins, item.rounds),
   };
 }
 
@@ -187,5 +182,5 @@ function Rows({ rows }: { rows: Row[] }) {
 }
 
 function NotEnough({ need }: { need?: ReactNode }): ReactNode {
-  return <p className="muted">Пока мало данных{need ? `: ${need}` : ''}.</p>;
+  return <p className="muted">{useStatsTexts().notEnough}{need ? `: ${need}` : ''}.</p>;
 }

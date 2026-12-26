@@ -7,29 +7,20 @@ import {
   SCHEMES,
   THEMES,
   type PlayerSettings,
-  type Scheme,
-  type Theme,
 } from './settings';
-
-const THEME_NAME: Record<Theme, string> = {
-  violet: 'Фиолетовая',
-  newyear: 'Новогодняя',
-  ocean: 'Океан',
-  sunset: 'Закат',
-  neon: 'Неон',
-};
-
-const SCHEME_NAME: Record<Scheme, string> = { auto: 'Авто', light: 'Светлый', dark: 'Тёмный' };
+import { useLang, useT } from '../i18n';
+import { LANG_NAME, LANGS } from '../i18n/languages';
 
 /** The gear in the corner of every page, and the settings it opens. */
 export function SettingsButton({ besideHelp }: { besideHelp: boolean }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
         className={besideHelp ? 'corner-btn second' : 'corner-btn on-page'}
-        aria-label="Настройки сайта"
+        aria-label={t.site.title}
         onClick={() => setOpen(true)}
       >
         ⚙️
@@ -40,9 +31,11 @@ export function SettingsButton({ besideHelp }: { besideHelp: boolean }) {
 }
 
 function SettingsSheet({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const lang = useLang();
   const [settings, setSettings] = useState(getSettings);
   const dialog = useRef<HTMLDivElement>(null);
-  const isDefault = settings.theme === DEFAULT_SETTINGS.theme && settings.scheme === DEFAULT_SETTINGS.scheme;
+  const isDefault = settings.theme === DEFAULT_SETTINGS.theme && settings.scheme === DEFAULT_SETTINGS.scheme && settings.lang === null;
   const scheme = resolveScheme(settings.scheme, window.matchMedia('(prefers-color-scheme: dark)').matches);
 
   // Focus the dialog so Esc works right away.
@@ -67,16 +60,35 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
     >
       <div className="sheet-body">
         <div className="how-to-play-top">
-          <h2 id="site-settings-title">Настройки сайта</h2>
-          <button type="button" className="icon-btn" aria-label="Закрыть" onClick={onClose}>
+          <h2 id="site-settings-title">{t.site.title}</h2>
+          <button type="button" className="icon-btn" aria-label={t.close} onClick={onClose}>
             ✕
           </button>
         </div>
-        <p className="muted small">Только для тебя, на этом телефоне. Настройки игры выбирает хост в комнате.</p>
+        <p className="muted small">{t.site.about}</p>
 
         <div className="setting">
-          <span>Цвета</span>
-          <div className="theme-list" role="radiogroup" aria-label="Цвета">
+          <span>{t.site.language}</span>
+          <div className="segmented" role="radiogroup" aria-label={t.site.language}>
+            {LANGS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                lang={option}
+                aria-checked={lang === option}
+                className={lang === option ? 'selected' : ''}
+                onClick={() => change({ ...settings, lang: option })}
+              >
+                {LANG_NAME[option]}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="setting">
+          <span>{t.site.colours}</span>
+          <div className="theme-list" role="radiogroup" aria-label={t.site.colours}>
             {THEMES.map((theme) => (
               <button
                 key={theme}
@@ -87,15 +99,15 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
                 onClick={() => change({ ...settings, theme })}
               >
                 <span className="swatch" data-theme={theme} data-scheme={scheme} aria-hidden="true" />
-                {THEME_NAME[theme]}
+                {t.site.themes[theme]}
               </button>
             ))}
           </div>
         </div>
 
         <div className="setting">
-          <span>Фон</span>
-          <div className="segmented" role="radiogroup" aria-label="Фон">
+          <span>{t.site.background}</span>
+          <div className="segmented" role="radiogroup" aria-label={t.site.background}>
             {SCHEMES.map((option) => (
               <button
                 key={option}
@@ -105,18 +117,18 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
                 className={settings.scheme === option ? 'selected' : ''}
                 onClick={() => change({ ...settings, scheme: option })}
               >
-                {SCHEME_NAME[option]}
+                {t.site.schemes[option]}
               </button>
             ))}
           </div>
-          {settings.scheme === 'auto' && <p className="muted hint-left">Светлый или тёмный — как на телефоне.</p>}
+          {settings.scheme === 'auto' && <p className="muted hint-left">{t.site.autoHint}</p>}
         </div>
 
         <button type="button" className="primary" onClick={onClose}>
-          Готово
+          {t.site.done}
         </button>
         <button type="button" disabled={isDefault} onClick={() => change(DEFAULT_SETTINGS)}>
-          Сбросить настройки
+          {t.site.reset}
         </button>
       </div>
     </div>

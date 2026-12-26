@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { useT } from './i18n';
 import { SettingsButton } from './settings/SettingsButton';
 import { SpyApp } from './spy/SpyApp';
 
@@ -6,7 +7,13 @@ import { SpyApp } from './spy/SpyApp';
 const PacksApp = lazy(() => import('./packs/PacksApp').then((m) => ({ default: m.PacksApp })));
 const StatsPage = lazy(() => import('./stats/StatsPage').then((m) => ({ default: m.StatsPage })));
 
-const loading = <main className="app"><p className="muted hint">Загружаем…</p></main>;
+function Loading() {
+  return (
+    <main className="app">
+      <p className="muted hint">{useT().loading}</p>
+    </main>
+  );
+}
 
 /**
  * Tiny router: /spy (and /spy/CODE) is the game, /spy/CODE/stats a company's statistics,
@@ -26,7 +33,7 @@ export function App() {
 function Page({ path }: { path: string }) {
   if (/^\/packs\/?$/.test(path)) {
     return (
-      <Suspense fallback={loading}>
+      <Suspense fallback={<Loading />}>
         <PacksApp />
       </Suspense>
     );
@@ -34,7 +41,7 @@ function Page({ path }: { path: string }) {
   const stats = /^\/spy\/([^/]+)\/stats\/?$/.exec(path);
   if (stats) {
     return (
-      <Suspense fallback={loading}>
+      <Suspense fallback={<Loading />}>
         <StatsPage code={decodeURIComponent(stats[1]!).toUpperCase()} />
       </Suspense>
     );

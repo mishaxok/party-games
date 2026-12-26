@@ -115,18 +115,18 @@ describe('mistakes at their fields', () => {
     draft = updateGroup(draft, draft.groups[2]!.id, (g) => ({ ...g, category: 'а:б' }));
     const problems = checkDraft({ ...draft, title: ' ' });
     expect(Object.fromEntries(problems)).toEqual({
-      title: 'Напиши название',
-      [`item:${roof.id}`]: 'Без двоеточия',
-      [`role:${kitchen.roles[1]!.id}`]: 'Пусто: заполни или удали',
-      [`roles:${balcony.id}`]: 'Нужна хотя бы 1 роль',
-      [`category:${draft.groups[2]!.id}`]: 'Без двоеточия',
+      title: 'NO_TITLE',
+      [`item:${roof.id}`]: 'NO_COLON',
+      [`role:${kitchen.roles[1]!.id}`]: 'EMPTY',
+      [`roles:${balcony.id}`]: 'NEED_ROLES',
+      [`category:${draft.groups[2]!.id}`]: 'NO_COLON',
     });
   });
 
   it('shows which row repeats', () => {
     const draft = words('Ёлка', 'кот', 'пёс', 'дом', ' елка ');
     const problems = checkDraft(draft);
-    expect(problems.get(`item:${allItems(draft)[4]!.id}`)).toBe('Уже есть');
+    expect(problems.get(`item:${allItems(draft)[4]!.id}`)).toBe('REPEATED');
     expect(problems.has(`item:${allItems(draft)[0]!.id}`)).toBe(false);
   });
 
@@ -136,8 +136,8 @@ describe('mistakes at their fields', () => {
 
   it("puts the server's problems there too", () => {
     const draft = words('кот', 'пёс');
-    const problems = locateIssues(draft, [{ path: 'items.1.text', message: 'Элемент: не длиннее 40 символов' }]);
-    expect([...problems]).toEqual([[`item:${allItems(draft)[1]!.id}`, 'Не длиннее 40 символов']]);
+    const problems = locateIssues(draft, [{ path: 'items.1.text', code: 'TOO_LONG' }]);
+    expect([...problems]).toEqual([[`item:${allItems(draft)[1]!.id}`, 'TOO_LONG']]);
   });
 });
 
@@ -159,7 +159,7 @@ describe('a pasted list', () => {
     expect(draft).toMatchObject({ title: 'Вечеринка', type: 'locations' });
     expect(draft.groups[1]!.items.map((i) => i.text)).toEqual(['Кухня', 'Балкон', 'Чердак']);
     // No roles were written: not lost, but shown as a mistake to fix.
-    expect(checkDraft(draft).get(`roles:${draft.groups[1]!.items[2]!.id}`)).toBe('Нужна хотя бы 1 роль');
+    expect(checkDraft(draft).get(`roles:${draft.groups[1]!.items[2]!.id}`)).toBe('NEED_ROLES');
   });
 
   it('an empty text adds nothing', () => {

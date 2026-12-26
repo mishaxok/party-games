@@ -1,0 +1,62 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { en as packsEn } from '../packs/texts/en';
+import { ru as packsRu } from '../packs/texts/ru';
+import { uk as packsUk } from '../packs/texts/uk';
+import { en as statsEn } from '../stats/texts/en';
+import { ru as statsRu } from '../stats/texts/ru';
+import { uk as statsUk } from '../stats/texts/uk';
+import { en } from './en';
+import { detectLang } from './languages';
+import { ru } from './ru';
+import { uk } from './uk';
+
+const SRC = fileURLToPath(new URL('..', import.meta.url));
+
+/** Every text of a dictionary by its path; functions count as texts too. */
+function leaves(node: object, path = ''): [string, unknown][] {
+  return Object.entries(node).flatMap(([key, value]) =>
+    typeof value === 'object' && value !== null ? leaves(value, `${path}${key}.`) : [[path + key, value] as [string, unknown]],
+  );
+}
+
+describe.each([
+  { name: 'the game', languages: [ru, uk, en] },
+  { name: 'my packs', languages: [packsRu, packsUk, packsEn] },
+  { name: 'statistics', languages: [statsRu, statsUk, statsEn] },
+])('texts of $name', ({ languages }) => {
+  it('are the same ones in every language, none of them empty', () => {
+    const [first, ...rest] = languages.map((texts: object) => leaves(texts));
+    for (const texts of rest) expect(texts.map(([path]) => path).sort()).toEqual(first!.map(([path]) => path).sort());
+    for (const [path, text] of languages.flatMap((texts: object) => leaves(texts))) {
+      if (typeof text === 'string') expect(text.trim(), path).not.toBe('');
+    }
+  });
+});
+
+const withoutComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
+const read = (file: string) => withoutComments(readFileSync(join(SRC, file), 'utf8'));
+
+it('English has no Cyrillic, Ukrainian has no letters it does not use', () => {
+  for (const file of ['i18n/en.tsx', 'packs/texts/en.ts', 'stats/texts/en.ts']) expect(read(file), file).not.toMatch(/\p{Script=Cyrillic}/u);
+  for (const file of ['i18n/uk.tsx', 'packs/texts/uk.ts', 'stats/texts/uk.ts']) expect(read(file), file).not.toMatch(/[ыэъё]/i);
+});
+
+it('no text is left in the screens: they all come from the dictionaries', () => {
+  const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter(
+    (file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !/^i18n\/|\/texts\//.test(file),
+  );
+  expect(files.length).toBeGreaterThan(20);
+  for (const file of files) expect(read(file), file).not.toMatch(/\p{Script=Cyrillic}/u);
+});
+
+it("takes the first of the phone's languages that the site has, or Russian", () => {
+  expect(detectLang(['uk-UA', 'ru'])).toBe('uk');
+  expect(detectLang(['de-DE', 'en-US'])).toBe('en');
+  expect(detectLang(['EN'])).toBe('en');
+  expect(detectLang(['de', 'fr'])).toBe('ru');
+  expect(detectLang([])).toBe('ru');
+  expect(detectLang([undefined])).toBe('ru');
+});

@@ -3,13 +3,18 @@ import { PACK_LIMITS, type Pack } from '@party/shared';
 import { AddByCode } from './AddByCode';
 import { deletePack, listPacks, PackRequestError } from './api';
 import { PackEditor } from './PackEditor';
-import { packSize } from './packSize';
+import { useT } from '../i18n';
 import { SharePanel } from './SharePanel';
+import { usePackTexts } from './texts';
+import { packErrorText } from './texts/errorText';
 
 /** /packs: the player's own packs (kept on the server, the key is in this browser). */
 export function PacksApp() {
+  const t = usePackTexts();
+  const common = useT();
   const [packs, setPacks] = useState<Pack[] | null>(null);
-  const [error, setError] = useState('');
+  /** What failed; said in words when shown, so it follows the language. */
+  const [error, setError] = useState<unknown>(null);
   /** What the editor is open for: a new pack, or one of the list (edited in its place). */
   const [editing, setEditing] = useState<'new' | string | null>(null);
   /** The pack waiting for "yes, delete". */
@@ -20,18 +25,21 @@ export function PacksApp() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = 'Мои паки';
     listPacks()
       .then(setPacks)
       .catch((failure: unknown) => {
         setPacks([]);
-        setError(failure instanceof PackRequestError ? failure.message : String(failure));
+        setError(failure);
       });
   }, []);
 
+  useEffect(() => {
+    document.title = t.title;
+  }, [t]);
+
   async function remove(pack: Pack) {
     setBusyId(pack.id);
-    setError('');
+    setError(null);
     try {
       await deletePack(pack.id);
       setPacks((list) => list?.filter((p) => p.id !== pack.id) ?? null);
@@ -40,7 +48,7 @@ export function PacksApp() {
       if (failure instanceof PackRequestError && failure.code === 'NOT_FOUND') {
         setPacks((list) => list?.filter((p) => p.id !== pack.id) ?? null);
       } else {
-        setError(failure instanceof PackRequestError ? failure.message : String(failure));
+        setError(failure);
       }
     } finally {
       setBusyId(null);
@@ -53,15 +61,12 @@ export function PacksApp() {
   return (
     <main className="app">
       <a className="back-link" href="/spy">
-        ← К игре
+        {t.toGame}
       </a>
-      <h1>Мои паки</h1>
-      <p className="muted small">
-        Свои наборы локаций и слов для игр. Они привязаны к этому браузеру: если очистить данные сайта, доступ
-        к ним пропадёт. Важному паку сделай код кнопкой «Поделиться» и запиши его: по нему пак можно добавить снова.
-      </p>
+      <h1>{t.title}</h1>
+      <p className="muted small">{t.about}</p>
 
-      {error && <p className="error">{error}</p>}
+      {error !== null && <p className="error">{packErrorText(t, error)}</p>}
 
       {editing === 'new' ? (
         <PackEditor
@@ -87,33 +92,31 @@ export function PacksApp() {
             disabled={packs === null || full || editing !== null}
             onClick={() => setEditing('new')}
           >
-            Новый пак
+            {t.newPack}
           </button>
           <button
             type="button"
             disabled={packs === null || full || editing !== null}
             onClick={() => setAddingByCode(true)}
           >
-            Добавить по коду
+            {t.addByCode}
           </button>
         </div>
       )}
       {full && (
-        <p className="hint muted">
-          Это максимум — {PACK_LIMITS.packsPerOwner} паков. Удали ненужный, чтобы добавить новый.
-        </p>
+        <p className="hint muted">{t.limit}</p>
       )}
 
       {packs === null ? (
-        <p className="muted hint">Загружаем…</p>
+        <p className="muted hint">{common.loading}</p>
       ) : packs.length === 0 ? (
         editing === null && !addingByCode && (
           <p className="muted hint">
-            Паков пока нет. Создай первый — или добавь пак друга по коду.
+            {t.empty}
           </p>
         )
       ) : (
-        <ul className="pack-list" aria-label="Мои паки">
+        <ul className="pack-list" aria-label={t.title}>
           {packs.map((pack) =>
             editing === pack.id ? (
               <li key={pack.id}>
@@ -131,21 +134,21 @@ export function PacksApp() {
                 <div>
                   <h2>{pack.title}</h2>
                   <p className="muted small">
-                    {packSize(pack.type, pack.items.length)}
-                    {pack.shareCode && ` · код ${pack.shareCode}`}
+                    {common.settings.modes[pack.type]} · {t.items(pack.type, pack.items.length)}
+                    {pack.shareCode && ` · ${t.code(pack.shareCode)}`}
                   </p>
                 </div>
 
                 {confirmingId === pack.id ? (
-                  <div className="confirm" role="group" aria-label="Подтверждение удаления">
-                    <p>Удалить «{pack.title}»? Вернуть его не получится.</p>
+                  <div className="confirm" role="group" aria-label={t.confirm}>
+                    <p>{t.deleteQuestion(pack.title)}</p>
                     <div className="row">
                       <button
                         type="button"
                         onClick={() => setConfirmingId(null)}
                         disabled={busyId === pack.id}
                       >
-                        Отмена
+                        {common.cancel}
                       </button>
                       <button
                         type="button"
@@ -153,7 +156,7 @@ export function PacksApp() {
                         onClick={() => void remove(pack)}
                         disabled={busyId === pack.id}
                       >
-                        Да, удалить
+                        {t.deleteYes}
                       </button>
                     </div>
                   </div>
@@ -161,14 +164,14 @@ export function PacksApp() {
                   <>
                     <div className="row">
                       <button type="button" onClick={() => setEditing(pack.id)} disabled={editing !== null}>
-                        Изменить
+                        {t.edit}
                       </button>
                       <button
                         type="button"
                         aria-expanded={sharingId === pack.id}
                         onClick={() => setSharingId((id) => (id === pack.id ? null : pack.id))}
                       >
-                        Поделиться
+                        {t.share}
                       </button>
                     </div>
                     {sharingId === pack.id && (
@@ -180,7 +183,7 @@ export function PacksApp() {
                       />
                     )}
                     <button type="button" className="quiet-danger" onClick={() => setConfirmingId(pack.id)}>
-                      Удалить пак
+                      {t.delete}
                     </button>
                   </>
                 )}

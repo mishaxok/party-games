@@ -10,13 +10,8 @@ import {
   type WordSetInfo,
 } from '@party/shared';
 import { CompanyPanel } from './CompanyPanel';
-import {
-  GAME_ERROR_TEXT,
-  type DeleteCompanyOutcome,
-  type GameOutcome,
-  type PinOutcome,
-  type SettingsOutcome,
-} from './errors';
+import type { DeleteCompanyOutcome, GameOutcome, PinOutcome, SettingsOutcome } from './errors';
+import { useT } from '../i18n';
 import { SettingsPanel } from './SettingsPanel';
 import { StatsLink } from './StatsLink';
 
@@ -47,6 +42,7 @@ export function LobbyScreen({
   onStartRound,
   onLeave,
 }: Props) {
+  const t = useT();
   const link = `${window.location.origin}${spyRoomPath(room.code)}`;
   const missing = MIN_PLAYERS - room.players.length;
   const isHost = room.players.some((p) => p.id === playerId && p.isHost);
@@ -68,7 +64,7 @@ export function LobbyScreen({
     setStartError('');
     const result = await onStartRound();
     // On success the room switches to the game screen by itself ('room:state').
-    if (!result.ok) setStartError(GAME_ERROR_TEXT[result.error]);
+    if (!result.ok) setStartError(t.errors.game[result.error]);
     setStarting(false);
   }
 
@@ -76,7 +72,7 @@ export function LobbyScreen({
     // Phones: native share sheet (Telegram, WhatsApp…). Desktop: copy to clipboard.
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: 'Шпион', text: `Заходи в комнату ${room.code}`, url: link });
+        await navigator.share({ title: t.spy, text: t.lobby.invite(room.code), url: link });
         return;
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return; // user closed the sheet
@@ -94,7 +90,7 @@ export function LobbyScreen({
     <>
       {room.company && <p className="company-name">🏠 {room.company.name}</p>}
       <StatsLink room={room} />
-      <p className="muted">{room.company ? 'Код компании — он не меняется' : 'Код комнаты'}</p>
+      <p className="muted">{room.company ? t.lobby.companyCode : t.lobby.code}</p>
       <p className="room-code">{room.code}</p>
 
       <div className="qr">
@@ -105,32 +101,32 @@ export function LobbyScreen({
           marginSize={2}
           bgColor="#ffffff"
           fgColor="#000000"
-          title={`QR-код для входа в комнату ${room.code}`}
+          title={t.lobby.qr(room.code)}
         />
       </div>
-      <p className="muted hint">Наведи камеру телефона, чтобы войти</p>
+      <p className="muted hint">{t.lobby.scan}</p>
 
       <button type="button" className="primary" onClick={share}>
         {shareStatus === 'copied'
-          ? 'Ссылка скопирована ✅'
+          ? t.lobby.shareCopied
           : shareStatus === 'failed'
-            ? 'Не получилось — скопируй ссылку ниже'
-            : 'Поделиться ссылкой'}
+            ? t.lobby.shareFailed
+            : t.lobby.share}
       </button>
       <p className="link-text">{link}</p>
 
       <h2>
-        Игроки ({room.players.length}/{MAX_PLAYERS})
+        {t.lobby.players} ({room.players.length}/{MAX_PLAYERS})
       </h2>
       <ul className="players">
         {room.players.map((p) => (
           <li key={p.id}>
             <span className={p.connected ? '' : 'offline'}>
               {p.name}
-              {p.id === playerId && <span className="muted"> (ты)</span>}
-              {!p.connected && <span title="Нет связи — место сохранено"> 📵</span>}
+              {p.id === playerId && <span className="muted"> {t.you}</span>}
+              {!p.connected && <span title={t.offlinePlace}> 📵</span>}
             </span>
-            {p.isHost && <span title="Хост">👑</span>}
+            {p.isHost && <span title={t.host}>👑</span>}
           </li>
         ))}
       </ul>
@@ -158,21 +154,21 @@ export function LobbyScreen({
       <div className="action-bar">
         {isHost && (
           <button type="button" className="primary" disabled={missing > 0 || starting} onClick={startRound}>
-            {room.roundNumber > 0 ? 'Начать новый раунд' : 'Начать раунд'}
+            {room.roundNumber > 0 ? t.lobby.startNew : t.lobby.start}
           </button>
         )}
         <p className="muted hint">
           {missing > 0
-            ? `Ждём ещё игроков: минимум ${missing}`
+            ? t.lobby.waitPlayers(missing)
             : isHost
-              ? 'Все в сборе? Жми «Начать»'
-              : 'Ждём, пока хост начнёт раунд'}
+              ? t.lobby.ready
+              : t.lobby.waitHost}
         </p>
         {startError && <p className="error">{startError}</p>}
       </div>
 
       <button type="button" onClick={onLeave}>
-        Выйти из комнаты
+        {t.leaveRoom}
       </button>
     </>
   );

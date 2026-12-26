@@ -17,64 +17,83 @@ export function textKey(text: string): string {
   return text.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replace(/ё/g, 'е');
 }
 
+/**
+ * What can be wrong with a pack. Codes, not texts: the server doesn't know the player's language,
+ * the site says them in words (web/src/packs/texts).
+ */
+export const PACK_ISSUE_CODES = [
+  'EMPTY',
+  'TOO_LONG',
+  'ONE_LINE',
+  'NO_COLON',
+  'NO_HASH',
+  'NO_COMMA',
+  'NEED_ROLES',
+  'TOO_MANY_ROLES',
+  'REPEATED_ROLES',
+  'WORD_WITH_ROLES',
+  'TOO_FEW_ITEMS',
+  'TOO_MANY_ITEMS',
+  'REPEATED_ITEMS',
+  /** Not a pack at all, an unknown type or language, extra fields: a bug of the client, not a typo. */
+  'WRONG_SHAPE',
+] as const;
+export type PackIssueCode = (typeof PACK_ISSUE_CODES)[number];
+
+/** Zod carries our codes in its messages; this only makes a typo in one a compile error. */
+const code = <C extends PackIssueCode>(c: C) => c;
+
 // One line of text, trimmed. No line breaks or other control characters:
 // a pack must survive export to text and import back unchanged.
-const line = (max: number, what: string) =>
+const line = (max: number) =>
   z
-    .string()
+    .string(code('WRONG_SHAPE'))
     .trim()
-    .min(1, `${what}: пусто`)
-    .max(max, `${what}: не длиннее ${max} символов`)
-    .regex(/^[^\p{Cc}]*$/u, `${what}: без переносов строк`);
+    .min(1, code('EMPTY'))
+    .max(max, code('TOO_LONG'))
+    .regex(/^[^\p{Cc}]*$/u, code('ONE_LINE'));
 
 // In the text format "Пляж: спасатель, турист" a colon ends the item and a comma separates roles,
 // and a line starting with # is a title or a category: so they can't be inside the texts.
-const itemText = line(PACK_LIMITS.itemMax, 'Элемент')
-  .refine((t) => !t.includes(':'), 'Элемент: без двоеточия')
-  .refine((t) => !t.startsWith('#'), 'Элемент: не может начинаться с #');
-const category = line(PACK_LIMITS.itemMax, 'Категория').refine((t) => !t.includes(':'), 'Категория: без двоеточия');
-const role = line(PACK_LIMITS.itemMax, 'Роль').refine((t) => !t.includes(','), 'Роль: без запятой');
+const itemText = line(PACK_LIMITS.itemMax)
+  .refine((t) => !t.includes(':'), code('NO_COLON'))
+  .refine((t) => !t.startsWith('#'), code('NO_HASH'));
+const category = line(PACK_LIMITS.itemMax).refine((t) => !t.includes(':'), code('NO_COLON'));
+const role = line(PACK_LIMITS.itemMax).refine((t) => !t.includes(','), code('NO_COMMA'));
 
-/** Fields nobody asked for are an error, not silently dropped: they mean a client bug. */
-const noExtraFields = {
-  error: (issue: z.core.$ZodRawIssue) =>
-    issue.code === 'unrecognized_keys' ? `Лишние поля: ${issue.keys.join(', ')}` : undefined,
-};
-
-const locationItem = z.strictObject({
-  text: itemText,
-  roles: z
-    .array(role, 'У локации нужны роли: «Место: роль, роль»')
-    .min(PACK_LIMITS.rolesMin, `Нужна хотя бы ${PACK_LIMITS.rolesMin} роль`)
-    .max(PACK_LIMITS.rolesMax, `Ролей — не больше ${PACK_LIMITS.rolesMax}`)
-    .refine((roles) => unique(roles), 'Роли не должны повторяться'),
-  category: category.optional(),
-}, noExtraFields);
-
-const wordItem = z.strictObject(
+// Strict objects: fields nobody asked for are an error, not silently dropped.
+const locationItem = z.strictObject(
   {
     text: itemText,
+    roles: z
+      .array(role, code('NEED_ROLES'))
+      .min(PACK_LIMITS.rolesMin, code('NEED_ROLES'))
+      .max(PACK_LIMITS.rolesMax, code('TOO_MANY_ROLES'))
+      .refine((roles) => unique(roles), code('REPEATED_ROLES')),
     category: category.optional(),
   },
+  code('WRONG_SHAPE'),
+);
+
+const wordItem = z.strictObject(
+  { text: itemText, category: category.optional() },
   {
     error: (issue) =>
-      issue.code === 'unrecognized_keys'
-        ? issue.keys.includes('roles')
-          ? 'У слов нет ролей (роли бывают только в паке локаций)'
-          : `Лишние поля: ${issue.keys.join(', ')}`
-        : undefined,
+      issue.code === 'unrecognized_keys' && issue.keys.includes('roles')
+        ? code('WORD_WITH_ROLES')
+        : code('WRONG_SHAPE'),
   },
 );
 
 const items = <T extends z.ZodType<{ text: string }>>(item: T) =>
   z
-    .array(item, 'Нужен список элементов')
-    .min(PACK_LIMITS.itemsMin, `Элементов — хотя бы ${PACK_LIMITS.itemsMin}`)
-    .max(PACK_LIMITS.itemsMax, `Элементов — не больше ${PACK_LIMITS.itemsMax}`)
-    .refine((list) => unique(list.map((i) => i.text)), 'Элементы не должны повторяться');
+    .array(item, code('WRONG_SHAPE'))
+    .min(PACK_LIMITS.itemsMin, code('TOO_FEW_ITEMS'))
+    .max(PACK_LIMITS.itemsMax, code('TOO_MANY_ITEMS'))
+    .refine((list) => unique(list.map((i) => i.text)), code('REPEATED_ITEMS'));
 
-const title = line(PACK_LIMITS.titleMax, 'Название');
-const lang = z.enum(PACK_LANGS, `Язык: ${PACK_LANGS.join(', ')}`).default('ru');
+const title = line(PACK_LIMITS.titleMax);
+const lang = z.enum(PACK_LANGS, code('WRONG_SHAPE')).default('ru');
 
 /**
  * What a client sends to create or change a pack. The type decides the items:
@@ -83,13 +102,10 @@ const lang = z.enum(PACK_LANGS, `Язык: ${PACK_LANGS.join(', ')}`).default('r
 export const packInputSchema = z.discriminatedUnion(
   'type',
   [
-    z.strictObject({ type: z.literal('locations'), title, lang, items: items(locationItem) }, noExtraFields),
-    z.strictObject({ type: z.literal('words'), title, lang, items: items(wordItem) }, noExtraFields),
+    z.strictObject({ type: z.literal('locations'), title, lang, items: items(locationItem) }, code('WRONG_SHAPE')),
+    z.strictObject({ type: z.literal('words'), title, lang, items: items(wordItem) }, code('WRONG_SHAPE')),
   ],
-  {
-    error: (issue) =>
-      typeof issue.input === 'object' && issue.input !== null ? 'Тип пака: locations или words' : 'Это не пак',
-  },
+  code('WRONG_SHAPE'),
 );
 
 /** Before checking (lang may be missing). */
@@ -115,10 +131,10 @@ export type Pack = PackInput & {
   shareCode?: string;
 };
 
-/** One problem with a pack, ready to show: where (e.g. "items.3.roles") and what. */
+/** One problem with a pack: where (e.g. "items.3.roles") and what. */
 export interface PackIssue {
   path: string;
-  message: string;
+  code: PackIssueCode;
 }
 
 // ---- HTTP API: /api/packs (server/src/packs/http.ts) ----
@@ -170,7 +186,7 @@ export interface SharedPackResponse {
   shared: SharedPackInfo;
 }
 
-/** Checks a pack; on failure, every problem found, in Russian. */
+/** Checks a pack; on failure, every problem found. */
 export function checkPack(
   input: unknown,
 ): { ok: true; pack: PackInput } | { ok: false; issues: PackIssue[] } {
@@ -178,7 +194,7 @@ export function checkPack(
   if (result.success) return { ok: true, pack: result.data };
   return {
     ok: false,
-    issues: result.error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
+    issues: result.error.issues.map((issue) => ({ path: issue.path.join('.'), code: issue.message as PackIssueCode })),
   };
 }
 

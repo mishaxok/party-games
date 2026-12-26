@@ -24,6 +24,7 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         viewport: { width: 390, height: 844 },
         hasTouch: true,
+        locale: 'ru-RU', // the texts in the tests; other languages: i18n.spec.ts
         channel: process.env.CI ? undefined : 'chrome',
       },
     },

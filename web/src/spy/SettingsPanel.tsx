@@ -5,13 +5,13 @@ import {
   type LocationSetInfo,
   type PackType,
   type RoomSettings,
-  type SpyMode,
   type WordSetInfo,
 } from '@party/shared';
 import { loadOwnerToken } from '../owner';
 import { listPacks } from '../packs/api';
-import { SETTINGS_ERROR_TEXT, type SettingsOutcome } from './errors';
-import { DIFFICULTY_NAME, spyHintText } from './rules';
+import { useT } from '../i18n';
+import type { SettingsOutcome } from './errors';
+import { spyHintText } from './rules';
 
 interface Props {
   settings: RoomSettings;
@@ -33,17 +33,6 @@ interface SetRow {
   name: string;
   size: number;
 }
-
-const MODE_TEXT: Record<SpyMode, { name: string; sets: string; ownEmpty: string }> = {
-  locations: { name: 'Локации', sets: 'Наборы локаций', ownEmpty: 'Своих локаций пока нет.' },
-  words: { name: 'Слова', sets: 'Паки слов', ownEmpty: 'Своих паков слов пока нет.' },
-};
-
-/** "Вживую" or "Онлайн": what it means for the players. */
-const PLAY_HINT = {
-  false: 'Вопросы задаёте вслух, а ход передаёте нажатием.',
-  true: 'Вопросы и ответы пишете в игре: можно играть по видеосвязи.',
-} as const;
 
 const fromLocations = (sets: LocationSetInfo[]): SetRow[] =>
   sets.map((s) => ({ id: s.id, name: s.name, size: s.locationCount }));
@@ -69,7 +58,7 @@ function useOwnPacks(enabled: boolean): { packs: (SetRow & { type: PackType })[]
         });
     };
     load();
-    // A pack made in another tab ("Мои паки" opens in one) shows up on return.
+    // A pack made in another tab (the packs page opens in one) shows up on return.
     const onVisible = () => {
       if (document.visibilityState === 'visible') load();
     };
@@ -84,6 +73,8 @@ function useOwnPacks(enabled: boolean): { packs: (SetRow & { type: PackType })[]
 }
 
 export function SettingsPanel(props: Props) {
+  const t = useT();
+  const text = t.settings;
   const { settings, isHost, onUpdate, onAddPack } = props;
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -112,7 +103,7 @@ export function SettingsPanel(props: Props) {
   async function run(action: () => Promise<SettingsOutcome>) {
     setError('');
     const result = await action();
-    if (!result.ok) setError(SETTINGS_ERROR_TEXT[result.error]);
+    if (!result.ok) setError(t.errors.settings[result.error]);
   }
 
   function toggleSet(id: string) {
@@ -151,39 +142,39 @@ export function SettingsPanel(props: Props) {
   if (!isHost) {
     return (
       <section className="settings">
-        <h2>Настройки</h2>
+        <h2>{text.title}</h2>
         <p>
-          Режим: <b>{MODE_TEXT[mode].name}</b>
+          {text.mode}: <b>{text.modes[mode]}</b>
         </p>
         <p>
-          Игра: <b>{settings.online ? 'Онлайн' : 'Вживую'}</b>
+          {text.game}: <b>{settings.online ? text.online : text.live}</b>
           <br />
-          <span className="muted hint-left">{PLAY_HINT[String(settings.online) as 'true' | 'false']}</span>
+          <span className="muted hint-left">{settings.online ? text.onlineHint : text.liveHint}</span>
         </p>
         <p>
-          Сложность: <b>{DIFFICULTY_NAME[settings.difficulty]}</b>
+          {text.difficulty}: <b>{text.difficulties[settings.difficulty]}</b>
           <br />
-          <span className="muted hint-left">{spyHintText(mode, settings.difficulty)}</span>
+          <span className="muted hint-left">{spyHintText(t, mode, settings.difficulty)}</span>
         </p>
         <p>
-          Раунд: <b>{settings.roundMinutes} мин</b>
+          {text.round}: <b>{text.minutes(settings.roundMinutes)}</b>
         </p>
         <p>
-          {mode === 'words' ? 'Слова' : 'Локации'}: <b>{chosen.map((set) => set.name).join(', ')}</b>{' '}
+          {text.modes[mode]}: <b>{chosen.map((set) => set.name).join(', ')}</b>{' '}
           <span className="muted">({total})</span>
         </p>
-        <p className="muted hint-left">Настройки выбирает хост 👑</p>
+        <p className="muted hint-left">{text.hostOnly}</p>
       </section>
     );
   }
 
   return (
     <section className="settings">
-      <h2>Настройки</h2>
+      <h2>{text.title}</h2>
 
       <div className="setting">
-        <span>Режим</span>
-        <div className="segmented two" role="radiogroup" aria-label="Режим">
+        <span>{text.mode}</span>
+        <div className="segmented two" role="radiogroup" aria-label={text.mode}>
           {(['locations', 'words'] as const).map((option) => (
             <button
               key={option}
@@ -193,18 +184,16 @@ export function SettingsPanel(props: Props) {
               className={mode === option ? 'selected' : ''}
               onClick={() => void run(() => onUpdate({ mode: option }))}
             >
-              {MODE_TEXT[option].name}
+              {text.modes[option]}
             </button>
           ))}
         </div>
-        <p className="muted hint-left">
-          {mode === 'words' ? 'Мирные знают слово.' : 'Мирные знают локацию и свою роль в ней.'}
-        </p>
+        <p className="muted hint-left">{text.modeHint[mode]}</p>
       </div>
 
       <div className="setting">
-        <span>Как играем</span>
-        <div className="segmented two" role="radiogroup" aria-label="Как играем">
+        <span>{text.how}</span>
+        <div className="segmented two" role="radiogroup" aria-label={text.how}>
           {([false, true] as const).map((online) => (
             <button
               key={String(online)}
@@ -214,16 +203,16 @@ export function SettingsPanel(props: Props) {
               className={settings.online === online ? 'selected' : ''}
               onClick={() => void run(() => onUpdate({ online }))}
             >
-              {online ? 'Онлайн' : 'Вживую'}
+              {online ? text.online : text.live}
             </button>
           ))}
         </div>
-        <p className="muted hint-left">{PLAY_HINT[String(settings.online) as 'true' | 'false']}</p>
+        <p className="muted hint-left">{settings.online ? text.onlineHint : text.liveHint}</p>
       </div>
 
       <div className="setting">
-        <span>Сложность для шпиона</span>
-        <div className="segmented" role="radiogroup" aria-label="Сложность">
+        <span>{text.difficultyForSpy}</span>
+        <div className="segmented" role="radiogroup" aria-label={text.difficulty}>
           {SPY_DIFFICULTIES.map((difficulty) => (
             <button
               key={difficulty}
@@ -233,16 +222,16 @@ export function SettingsPanel(props: Props) {
               className={settings.difficulty === difficulty ? 'selected' : ''}
               onClick={() => void run(() => onUpdate({ difficulty }))}
             >
-              {DIFFICULTY_NAME[difficulty]}
+              {text.difficulties[difficulty]}
             </button>
           ))}
         </div>
-        <p className="muted hint-left">{spyHintText(mode, settings.difficulty)}</p>
+        <p className="muted hint-left">{spyHintText(t, mode, settings.difficulty)}</p>
       </div>
 
       <div className="setting">
-        <span>Длина раунда</span>
-        <div className="segmented" role="radiogroup" aria-label="Длина раунда">
+        <span>{text.roundLength}</span>
+        <div className="segmented" role="radiogroup" aria-label={text.roundLength}>
           {ROUND_MINUTES_OPTIONS.map((minutes) => (
             <button
               key={minutes}
@@ -252,7 +241,7 @@ export function SettingsPanel(props: Props) {
               className={settings.roundMinutes === minutes ? 'selected' : ''}
               onClick={() => void run(() => onUpdate({ roundMinutes: minutes }))}
             >
-              {minutes} мин
+              {text.minutes(minutes)}
             </button>
           ))}
         </div>
@@ -260,25 +249,25 @@ export function SettingsPanel(props: Props) {
 
       <div className="setting">
         <span>
-          {MODE_TEXT[mode].sets} <span className="muted">· всего {total}</span>
+          {text.sets[mode]} <span className="muted">· {text.total(total)}</span>
         </span>
         <ul className="toggle-list">{builtIn.map((set) => setRow(set, () => toggleSet(set.id)))}</ul>
       </div>
 
       <div className="setting">
-        <span>Мои паки</span>
+        <span>{text.myPacks}</span>
         {ownSets.length > 0 && (
           <ul className="toggle-list">
             {ownSets.map((set) => setRow(set, () => void toggleOwn(set.id), busyId !== null))}
           </ul>
         )}
-        {own.failed && <p className="muted hint-left">Не удалось загрузить твои паки</p>}
+        {own.failed && <p className="muted hint-left">{text.packsFailed}</p>}
         <p className="muted hint-left">
-          {ownSets.length === 0 && !own.failed && `${MODE_TEXT[mode].ownEmpty} `}
+          {ownSets.length === 0 && !own.failed && `${text.noOwn[mode]} `}
           <a className="pack-link" href="/packs" target="_blank" rel="noopener">
-            {ownSets.length === 0 ? 'Создай свой пак' : 'Открыть «Мои паки»'}
+            {ownSets.length === 0 ? text.createPack : text.openPacks}
           </a>
-          {ownSets.length === 0 && ' — он появится здесь.'}
+          {ownSets.length === 0 && text.createPackThen}
         </p>
       </div>
 
