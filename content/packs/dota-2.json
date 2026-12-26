@@ -1,0 +1,33 @@
+{
+  "type": "words",
+  "group": "games",
+  "offByDefault": true,
+  "title": { "ru": "Dota 2", "uk": "Dota 2", "en": "Dota 2" },
+  "items": [
+    { "text": { "ru": "Pudge", "uk": "Pudge", "en": "Pudge" }, "also": ["Пудж"] },
+    { "text": { "ru": "Invoker", "uk": "Invoker", "en": "Invoker" }, "also": ["Инвокер", "Інвокер"] },
+    { "text": { "ru": "Juggernaut", "uk": "Juggernaut", "en": "Juggernaut" }, "also": ["Джаггернаут", "Джагернаут", "Джаггер", "Джаг"] },
+    { "text": { "ru": "Crystal Maiden", "uk": "Crystal Maiden", "en": "Crystal Maiden" }, "also": ["Кристал Мейден", "Крістал Мейден", "ЦМ", "ЦМка", "CM"] },
+    { "text": { "ru": "Axe", "uk": "Axe", "en": "Axe" }, "also": ["Акс"] },
+    { "text": { "ru": "Sniper", "uk": "Sniper", "en": "Sniper" }, "also": ["Снайпер"] },
+    { "text": { "ru": "Shadow Fiend", "uk": "Shadow Fiend", "en": "Shadow Fiend" }, "also": ["Шадоу Финд", "Шедоу Фінд", "СФ", "SF"] },
+    { "text": { "ru": "Anti-Mage", "uk": "Anti-Mage", "en": "Anti-Mage" }, "also": ["Антимаг", "АМ", "AM"] },
+    { "text": { "ru": "Phantom Assassin", "uk": "Phantom Assassin", "en": "Phantom Assassin" }, "also": ["Фантом Ассасин", "Фантомка", "Фантом Асасін", "PA", "ПА"] },
+    { "text": { "ru": "Drow Ranger", "uk": "Drow Ranger", "en": "Drow Ranger" }, "also": ["Дроу Рейнджер", "Дровка", "Дроу", "Drow"] },
+    { "text": { "ru": "Lina", "uk": "Lina", "en": "Lina" }, "also": ["Лина", "Ліна"] },
+    { "text": { "ru": "Zeus", "uk": "Zeus", "en": "Zeus" }, "also": ["Зевс"] },
+    { "text": { "ru": "Techies", "uk": "Techies", "en": "Techies" }, "also": ["Течис", "Течіс", "Минёры"] },
+    { "text": { "ru": "Meepo", "uk": "Meepo", "en": "Meepo" }, "also": ["Мипо", "Міпо"] },
+    { "text": { "ru": "Earthshaker", "uk": "Earthshaker", "en": "Earthshaker" }, "also": ["Эртшейкер", "Ершейкер", "Шейкер", "Shaker"] },
+    { "text": { "ru": "Rubick", "uk": "Rubick", "en": "Rubick" }, "also": ["Рубик", "Рубік"] },
+    { "text": { "ru": "Templar Assassin", "uk": "Templar Assassin", "en": "Templar Assassin" }, "also": ["Темплар Ассасин", "Темпларка", "ТА", "TA"] },
+    { "text": { "ru": "Wraith King", "uk": "Wraith King", "en": "Wraith King" }, "also": ["Врайс Кинг", "Врейт Кинг", "Рейз Кинг", "ВК", "WK"] },
+    { "text": { "ru": "Dragon Knight", "uk": "Dragon Knight", "en": "Dragon Knight" }, "also": ["Драгон Найт", "ДК", "DK"] },
+    { "text": { "ru": "Queen of Pain", "uk": "Queen of Pain", "en": "Queen of Pain" }, "also": ["Квин оф Пейн", "Квін оф Пейн", "Квопа", "QoP"] },
+    { "text": { "ru": "Morphling", "uk": "Morphling", "en": "Morphling" }, "also": ["Морфлинг", "Морфлінг", "Морф"] },
+    { "text": { "ru": "Storm Spirit", "uk": "Storm Spirit", "en": "Storm Spirit" }, "also": ["Шторм Спирит", "Сторм Спирит", "Сторм Спіріт", "Шторм", "Storm"] },
+    { "text": { "ru": "Bristleback", "uk": "Bristleback", "en": "Bristleback" }, "also": ["Бристлбек", "Брістлбек", "Бристл"] },
+    { "text": { "ru": "Monkey King", "uk": "Monkey King", "en": "Monkey King" }, "also": ["Манки Кинг", "Манкі Кінг"] },
+    { "text": { "ru": "Ursa", "uk": "Ursa", "en": "Ursa" }, "also": ["Урса"] }
+  ]
+}

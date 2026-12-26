@@ -10,6 +10,8 @@ export type BuiltinPack = Translated<Pack> & {
   group: PackGroup;
   /** Not chosen in a new room: the host switches it on. */
   offByDefault: boolean;
+  /** For each item: other names the spy may type for it, such as slang. Never shown. */
+  also: string[][];
 };
 
 /** A built-in pack's id is its file name: lowercase latin letters, digits and "-". */
@@ -20,7 +22,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 /**
  * One language of a file, as an ordinary pack. In the file every text is { ru, uk, en }, roles are
- * { ru: [...], uk: [...], en: [...] }. A missing translation becomes undefined: checkPack says no.
+ * { ru: [...], uk: [...], en: [...] }; `also` (alsoOf) is not a part of the pack. A missing translation becomes undefined: checkPack says no.
  */
 function inLanguage(data: unknown, lang: PackLang): unknown {
   const pick = (value: unknown) => (isObject(value) ? value[lang] : undefined);
@@ -32,10 +34,21 @@ function inLanguage(data: unknown, lang: PackLang): unknown {
     title: pick(title),
     items: Array.isArray(items)
       ? items.map((item: unknown) =>
-          isObject(item) ? Object.fromEntries(Object.entries(item).map(([key, value]) => [key, pick(value)])) : item,
+          isObject(item)
+            ? Object.fromEntries(
+                Object.entries(item).flatMap(([key, value]) => (key === 'also' ? [] : [[key, pick(value)]])),
+              )
+            : item,
         )
       : items,
   };
+}
+
+/** The other names of an item: the same list for every language; null if it isn't a list of texts. */
+function alsoOf(item: unknown): string[] | null {
+  const also = isObject(item) ? (item.also ?? []) : [];
+  const isName = (name: unknown): name is string => typeof name === 'string' && name.trim() !== '';
+  return Array.isArray(also) && also.every(isName) ? also : null;
 }
 
 /**
@@ -72,7 +85,10 @@ export function loadBuiltinPacks(dir: string): BuiltinPack[] {
     const group = PACK_GROUPS.find((g) => g === groupName);
     if (!group) return fail(`group: must be one of ${PACK_GROUPS.join(', ')}`);
     if (typeof offByDefault !== 'boolean') return fail('offByDefault: must be true or false');
-    const pack: BuiltinPack = { ru: load('ru'), uk: load('uk'), en: load('en'), group, offByDefault };
+    const pack: BuiltinPack = { ru: load('ru'), uk: load('uk'), en: load('en'), group, offByDefault, also: [] };
+    pack.also = (data as { items: unknown[] }).items.map(
+      (item, i) => alsoOf(item) ?? fail(`items.${i}.also: must be a list of names`),
+    );
     // A role is dealt by its place in the list, so every language needs as many.
     pack.ru.items.forEach((item, i) => {
       const counts = PACK_LANGS.map((lang) => rolesOf(pack[lang], i).length);

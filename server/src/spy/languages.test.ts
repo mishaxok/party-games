@@ -108,11 +108,17 @@ describe('a room with three languages', () => {
     ['Кока-Кола', 'coca cola'],
     ['Макдоналдс', "mcdonald's"],
     ['Грут', 'грут'],
+    ['Pudge', 'пудж'],
+    ['AK-47', 'калаш'],
+    ['П.Е.К.К.А.', 'пекка'],
+    ['Dota 2', 'дота'],
   ])('%s: typed as %j is right', (name, guess) => {
     const room = playing({ mode: 'words', difficulty: 'hard' });
     const word = catalog.wordSets.flatMap((set) => set.words).find((w) => canonical(w.text) === name)!;
     const after = finish({ ...room, round: { ...room.round!, location: word.text } }, guess);
     expect(after.result!.winner).toBe('spy');
+    // The other names stay on the server.
+    expect(toRoomView(after, 'ru').result!.outcome).toEqual({ kind: 'spy-guessed', guess: name });
   });
 
   it('writes one location to the statistics whatever the languages', () => {

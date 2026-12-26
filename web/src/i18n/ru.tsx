@@ -102,7 +102,7 @@ export const ru = {
     minutes: (n: number) => `${n} мин`,
     sets: { locations: 'Наборы локаций', words: 'Паки слов' },
     total: (n: number) => `всего ${n}`,
-    groups: { everyday: 'Вокруг нас', world: 'Мир', culture: 'Культура и отдых', faraway: 'Далеко и необычно' },
+    groups: { everyday: 'Вокруг нас', world: 'Мир', culture: 'Культура и отдых', games: 'Игры', faraway: 'Далеко и необычно' },
     selectAll: 'Выбрать все',
     selectNone: 'Снять все',
     myPacks: 'Мои паки',

@@ -4,10 +4,14 @@ import { PACK_LANGS, type PackLang } from '@party/shared';
 
 export type Translated<T> = Record<PackLang, T>;
 
-/** A plain string is the same in every language. */
-export type LocalText = string | Translated<string>;
+/**
+ * A plain string is the same in every language. `also`: other names the spy may type ("калаш" for AK-47);
+ * they are never shown.
+ */
+export type LocalText = string | (Translated<string> & { also?: readonly string[] });
 
-export function localText(texts: Translated<string>): LocalText {
+export function localText(texts: Translated<string>, also: readonly string[] = []): LocalText {
+  if (also.length > 0) return { ...texts, also };
   return PACK_LANGS.every((lang) => texts[lang] === texts.ru) ? texts.ru : texts;
 }
 
@@ -23,9 +27,9 @@ export function canonical(text: LocalText): string {
   return textIn(text, 'ru');
 }
 
-/** The text in every language it has. */
+/** Every name that means this text: in each language, and the ones only typed. */
 export function allTexts(text: LocalText): string[] {
-  return typeof text === 'string' ? [text] : PACK_LANGS.map((lang) => text[lang]);
+  return typeof text === 'string' ? [text] : [...PACK_LANGS.map((lang) => text[lang]), ...(text.also ?? [])];
 }
 
 /** Clients are not trusted, and pages opened before an update send no language: then Russian. */

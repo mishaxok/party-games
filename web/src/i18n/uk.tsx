@@ -96,7 +96,7 @@ export const uk: Texts = {
     minutes: (n) => `${n} хв`,
     sets: { locations: 'Набори локацій', words: 'Паки слів' },
     total: (n) => `усього ${n}`,
-    groups: { everyday: 'Навколо нас', world: 'Світ', culture: 'Культура й дозвілля', faraway: 'Далеко й незвично' },
+    groups: { everyday: 'Навколо нас', world: 'Світ', culture: 'Культура й дозвілля', games: 'Ігри', faraway: 'Далеко й незвично' },
     selectAll: 'Вибрати всі',
     selectNone: 'Зняти всі',
     myPacks: 'Мої паки',

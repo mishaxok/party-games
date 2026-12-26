@@ -1,0 +1,33 @@
+{
+  "type": "words",
+  "group": "games",
+  "offByDefault": true,
+  "title": { "ru": "Brawl Stars", "uk": "Brawl Stars", "en": "Brawl Stars" },
+  "items": [
+    { "text": { "ru": "Шелли", "uk": "Шеллі", "en": "Shelly" } },
+    { "text": { "ru": "Кольт", "uk": "Кольт", "en": "Colt" } },
+    { "text": { "ru": "Эль Примо", "uk": "Ель Прімо", "en": "El Primo" }, "also": ["Примо", "Прімо", "Primo"] },
+    { "text": { "ru": "Спайк", "uk": "Спайк", "en": "Spike" } },
+    { "text": { "ru": "Леон", "uk": "Леон", "en": "Leon" } },
+    { "text": { "ru": "Ворон", "uk": "Ворон", "en": "Crow" }, "also": ["Кроу"] },
+    { "text": { "ru": "Сэнди", "uk": "Сенді", "en": "Sandy" } },
+    { "text": { "ru": "Мортис", "uk": "Мортіс", "en": "Mortis" } },
+    { "text": { "ru": "Поко", "uk": "Поко", "en": "Poco" } },
+    { "text": { "ru": "Пайпер", "uk": "Пайпер", "en": "Piper" } },
+    { "text": { "ru": "Булл", "uk": "Булл", "en": "Bull" } },
+    { "text": { "ru": "Джесси", "uk": "Джессі", "en": "Jessie" } },
+    { "text": { "ru": "Нита", "uk": "Ніта", "en": "Nita" } },
+    { "text": { "ru": "Динамайк", "uk": "Динамайк", "en": "Dynamike" } },
+    { "text": { "ru": "Бо", "uk": "Бо", "en": "Bo" } },
+    { "text": { "ru": "Тик", "uk": "Тік", "en": "Tick" } },
+    { "text": { "ru": "8-Бит", "uk": "8-Біт", "en": "8-Bit" } },
+    { "text": { "ru": "Эмз", "uk": "Емз", "en": "Emz" } },
+    { "text": { "ru": "Роза", "uk": "Роза", "en": "Rosa" } },
+    { "text": { "ru": "Барли", "uk": "Барлі", "en": "Barley" } },
+    { "text": { "ru": "Фрэнк", "uk": "Френк", "en": "Frank" } },
+    { "text": { "ru": "Биби", "uk": "Бібі", "en": "Bibi" } },
+    { "text": { "ru": "Тара", "uk": "Тара", "en": "Tara" } },
+    { "text": { "ru": "Эдгар", "uk": "Едгар", "en": "Edgar" } },
+    { "text": { "ru": "Вольт", "uk": "Сердж", "en": "Surge" }, "also": ["Сёрдж"] }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "type": "words",
+  "group": "games",
+  "title": { "ru": "Видеоигры", "uk": "Відеоігри", "en": "Video games" },
+  "items": [
+    { "text": { "ru": "Minecraft", "uk": "Minecraft", "en": "Minecraft" }, "also": ["Майнкрафт", "Майн"] },
+    { "text": { "ru": "Roblox", "uk": "Roblox", "en": "Roblox" }, "also": ["Роблокс"] },
+    { "text": { "ru": "Fortnite", "uk": "Fortnite", "en": "Fortnite" }, "also": ["Фортнайт"] },
+    { "text": { "ru": "GTA", "uk": "GTA", "en": "GTA" }, "also": ["ГТА", "Grand Theft Auto", "GTA 5", "ГТА 5"] },
+    { "text": { "ru": "Counter-Strike", "uk": "Counter-Strike", "en": "Counter-Strike" }, "also": ["Контр-Страйк", "Каунтер-Страйк", "Контра", "CS", "CS2", "CS GO", "КС", "КС 2", "КС ГО"] },
+    { "text": { "ru": "Dota 2", "uk": "Dota 2", "en": "Dota 2" }, "also": ["Dota", "Дота", "Дота 2"] },
+    { "text": { "ru": "Among Us", "uk": "Among Us", "en": "Among Us" }, "also": ["Амонг Ас", "Амонгус"] },
+    { "text": { "ru": "The Sims", "uk": "The Sims", "en": "The Sims" }, "also": ["Sims", "Симс", "Сімс"] },
+    { "text": { "ru": "Super Mario", "uk": "Super Mario", "en": "Super Mario" }, "also": ["Марио", "Маріо", "Mario", "Супер Марио", "Супер Маріо"] },
+    { "text": { "ru": "Тетрис", "uk": "Тетріс", "en": "Tetris" } },
+    { "text": { "ru": "Pac-Man", "uk": "Pac-Man", "en": "Pac-Man" }, "also": ["Пакман"] },
+    { "text": { "ru": "FIFA", "uk": "FIFA", "en": "FIFA" }, "also": ["ФИФА", "ФІФА"] },
+    { "text": { "ru": "Call of Duty", "uk": "Call of Duty", "en": "Call of Duty" }, "also": ["Колда", "Кал оф Дьюти", "CoD"] },
+    { "text": { "ru": "World of Tanks", "uk": "World of Tanks", "en": "World of Tanks" }, "also": ["Танки", "Ворлд оф Танкс", "WoT"] },
+    { "text": { "ru": "World of Warcraft", "uk": "World of Warcraft", "en": "World of Warcraft" }, "also": ["Варкрафт", "Warcraft", "WoW"] },
+    { "text": { "ru": "League of Legends", "uk": "League of Legends", "en": "League of Legends" }, "also": ["Лига легенд", "Ліга легенд", "LoL", "Лол"] },
+    { "text": { "ru": "Ведьмак", "uk": "Відьмак", "en": "The Witcher" }, "also": ["Witcher", "Ведьмак 3", "Відьмак 3", "The Witcher 3"] },
+    { "text": { "ru": "Cyberpunk 2077", "uk": "Cyberpunk 2077", "en": "Cyberpunk 2077" }, "also": ["Киберпанк", "Кіберпанк", "Cyberpunk", "Киберпанк 2077", "Кіберпанк 2077"] },
+    { "text": { "ru": "S.T.A.L.K.E.R.", "uk": "S.T.A.L.K.E.R.", "en": "S.T.A.L.K.E.R." }, "also": ["Сталкер", "Сталкер 2", "Stalker 2"] },
+    { "text": { "ru": "Need for Speed", "uk": "Need for Speed", "en": "Need for Speed" }, "also": ["НФС", "NFS", "Нид фор спид"] },
+    { "text": { "ru": "Mortal Kombat", "uk": "Mortal Kombat", "en": "Mortal Kombat" }, "also": ["Мортал Комбат", "Мортал", "Mortal Combat"] },
+    { "text": { "ru": "Angry Birds", "uk": "Angry Birds", "en": "Angry Birds" }, "also": ["Энгри Бёрдс", "Енгрі Бьордс", "Злые птички", "Злі пташки"] },
+    { "text": { "ru": "Subway Surfers", "uk": "Subway Surfers", "en": "Subway Surfers" }, "also": ["Сабвей Серферс", "Сабвей Серф", "Сабвей"] },
+    { "text": { "ru": "Brawl Stars", "uk": "Brawl Stars", "en": "Brawl Stars" }, "also": ["Бравл Старс", "Бравл", "Бравлстарс"] },
+    { "text": { "ru": "Clash Royale", "uk": "Clash Royale", "en": "Clash Royale" }, "also": ["Клеш Рояль", "Клэш Рояль", "Клаш Рояль"] }
+  ]
+}

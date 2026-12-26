@@ -98,7 +98,7 @@ export const en: Texts = {
     minutes: (n) => `${n} min`,
     sets: { locations: 'Location sets', words: 'Word packs' },
     total: (n) => `${n} in total`,
-    groups: { everyday: 'Around us', world: 'The world', culture: 'Culture and leisure', faraway: 'Far and unusual' },
+    groups: { everyday: 'Around us', world: 'The world', culture: 'Culture and leisure', games: 'Games', faraway: 'Far and unusual' },
     selectAll: 'Select all',
     selectNone: 'Clear all',
     myPacks: 'My packs',

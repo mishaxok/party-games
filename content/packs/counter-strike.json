@@ -1,0 +1,33 @@
+{
+  "type": "words",
+  "group": "games",
+  "offByDefault": true,
+  "title": { "ru": "Counter-Strike", "uk": "Counter-Strike", "en": "Counter-Strike" },
+  "items": [
+    { "text": { "ru": "AK-47", "uk": "АК-47", "en": "AK-47" }, "also": ["Калаш", "Калашников", "АК", "AK"] },
+    { "text": { "ru": "AWP", "uk": "АВП", "en": "AWP" }, "also": ["Авик", "АВПшка", "Слон"] },
+    { "text": { "ru": "Desert Eagle", "uk": "Пустельний орел", "en": "Desert Eagle" }, "also": ["Дигл", "Дезерт Игл", "Діґл", "Deagle", "Пустынный орёл"] },
+    { "text": { "ru": "M4A4", "uk": "М4А4", "en": "M4A4" }, "also": ["М4", "M4", "Эмка"] },
+    { "text": { "ru": "Glock-18", "uk": "Ґлок-18", "en": "Glock-18" }, "also": ["Глок", "Глок-18", "Glock"] },
+    { "text": { "ru": "USP-S", "uk": "УСП-С", "en": "USP-S" }, "also": ["ЮСП", "УСП", "USP", "Юспик"] },
+    { "text": { "ru": "P90", "uk": "П90", "en": "P90" }, "also": ["Петух"] },
+    { "text": { "ru": "Zeus x27", "uk": "Зевс 27", "en": "Zeus x27" }, "also": ["Зевс", "Zeus", "Зевс x27", "Шокер"] },
+    { "text": { "ru": "Керамбит", "uk": "Керамбіт", "en": "Karambit" } },
+    { "text": { "ru": "Нож-бабочка", "uk": "Балісонг", "en": "Butterfly Knife" }, "also": ["Бабочка", "Ніж-метелик", "Butterfly"] },
+    { "text": { "ru": "Наклейка", "uk": "Наліпка", "en": "Sticker" }, "also": ["Стикер", "Стікер"] },
+    { "text": { "ru": "Dust II", "uk": "Dust II", "en": "Dust II" }, "also": ["Dust 2", "Dust", "Даст", "Даст 2"] },
+    { "text": { "ru": "Mirage", "uk": "Mirage", "en": "Mirage" }, "also": ["Мираж", "Міраж"] },
+    { "text": { "ru": "Inferno", "uk": "Inferno", "en": "Inferno" }, "also": ["Инферно", "Інферно"] },
+    { "text": { "ru": "Nuke", "uk": "Nuke", "en": "Nuke" }, "also": ["Нюк"] },
+    { "text": { "ru": "Overpass", "uk": "Overpass", "en": "Overpass" }, "also": ["Оверпасс", "Оверпас"] },
+    { "text": { "ru": "Световая граната", "uk": "Світлова граната", "en": "Flashbang" }, "also": ["Флешка", "Флэшка", "Слеповая граната", "Світлошумова граната"] },
+    { "text": { "ru": "Дымовая граната", "uk": "Димова граната", "en": "Smoke Grenade" }, "also": ["Смок", "Дым", "Дим", "Smoke"] },
+    { "text": { "ru": "Осколочная граната", "uk": "Осколкова граната", "en": "High Explosive Grenade" }, "also": ["Хаешка", "Граната", "HE Grenade", "Grenade"] },
+    { "text": { "ru": "Коктейль Молотова", "uk": "Коктейль Молотова", "en": "Molotov" }, "also": ["Молотов", "Молик"] },
+    { "text": { "ru": "Дефьюз", "uk": "Знешкодження бомби", "en": "Defuse" }, "also": ["Обезвреживание бомбы", "Разминирование", "Розмінування"] },
+    { "text": { "ru": "Эйс", "uk": "Ейс", "en": "Ace" } },
+    { "text": { "ru": "Клатч", "uk": "Клатч", "en": "Clutch" } },
+    { "text": { "ru": "Раш", "uk": "Раш", "en": "Rush" } },
+    { "text": { "ru": "Эко-раунд", "uk": "Еко-раунд", "en": "Eco round" }, "also": ["Эко", "Еко", "Eco"] }
+  ]
+}

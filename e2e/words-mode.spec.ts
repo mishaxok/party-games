@@ -4,7 +4,7 @@ import { openPhone, peekCard, test, typeName, type SeenCard } from './phones';
 // Words mode: civilians share a word, the spy knows only its category and types a guess.
 const WORD_PACKS = [
   'Животные', 'Еда', 'Профессии', 'Предметы', 'Транспорт', 'Страны', 'Города мира',
-  'Виды спорта', 'Фильмы и мультфильмы', 'Супергерои и злодеи', 'Музыка', 'Бренды',
+  'Виды спорта', 'Фильмы и мультфильмы', 'Супергерои и злодеи', 'Музыка', 'Бренды', 'Видеоигры',
 ];
 
 test('a round of words: the spy reads the category and types the word', async ({ browser }) => {
@@ -23,13 +23,13 @@ test('a round of words: the spy reads the category and types the word', async ({
     await expect(guest.page.getByText('Настройки выбирает хост')).toBeVisible();
   }
 
-  // The host switches to words: built-in word packs, all chosen (12 × 25).
+  // The host switches to words: built-in word packs, all chosen (13 × 25: not those about one game).
   await host.page.getByRole('radiogroup', { name: 'Режим' }).getByRole('radio', { name: 'Слова' }).click();
   await expect(host.page.getByText('Паки слов')).toBeVisible();
-  await expect(host.page.getByText('всего 300')).toBeVisible();
+  await expect(host.page.getByText('всего 325')).toBeVisible();
   for (const guest of guests) {
     await expect(guest.page.getByText('Режим: Слова')).toBeVisible();
-    await expect(guest.page.getByText('(300)')).toBeVisible();
+    await expect(guest.page.getByText('(325)')).toBeVisible();
   }
 
   await host.page.getByRole('button', { name: 'Начать раунд' }).click();

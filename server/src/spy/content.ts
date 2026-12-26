@@ -63,15 +63,18 @@ export function toWordSet(pack: WordPack): WordSet {
   };
 }
 
+/** Names that are only typed, for each item (BuiltinPack.also). */
+type OtherNames = readonly (readonly string[])[] | undefined;
+
 /** A built-in pack: the same set in every language, put together text by text. */
-function translatedLocationSet({ ru, uk, en }: Translated<LocationSet>): LocationSet {
+function translatedLocationSet({ ru, uk, en }: Translated<LocationSet>, also: OtherNames): LocationSet {
   return {
     id: ru.id,
     name: merge(ru.name, uk.name, en.name),
     locations: ru.locations.map((location, i) => {
       const [inUk, inEn] = [uk.locations[i]!, en.locations[i]!];
       return {
-        name: merge(location.name, inUk.name, inEn.name),
+        name: merge(location.name, inUk.name, inEn.name, also?.[i]),
         roles: location.roles.map((role, r) => merge(role, inUk.roles[r]!, inEn.roles[r]!)),
         category: merge(location.category, inUk.category, inEn.category),
       };
@@ -79,30 +82,30 @@ function translatedLocationSet({ ru, uk, en }: Translated<LocationSet>): Locatio
   };
 }
 
-function translatedWordSet({ ru, uk, en }: Translated<WordSet>): WordSet {
+function translatedWordSet({ ru, uk, en }: Translated<WordSet>, also: OtherNames): WordSet {
   return {
     id: ru.id,
     name: merge(ru.name, uk.name, en.name),
     words: ru.words.map((word, i) => ({
-      text: merge(word.text, uk.words[i]!.text, en.words[i]!.text),
+      text: merge(word.text, uk.words[i]!.text, en.words[i]!.text, also?.[i]),
       category: merge(word.category, uk.words[i]!.category, en.words[i]!.category),
     })),
   };
 }
 
-function merge(ru: LocalText, uk: LocalText, en: LocalText): LocalText {
-  return localText({ ru: textIn(ru, 'ru'), uk: textIn(uk, 'uk'), en: textIn(en, 'en') });
+function merge(ru: LocalText, uk: LocalText, en: LocalText, also?: readonly string[]): LocalText {
+  return localText({ ru: textIn(ru, 'ru'), uk: textIn(uk, 'uk'), en: textIn(en, 'en') }, also);
 }
 
 /** Every built-in pack becomes a set of its kind. The Spy needs at least one location set. */
-export function spyCatalog(packs: readonly (Translated<Pack> & BuiltinTraits)[]): SpyCatalog {
+export function spyCatalog(packs: readonly (Translated<Pack> & BuiltinTraits & { also?: OtherNames })[]): SpyCatalog {
   const catalog: SpyCatalog = { sets: [], wordSets: [] };
-  for (const { ru, uk, en, group, offByDefault } of packs) {
+  for (const { ru, uk, en, group, offByDefault, also } of packs) {
     if (ru.type === 'locations' && uk.type === 'locations' && en.type === 'locations') {
-      const set = translatedLocationSet({ ru: toLocationSet(ru), uk: toLocationSet(uk), en: toLocationSet(en) });
+      const set = translatedLocationSet({ ru: toLocationSet(ru), uk: toLocationSet(uk), en: toLocationSet(en) }, also);
       catalog.sets.push({ ...set, group, offByDefault });
     } else if (ru.type === 'words' && uk.type === 'words' && en.type === 'words') {
-      const set = translatedWordSet({ ru: toWordSet(ru), uk: toWordSet(uk), en: toWordSet(en) });
+      const set = translatedWordSet({ ru: toWordSet(ru), uk: toWordSet(uk), en: toWordSet(en) }, also);
       catalog.wordSets.push({ ...set, group, offByDefault });
     }
   }
