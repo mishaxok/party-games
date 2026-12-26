@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { useT } from '../i18n';
 
 interface Props {
@@ -10,10 +10,13 @@ interface Props {
  * A face-down card: shows its content only while a finger (or mouse button,
  * or Space/Enter) is held on it. Anything that might leave it open by
  * accident — lifting the finger, sliding off, switching apps — closes it.
+ * Content longer than the screen (the spy's list) follows the holding finger.
  */
 export function RevealCard({ children }: Props) {
   const t = useT();
   const [revealed, setRevealed] = useState(false);
+  /** Where the finger came down. */
+  const startY = useRef(0);
 
   useEffect(() => {
     const hide = () => setRevealed(false);
@@ -27,6 +30,15 @@ export function RevealCard({ children }: Props) {
 
   const hide = () => setRevealed(false);
 
+  /** Half a screen of sliding goes through the whole content, however long: the finger can't be lifted. */
+  function scroll(e: PointerEvent<HTMLDivElement>) {
+    if (!revealed) return;
+    const card = e.currentTarget;
+    const hidden = card.scrollHeight - card.clientHeight;
+    const speed = Math.max(1, hidden / (card.clientHeight / 2));
+    card.scrollTop = (startY.current - e.clientY) * speed;
+  }
+
   return (
     <div
       className={`reveal-card ${revealed ? 'revealed' : ''}`}
@@ -37,8 +49,10 @@ export function RevealCard({ children }: Props) {
       onPointerDown={(e) => {
         // Keep receiving pointerup even if the finger slides a bit.
         e.currentTarget.setPointerCapture(e.pointerId);
+        startY.current = e.clientY;
         setRevealed(true);
       }}
+      onPointerMove={scroll}
       onPointerUp={hide}
       onPointerCancel={hide}
       onLostPointerCapture={hide}

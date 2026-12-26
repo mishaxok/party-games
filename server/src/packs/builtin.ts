@@ -1,11 +1,16 @@
 // Built-in packs: content/packs/<id>.json, read-only, shipped with the code, in three languages.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkPack, PACK_LANGS, type Pack, type PackLang } from '@party/shared';
+import { checkPack, PACK_GROUPS, PACK_LANGS, type Pack, type PackGroup, type PackLang } from '@party/shared';
 import type { Translated } from '../localText.js';
 
 /** The same pack in every language: the items (and their roles) go in the same order. */
-export type BuiltinPack = Translated<Pack>;
+export type BuiltinPack = Translated<Pack> & {
+  /** The heading it is listed under in a lobby. */
+  group: PackGroup;
+  /** Not chosen in a new room: the host switches it on. */
+  offByDefault: boolean;
+};
 
 /** A built-in pack's id is its file name: lowercase latin letters, digits and "-". */
 const BUILTIN_ID = /^[a-z0-9-]+$/;
@@ -20,7 +25,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 function inLanguage(data: unknown, lang: PackLang): unknown {
   const pick = (value: unknown) => (isObject(value) ? value[lang] : undefined);
   if (!isObject(data)) return data;
-  const { title, items, ...rest } = data;
+  const { title, items, group: _group, offByDefault: _off, ...rest } = data;
   return {
     ...rest,
     lang,
@@ -63,7 +68,11 @@ export function loadBuiltinPacks(dir: string): BuiltinPack[] {
       if (!result.ok) return fail(result.issues.map((i) => `${lang}: ${i.path || 'pack'}: ${i.code}`).join('; '));
       return { ...result.pack, id, builtIn: true, createdAt: null, updatedAt: null };
     };
-    const pack: BuiltinPack = { ru: load('ru'), uk: load('uk'), en: load('en') };
+    const { group: groupName, offByDefault = false } = isObject(data) ? data : {};
+    const group = PACK_GROUPS.find((g) => g === groupName);
+    if (!group) return fail(`group: must be one of ${PACK_GROUPS.join(', ')}`);
+    if (typeof offByDefault !== 'boolean') return fail('offByDefault: must be true or false');
+    const pack: BuiltinPack = { ru: load('ru'), uk: load('uk'), en: load('en'), group, offByDefault };
     // A role is dealt by its place in the list, so every language needs as many.
     pack.ru.items.forEach((item, i) => {
       const counts = PACK_LANGS.map((lang) => rolesOf(pack[lang], i).length);

@@ -1,0 +1,32 @@
+{
+  "type": "words",
+  "group": "culture",
+  "title": { "ru": "Бренды", "uk": "Бренди", "en": "Brands" },
+  "items": [
+    { "text": { "ru": "Эпл", "uk": "Епл", "en": "Apple" } },
+    { "text": { "ru": "Гугл", "uk": "Гугл", "en": "Google" } },
+    { "text": { "ru": "Ютуб", "uk": "Ютуб", "en": "YouTube" } },
+    { "text": { "ru": "Инстаграм", "uk": "Інстаграм", "en": "Instagram" } },
+    { "text": { "ru": "Тикток", "uk": "Тікток", "en": "TikTok" } },
+    { "text": { "ru": "Нетфликс", "uk": "Нетфлікс", "en": "Netflix" } },
+    { "text": { "ru": "Кока-Кола", "uk": "Кока-Кола", "en": "Coca-Cola" } },
+    { "text": { "ru": "Пепси", "uk": "Пепсі", "en": "Pepsi" } },
+    { "text": { "ru": "Макдоналдс", "uk": "Макдоналдс", "en": "McDonald’s" } },
+    { "text": { "ru": "KFC", "uk": "KFC", "en": "KFC" } },
+    { "text": { "ru": "Старбакс", "uk": "Старбакс", "en": "Starbucks" } },
+    { "text": { "ru": "Найк", "uk": "Найк", "en": "Nike" } },
+    { "text": { "ru": "Адидас", "uk": "Адідас", "en": "Adidas" } },
+    { "text": { "ru": "Икеа", "uk": "Ікеа", "en": "IKEA" } },
+    { "text": { "ru": "Лего", "uk": "Лего", "en": "LEGO" } },
+    { "text": { "ru": "Самсунг", "uk": "Самсунг", "en": "Samsung" } },
+    { "text": { "ru": "Плейстейшен", "uk": "Плейстейшн", "en": "PlayStation" } },
+    { "text": { "ru": "Xbox", "uk": "Xbox", "en": "Xbox" } },
+    { "text": { "ru": "Нинтендо", "uk": "Нінтендо", "en": "Nintendo" } },
+    { "text": { "ru": "БМВ", "uk": "БМВ", "en": "BMW" } },
+    { "text": { "ru": "Мерседес", "uk": "Мерседес", "en": "Mercedes" } },
+    { "text": { "ru": "Феррари", "uk": "Феррарі", "en": "Ferrari" } },
+    { "text": { "ru": "Тесла", "uk": "Тесла", "en": "Tesla" } },
+    { "text": { "ru": "Тойота", "uk": "Тойота", "en": "Toyota" } },
+    { "text": { "ru": "Гуччи", "uk": "Гуччі", "en": "Gucci" } }
+  ]
+}

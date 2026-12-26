@@ -1,0 +1,32 @@
+{
+  "type": "words",
+  "group": "culture",
+  "title": { "ru": "Виды спорта", "uk": "Види спорту", "en": "Kinds of sport" },
+  "items": [
+    { "text": { "ru": "Футбол", "uk": "Футбол", "en": "Football" } },
+    { "text": { "ru": "Баскетбол", "uk": "Баскетбол", "en": "Basketball" } },
+    { "text": { "ru": "Волейбол", "uk": "Волейбол", "en": "Volleyball" } },
+    { "text": { "ru": "Теннис", "uk": "Теніс", "en": "Tennis" } },
+    { "text": { "ru": "Хоккей", "uk": "Хокей", "en": "Ice hockey" } },
+    { "text": { "ru": "Бокс", "uk": "Бокс", "en": "Boxing" } },
+    { "text": { "ru": "Плавание", "uk": "Плавання", "en": "Swimming" } },
+    { "text": { "ru": "Бег", "uk": "Біг", "en": "Running" } },
+    { "text": { "ru": "Гимнастика", "uk": "Гімнастика", "en": "Gymnastics" } },
+    { "text": { "ru": "Фигурное катание", "uk": "Фігурне катання", "en": "Figure skating" } },
+    { "text": { "ru": "Сноуборд", "uk": "Сноуборд", "en": "Snowboarding" } },
+    { "text": { "ru": "Лыжные гонки", "uk": "Лижні перегони", "en": "Cross-country skiing" } },
+    { "text": { "ru": "Биатлон", "uk": "Біатлон", "en": "Biathlon" } },
+    { "text": { "ru": "Сёрфинг", "uk": "Серфінг", "en": "Surfing" } },
+    { "text": { "ru": "Гольф", "uk": "Гольф", "en": "Golf" } },
+    { "text": { "ru": "Бейсбол", "uk": "Бейсбол", "en": "Baseball" } },
+    { "text": { "ru": "Регби", "uk": "Регбі", "en": "Rugby" } },
+    { "text": { "ru": "Шахматы", "uk": "Шахи", "en": "Chess" } },
+    { "text": { "ru": "Фехтование", "uk": "Фехтування", "en": "Fencing" } },
+    { "text": { "ru": "Стрельба из лука", "uk": "Стрільба з лука", "en": "Archery" } },
+    { "text": { "ru": "Дзюдо", "uk": "Дзюдо", "en": "Judo" } },
+    { "text": { "ru": "Гребля", "uk": "Веслування", "en": "Rowing" } },
+    { "text": { "ru": "Скалолазание", "uk": "Скелелазіння", "en": "Rock climbing" } },
+    { "text": { "ru": "Бадминтон", "uk": "Бадмінтон", "en": "Badminton" } },
+    { "text": { "ru": "Настольный теннис", "uk": "Настільний теніс", "en": "Table tennis" } }
+  ]
+}

@@ -43,9 +43,20 @@ test('a round on the host’s own pack: guests see its name and size, not its lo
     await box(name).click();
     await expect(box(name)).not.toBeChecked();
   }
-  await expect(host.page.getByText('всего 5')).toBeVisible();
+  await expect(host.page.getByText(/всего 5$/)).toBeVisible();
   // The last chosen set can't be switched off.
   await expect(box('Дача')).toBeDisabled();
+
+  // "All" and "none" for the built-in sets: in one tap, and the own pack stays.
+  await host.page.getByRole('button', { name: 'Выбрать все: Наборы локаций' }).click();
+  await expect(host.page.getByText('всего 85')).toBeVisible(); // 8 × 10 + 5
+  await host.page.getByRole('button', { name: 'Снять все: Далеко и необычно' }).click();
+  await expect(host.page.getByText('всего 55')).toBeVisible();
+  await expect(box('Необычное')).not.toBeChecked();
+  await host.page.getByRole('button', { name: 'Выбрать все: Наборы локаций' }).click();
+  await expect(host.page.getByText('всего 85')).toBeVisible();
+  await host.page.getByRole('button', { name: 'Снять все: Наборы локаций' }).click();
+  await expect(host.page.getByText(/всего 5$/)).toBeVisible();
 
   // 4. Guests see the name and the count, and nothing of the pack reaches them before the round.
   for (const guest of guests) {

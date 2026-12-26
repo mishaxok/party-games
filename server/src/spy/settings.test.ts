@@ -20,6 +20,17 @@ function lobby(): Room {
 }
 
 describe('defaultSettings', () => {
+  it('leaves out the sets that are off by default, unless there are no others', () => {
+    const off = (id: string) => ({ ...testCatalog.sets.find((s) => s.id === id)!, offByDefault: true });
+    const [alpha] = testCatalog.sets;
+    const some = { ...testCatalog, sets: [alpha!, off('beta')] };
+    expect(defaultSettings(some).locationSetIds).toEqual(['alpha']);
+    expect(defaultSettings({ ...some, sets: [off('beta')] }).locationSetIds).toEqual(['beta']);
+    // A company room that lost its sets opens with the default ones; a chosen one that is off comes back.
+    expect(restoreSettings({ locationSetIds: ['gone'] }, some, []).settings.locationSetIds).toEqual(['alpha']);
+    expect(restoreSettings({ locationSetIds: ['beta'] }, some, []).settings.locationSetIds).toEqual(['beta']);
+  });
+
   it('uses locations, 8 minutes and every set of both kinds', () => {
     expect(defaultSettings(testCatalog)).toEqual({
       mode: 'locations',

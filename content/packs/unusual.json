@@ -1,5 +1,6 @@
 {
   "type": "locations",
+  "group": "faraway",
   "title": { "ru": "Необычное", "uk": "Незвичне", "en": "Unusual" },
   "items": [
     {

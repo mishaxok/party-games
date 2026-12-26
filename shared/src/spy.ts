@@ -1,5 +1,5 @@
 // "Spy" game: constants and Socket.IO event contracts.
-import type { PackLang } from './packLimits.js';
+import type { PackGroup, PackLang } from './packLimits.js';
 
 /** Socket.IO namespace of the game (same as its URL path). */
 export const SPY_NAMESPACE = '/spy';
@@ -97,6 +97,8 @@ export interface LocationSetInfo {
   id: string;
   name: string;
   locationCount: number;
+  /** Built-in sets: the heading they are listed under. */
+  group?: PackGroup;
 }
 
 /** A word set as clients see it (no words: those stay on the server). */
@@ -104,6 +106,8 @@ export interface WordSetInfo {
   id: string;
   name: string;
   wordCount: number;
+  /** Built-in sets: the heading they are listed under. */
+  group?: PackGroup;
 }
 
 /** A player as every client sees them. */

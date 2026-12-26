@@ -17,15 +17,21 @@ import { roomCatalog, type Room } from './rooms.js';
 
 export type UpdateSettingsOutcome = { ok: true; room: Room } | { ok: false; error: SettingsErrorCode };
 
-/** New rooms: locations on normal, the default round length and every set of both kinds. */
+/** The sets a new room starts with (all of them, if every one is off by default). */
+function defaultIds(sets: readonly { id: string; offByDefault?: boolean }[]): string[] {
+  const on = sets.filter((set) => !set.offByDefault);
+  return (on.length > 0 ? on : sets).map((set) => set.id);
+}
+
+/** New rooms: locations on normal, the default round length and the default sets of both kinds. */
 export function defaultSettings(catalog: SpyCatalog): RoomSettings {
   return {
     mode: 'locations',
     difficulty: 'normal',
     online: false,
     roundMinutes: DEFAULT_ROUND_MINUTES,
-    locationSetIds: catalog.sets.map((set) => set.id),
-    wordSetIds: catalog.wordSets.map((set) => set.id),
+    locationSetIds: defaultIds(catalog.sets),
+    wordSetIds: defaultIds(catalog.wordSets),
   };
 }
 
@@ -178,18 +184,18 @@ function idList(value: unknown): string[] {
   return Array.isArray(value) ? [...new Set(value.filter((id): id is string => typeof id === 'string'))] : [];
 }
 
-/** The chosen ids that `sets` still has, in the order of `sets`; every id of `fallback` if none is left. */
-function chosenIds(chosen: readonly string[], sets: readonly { id: string }[], fallback: readonly { id: string }[]) {
+/** The chosen ids that `sets` still has, in the order of `sets`; `fallback` if none is left. */
+function chosenIds(chosen: readonly string[], sets: readonly { id: string }[], fallback: string[]) {
   const wanted = new Set(chosen);
   const ids = sets.filter((set) => wanted.has(set.id)).map((set) => set.id);
-  return ids.length > 0 ? ids : fallback.map((set) => set.id);
+  return ids.length > 0 ? ids : fallback;
 }
 
 /**
  * The settings a company's room opens with again (saved by companies/store.ts saveSettings).
  * What was saved is not trusted (an older version may have written it, a pack may be gone):
  * every field that is wrong falls back to the default, sets that are gone are skipped, and if
- * no set of a kind is left, every built-in set of that kind is chosen.
+ * no set of a kind is left, the default ones of that kind are chosen.
  * Of the players' own packs, only the company owner's (`ownPacks`) come back, in a fresh copy:
  * a pack another host brought stays theirs, as with room:addPack.
  */
@@ -221,8 +227,8 @@ export function restoreSettings(
     difficulty: isDifficulty(saved.difficulty) ? saved.difficulty : defaults.difficulty,
     online: typeof saved.online === 'boolean' ? saved.online : defaults.online,
     roundMinutes: isRoundMinutes(saved.roundMinutes) ? saved.roundMinutes : defaults.roundMinutes,
-    locationSetIds: chosenIds(locationIds, [...catalog.sets, ...customSets], catalog.sets),
-    wordSetIds: chosenIds(wordIds, [...catalog.wordSets, ...customWordSets], catalog.wordSets),
+    locationSetIds: chosenIds(locationIds, [...catalog.sets, ...customSets], defaults.locationSetIds),
+    wordSetIds: chosenIds(wordIds, [...catalog.wordSets, ...customWordSets], defaults.wordSetIds),
   };
   // Words without a single word set would have nothing to deal (as in updateSettings).
   if (settings.mode === 'words' && settings.wordSetIds.length === 0) settings.mode = 'locations';

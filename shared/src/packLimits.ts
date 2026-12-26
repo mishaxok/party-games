@@ -26,5 +26,9 @@ export type PackType = (typeof PACK_TYPES)[number];
 export const PACK_LANGS = ['ru', 'uk', 'en'] as const;
 export type PackLang = (typeof PACK_LANGS)[number];
 
+/** Headings the built-in packs are listed under in a lobby, in this order. */
+export const PACK_GROUPS = ['everyday', 'world', 'culture', 'faraway'] as const;
+export type PackGroup = (typeof PACK_GROUPS)[number];
+
 /** Base path of the packs HTTP API (server/src/packs/http.ts). */
 export const PACKS_API = '/api/packs';

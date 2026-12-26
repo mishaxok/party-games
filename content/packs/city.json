@@ -1,5 +1,6 @@
 {
   "type": "locations",
+  "group": "everyday",
   "title": { "ru": "Город", "uk": "Місто", "en": "City" },
   "items": [
     {

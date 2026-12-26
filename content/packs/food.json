@@ -1,5 +1,6 @@
 {
   "type": "words",
+  "group": "everyday",
   "title": { "ru": "Еда", "uk": "Їжа", "en": "Food" },
   "items": [
     { "text": { "ru": "Борщ", "uk": "Борщ", "en": "Borscht" } },

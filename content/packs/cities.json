@@ -1,0 +1,32 @@
+{
+  "type": "words",
+  "group": "world",
+  "title": { "ru": "Города мира", "uk": "Міста світу", "en": "World cities" },
+  "items": [
+    { "text": { "ru": "Париж", "uk": "Париж", "en": "Paris" } },
+    { "text": { "ru": "Лондон", "uk": "Лондон", "en": "London" } },
+    { "text": { "ru": "Рим", "uk": "Рим", "en": "Rome" } },
+    { "text": { "ru": "Барселона", "uk": "Барселона", "en": "Barcelona" } },
+    { "text": { "ru": "Берлин", "uk": "Берлін", "en": "Berlin" } },
+    { "text": { "ru": "Прага", "uk": "Прага", "en": "Prague" } },
+    { "text": { "ru": "Вена", "uk": "Відень", "en": "Vienna" } },
+    { "text": { "ru": "Варшава", "uk": "Варшава", "en": "Warsaw" } },
+    { "text": { "ru": "Киев", "uk": "Київ", "en": "Kyiv" } },
+    { "text": { "ru": "Львов", "uk": "Львів", "en": "Lviv" } },
+    { "text": { "ru": "Одесса", "uk": "Одеса", "en": "Odesa" } },
+    { "text": { "ru": "Амстердам", "uk": "Амстердам", "en": "Amsterdam" } },
+    { "text": { "ru": "Стамбул", "uk": "Стамбул", "en": "Istanbul" } },
+    { "text": { "ru": "Афины", "uk": "Афіни", "en": "Athens" } },
+    { "text": { "ru": "Венеция", "uk": "Венеція", "en": "Venice" } },
+    { "text": { "ru": "Нью-Йорк", "uk": "Нью-Йорк", "en": "New York" } },
+    { "text": { "ru": "Лос-Анджелес", "uk": "Лос-Анджелес", "en": "Los Angeles" } },
+    { "text": { "ru": "Лас-Вегас", "uk": "Лас-Вегас", "en": "Las Vegas" } },
+    { "text": { "ru": "Токио", "uk": "Токіо", "en": "Tokyo" } },
+    { "text": { "ru": "Пекин", "uk": "Пекін", "en": "Beijing" } },
+    { "text": { "ru": "Дубай", "uk": "Дубай", "en": "Dubai" } },
+    { "text": { "ru": "Каир", "uk": "Каїр", "en": "Cairo" } },
+    { "text": { "ru": "Сидней", "uk": "Сідней", "en": "Sydney" } },
+    { "text": { "ru": "Рио-де-Жанейро", "uk": "Ріо-де-Жанейро", "en": "Rio de Janeiro" } },
+    { "text": { "ru": "Стокгольм", "uk": "Стокгольм", "en": "Stockholm" } }
+  ]
+}

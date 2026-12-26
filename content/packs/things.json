@@ -1,5 +1,6 @@
 {
   "type": "words",
+  "group": "everyday",
   "title": { "ru": "Предметы", "uk": "Речі", "en": "Things" },
   "items": [
     { "text": { "ru": "Зонт", "uk": "Парасолька", "en": "Umbrella" } },

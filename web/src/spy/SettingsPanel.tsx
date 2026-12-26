@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
+  PACK_GROUPS,
   ROUND_MINUTES_OPTIONS,
   SPY_DIFFICULTIES,
   type LocationSetInfo,
+  type PackGroup,
   type PackType,
   type RoomSettings,
   type WordSetInfo,
@@ -32,11 +34,13 @@ interface SetRow {
   id: string;
   name: string;
   size: number;
+  /** Built-in sets only. */
+  group?: PackGroup;
 }
 
 const fromLocations = (sets: LocationSetInfo[]): SetRow[] =>
-  sets.map((s) => ({ id: s.id, name: s.name, size: s.locationCount }));
-const fromWords = (sets: WordSetInfo[]): SetRow[] => sets.map((s) => ({ id: s.id, name: s.name, size: s.wordCount }));
+  sets.map((s) => ({ id: s.id, name: s.name, size: s.locationCount, group: s.group }));
+const fromWords = (sets: WordSetInfo[]): SetRow[] => sets.map((s) => ({ id: s.id, name: s.name, size: s.wordCount, group: s.group }));
 
 /** The host's own packs, from /api/packs; refreshed when they come back to this tab. */
 function useOwnPacks(enabled: boolean): { packs: (SetRow & { type: PackType })[]; failed: boolean } {
@@ -86,6 +90,9 @@ export function SettingsPanel(props: Props) {
   const chosenIds = settings[field];
   const builtIn = mode === 'words' ? fromWords(props.wordSets) : fromLocations(props.locationSets);
   const custom = mode === 'words' ? fromWords(props.customWordSets) : fromLocations(props.customSets);
+  const groups = PACK_GROUPS.map((group) => ({ group, sets: builtIn.filter((set) => set.group === group) })).filter(
+    ({ sets }) => sets.length > 0,
+  );
   const ownPacks = own.packs.filter((pack) => pack.type === mode);
 
   // What the room plays with: the server's copies, so the counts match the dealing.
@@ -107,8 +114,34 @@ export function SettingsPanel(props: Props) {
   }
 
   function toggleSet(id: string) {
-    const ids = chosenIds.includes(id) ? chosenIds.filter((x) => x !== id) : [...chosenIds, id];
+    choose(chosenIds.includes(id) ? chosenIds.filter((x) => x !== id) : [...chosenIds, id]);
+  }
+
+  /** All of these sets, or, if they are all chosen already, none of them. */
+  function toggleMany(sets: SetRow[]) {
+    const ids = sets.map((set) => set.id);
+    const others = chosenIds.filter((id) => !ids.includes(id));
+    if (!allChosen(sets)) choose([...others, ...ids]);
+    // Something has to stay chosen, or there would be nothing to deal: the first set.
+    else choose(others.length > 0 ? others : ids.slice(0, 1));
+  }
+
+  const allChosen = (sets: SetRow[]) => sets.every((set) => chosenIds.includes(set.id));
+
+  function choose(ids: string[]) {
     void run(() => onUpdate(field === 'wordSetIds' ? { wordSetIds: ids } : { locationSetIds: ids }));
+  }
+
+  /** "All" / "None" next to a heading; `about` says which sets, for screen readers. */
+  function manyButton(sets: SetRow[], about: string) {
+    const label = allChosen(sets) ? text.selectNone : text.selectAll;
+    // The only chosen set: "none" would change nothing.
+    const stuck = allChosen(sets) && chosenIds.length === 1;
+    return (
+      <button type="button" className="quiet" aria-label={`${label}: ${about}`} disabled={stuck} onClick={() => toggleMany(sets)}>
+        {label}
+      </button>
+    );
   }
 
   async function toggleOwn(id: string) {
@@ -248,10 +281,21 @@ export function SettingsPanel(props: Props) {
       </div>
 
       <div className="setting">
-        <span>
-          {text.sets[mode]} <span className="muted">· {text.total(total)}</span>
-        </span>
-        <ul className="toggle-list">{builtIn.map((set) => setRow(set, () => toggleSet(set.id)))}</ul>
+        <div className="sets-heading">
+          <span>
+            {text.sets[mode]} <span className="muted">· {text.total(total)}</span>
+          </span>
+          {manyButton(builtIn, text.sets[mode])}
+        </div>
+        {groups.map(({ group, sets }) => (
+          <section key={group} className="set-group" aria-label={text.groups[group]}>
+            <div className="sets-heading">
+              <h3>{text.groups[group]}</h3>
+              {sets.length > 1 && manyButton(sets, text.groups[group])}
+            </div>
+            <ul className="toggle-list">{sets.map((set) => setRow(set, () => toggleSet(set.id)))}</ul>
+          </section>
+        ))}
       </div>
 
       <div className="setting">

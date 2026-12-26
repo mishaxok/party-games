@@ -1,0 +1,32 @@
+{
+  "type": "words",
+  "group": "culture",
+  "title": { "ru": "Супергерои и злодеи", "uk": "Супергерої та лиходії", "en": "Superheroes and villains" },
+  "items": [
+    { "text": { "ru": "Бэтмен", "uk": "Бетмен", "en": "Batman" } },
+    { "text": { "ru": "Супермен", "uk": "Супермен", "en": "Superman" } },
+    { "text": { "ru": "Человек-паук", "uk": "Людина-павук", "en": "Spider-Man" } },
+    { "text": { "ru": "Железный человек", "uk": "Залізна людина", "en": "Iron Man" } },
+    { "text": { "ru": "Халк", "uk": "Галк", "en": "Hulk" } },
+    { "text": { "ru": "Тор", "uk": "Тор", "en": "Thor" } },
+    { "text": { "ru": "Капитан Америка", "uk": "Капітан Америка", "en": "Captain America" } },
+    { "text": { "ru": "Чудо-женщина", "uk": "Диво-жінка", "en": "Wonder Woman" } },
+    { "text": { "ru": "Чёрная вдова", "uk": "Чорна вдова", "en": "Black Widow" } },
+    { "text": { "ru": "Росомаха", "uk": "Росомаха", "en": "Wolverine" } },
+    { "text": { "ru": "Дэдпул", "uk": "Дедпул", "en": "Deadpool" } },
+    { "text": { "ru": "Флэш", "uk": "Флеш", "en": "The Flash" } },
+    { "text": { "ru": "Аквамен", "uk": "Аквамен", "en": "Aquaman" } },
+    { "text": { "ru": "Чёрная пантера", "uk": "Чорна пантера", "en": "Black Panther" } },
+    { "text": { "ru": "Доктор Стрэндж", "uk": "Доктор Стрендж", "en": "Doctor Strange" } },
+    { "text": { "ru": "Человек-муравей", "uk": "Людина-мураха", "en": "Ant-Man" } },
+    { "text": { "ru": "Женщина-кошка", "uk": "Жінка-кішка", "en": "Catwoman" } },
+    { "text": { "ru": "Робин", "uk": "Робін", "en": "Robin" } },
+    { "text": { "ru": "Джокер", "uk": "Джокер", "en": "Joker" } },
+    { "text": { "ru": "Харли Квинн", "uk": "Гарлі Квінн", "en": "Harley Quinn" } },
+    { "text": { "ru": "Танос", "uk": "Танос", "en": "Thanos" } },
+    { "text": { "ru": "Грут", "uk": "Ґрут", "en": "Groot" } },
+    { "text": { "ru": "Веном", "uk": "Веном", "en": "Venom" } },
+    { "text": { "ru": "Локи", "uk": "Локі", "en": "Loki" } },
+    { "text": { "ru": "Зелёный Фонарь", "uk": "Зелений Ліхтар", "en": "Green Lantern" } }
+  ]
+}

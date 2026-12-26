@@ -1,5 +1,6 @@
 {
   "type": "words",
+  "group": "everyday",
   "title": { "ru": "Профессии", "uk": "Професії", "en": "Jobs" },
   "items": [
     { "text": { "ru": "Врач", "uk": "Лікар", "en": "Doctor" } },

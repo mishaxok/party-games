@@ -102,6 +102,19 @@ describe('a room with three languages', () => {
     expect(shown).toMatchObject({ guess: right ? 'Хомяк' : 'Кот' });
   });
 
+  it.each([
+    ['Нью-Йорк', 'нью йорк'],
+    ['Тикток', 'тик-ток'],
+    ['Кока-Кола', 'coca cola'],
+    ['Макдоналдс', "mcdonald's"],
+    ['Грут', 'грут'],
+  ])('%s: typed as %j is right', (name, guess) => {
+    const room = playing({ mode: 'words', difficulty: 'hard' });
+    const word = catalog.wordSets.flatMap((set) => set.words).find((w) => canonical(w.text) === name)!;
+    const after = finish({ ...room, round: { ...room.round!, location: word.text } }, guess);
+    expect(after.result!.winner).toBe('spy');
+  });
+
   it('writes one location to the statistics whatever the languages', () => {
     const before = playing();
     const { location, roles, category } = before.round!;

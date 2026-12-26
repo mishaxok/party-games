@@ -322,15 +322,18 @@ export function castVote(room: Room, voterId: string, suspectId: unknown): GameO
   return { ok: true, room: resolveVotes({ ...room, round: { ...round, votes } }) };
 }
 
-/** What typed guesses are compared by. Phones type different apostrophes (Хом'як, Хом’як) or none. */
+/**
+ * What typed guesses are compared by: only the letters and digits. Apostrophes, hyphens and spaces are
+ * typed differently or not at all (Хом'як / Хомяк, Нью-Йорк / Нью Йорк, Тик-Ток / Тикток), and so is ґ.
+ */
 function guessKey(text: string): string {
-  return textKey(text).replace(/['’ʼ`´]/g, '');
+  return textKey(text).replace(/[^\p{L}\p{N}]/gu, '').replace(/ґ/g, 'г');
 }
 
 /**
  * Spy only: name the location or word. With a list on the card the guess must be one of it;
- * without one the spy types it, and it counts regardless of case, extra spaces, ё/е and
- * apostrophes. Any of the item's languages will do.
+ * without one the spy types it, and it counts regardless of case and spelling
+ * trifles (guessKey). Any of the item's languages will do.
  * Right or wrong, the round ends.
  */
 export function guessSecret(room: Room, playerId: string, guess: unknown): GameOutcome {

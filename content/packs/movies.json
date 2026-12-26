@@ -1,0 +1,32 @@
+{
+  "type": "words",
+  "group": "culture",
+  "title": { "ru": "Фильмы и мультфильмы", "uk": "Фільми та мультфільми", "en": "Films and cartoons" },
+  "items": [
+    { "text": { "ru": "Титаник", "uk": "Титанік", "en": "Titanic" } },
+    { "text": { "ru": "Гарри Поттер", "uk": "Гаррі Поттер", "en": "Harry Potter" } },
+    { "text": { "ru": "Звёздные войны", "uk": "Зоряні війни", "en": "Star Wars" } },
+    { "text": { "ru": "Властелин колец", "uk": "Володар перснів", "en": "The Lord of the Rings" } },
+    { "text": { "ru": "Матрица", "uk": "Матриця", "en": "The Matrix" } },
+    { "text": { "ru": "Шрек", "uk": "Шрек", "en": "Shrek" } },
+    { "text": { "ru": "Король Лев", "uk": "Король Лев", "en": "The Lion King" } },
+    { "text": { "ru": "Холодное сердце", "uk": "Крижане серце", "en": "Frozen" } },
+    { "text": { "ru": "История игрушек", "uk": "Історія іграшок", "en": "Toy Story" } },
+    { "text": { "ru": "В поисках Немо", "uk": "У пошуках Немо", "en": "Finding Nemo" } },
+    { "text": { "ru": "Один дома", "uk": "Сам удома", "en": "Home Alone" } },
+    { "text": { "ru": "Пираты Карибского моря", "uk": "Пірати Карибського моря", "en": "Pirates of the Caribbean" } },
+    { "text": { "ru": "Аватар", "uk": "Аватар", "en": "Avatar" } },
+    { "text": { "ru": "Терминатор", "uk": "Термінатор", "en": "The Terminator" } },
+    { "text": { "ru": "Назад в будущее", "uk": "Назад у майбутнє", "en": "Back to the Future" } },
+    { "text": { "ru": "Парк Юрского периода", "uk": "Парк Юрського періоду", "en": "Jurassic Park" } },
+    { "text": { "ru": "Ледниковый период", "uk": "Льодовиковий період", "en": "Ice Age" } },
+    { "text": { "ru": "Мадагаскар", "uk": "Мадагаскар", "en": "Madagascar" } },
+    { "text": { "ru": "Кунг-фу Панда", "uk": "Кунг-фу Панда", "en": "Kung Fu Panda" } },
+    { "text": { "ru": "Тачки", "uk": "Тачки", "en": "Cars" } },
+    { "text": { "ru": "Рататуй", "uk": "Рататуй", "en": "Ratatouille" } },
+    { "text": { "ru": "Том и Джерри", "uk": "Том і Джеррі", "en": "Tom and Jerry" } },
+    { "text": { "ru": "Симпсоны", "uk": "Сімпсони", "en": "The Simpsons" } },
+    { "text": { "ru": "Губка Боб", "uk": "Губка Боб", "en": "SpongeBob" } },
+    { "text": { "ru": "Челюсти", "uk": "Щелепи", "en": "Jaws" } }
+  ]
+}

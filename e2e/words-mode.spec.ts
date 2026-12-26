@@ -2,6 +2,11 @@ import { expect } from '@playwright/test';
 import { openPhone, peekCard, test, typeName, type SeenCard } from './phones';
 
 // Words mode: civilians share a word, the spy knows only its category and types a guess.
+const WORD_PACKS = [
+  'Животные', 'Еда', 'Профессии', 'Предметы', 'Транспорт', 'Страны', 'Города мира',
+  'Виды спорта', 'Фильмы и мультфильмы', 'Супергерои и злодеи', 'Музыка', 'Бренды',
+];
+
 test('a round of words: the spy reads the category and types the word', async ({ browser }) => {
   const phones = await Promise.all(['Миша', 'Аня', 'Олег'].map((name) => openPhone(browser, name)));
   const host = phones[0]!;
@@ -18,13 +23,13 @@ test('a round of words: the spy reads the category and types the word', async ({
     await expect(guest.page.getByText('Настройки выбирает хост')).toBeVisible();
   }
 
-  // The host switches to words: built-in word packs, all chosen (4 × 25).
+  // The host switches to words: built-in word packs, all chosen (12 × 25).
   await host.page.getByRole('radiogroup', { name: 'Режим' }).getByRole('radio', { name: 'Слова' }).click();
   await expect(host.page.getByText('Паки слов')).toBeVisible();
-  await expect(host.page.getByText('всего 100')).toBeVisible();
+  await expect(host.page.getByText('всего 300')).toBeVisible();
   for (const guest of guests) {
     await expect(guest.page.getByText('Режим: Слова')).toBeVisible();
-    await expect(guest.page.getByText('(100)')).toBeVisible();
+    await expect(guest.page.getByText('(300)')).toBeVisible();
   }
 
   await host.page.getByRole('button', { name: 'Начать раунд' }).click();
@@ -39,7 +44,7 @@ test('a round of words: the spy reads the category and types the word', async ({
   const word = civilians[0]!.location;
   expect(civilians.map((c) => c.location)).toEqual([word, word]);
   expect(civilians.every((c) => c.role === '')).toBe(true); // no roles with words
-  expect(['Животные', 'Еда', 'Профессии', 'Предметы']).toContain(spyCard.category);
+  expect(WORD_PACKS).toContain(spyCard.category);
 
   // The word never reaches the spy's phone before the results.
   for (const frame of spy.frames) expect(frame).not.toContain(word);

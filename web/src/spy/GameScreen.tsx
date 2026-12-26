@@ -16,6 +16,9 @@ interface Props {
   onLeave: () => void;
 }
 
+/** A list of this many fits on a phone; a longer one is scrolled (RevealCard). */
+const FITS_ON_SCREEN = 40;
+
 export function CardFace({ card }: { card: Card }) {
   const t = useT();
   if (card.isSpy) {
@@ -33,6 +36,7 @@ export function CardFace({ card }: { card: Card }) {
         {card.choices !== null ? (
           <>
             <p className="muted">{t.card.choices[card.mode]}</p>
+            {card.choices.length > FITS_ON_SCREEN && <p className="muted">{t.card.scroll} 👆</p>}
             <ul className="location-grid">
               {card.choices.map((name) => (
                 <li key={name}>{name}</li>

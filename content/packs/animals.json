@@ -1,5 +1,6 @@
 {
   "type": "words",
+  "group": "everyday",
   "title": { "ru": "Животные", "uk": "Тварини", "en": "Animals" },
   "items": [
     { "text": { "ru": "Кот", "uk": "Кіт", "en": "Cat" } },

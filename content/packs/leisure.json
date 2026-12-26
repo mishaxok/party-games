@@ -1,5 +1,6 @@
 {
   "type": "locations",
+  "group": "everyday",
   "title": { "ru": "Отдых", "uk": "Відпочинок", "en": "Leisure" },
   "items": [
     {

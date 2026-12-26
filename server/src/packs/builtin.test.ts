@@ -13,18 +13,22 @@ describe('content/packs (the built-in packs)', () => {
   const packs = builtins.map((pack) => pack.ru);
   const everyLanguage = builtins.flatMap((pack) => PACK_LANGS.map((lang) => ({ ...pack[lang], lang })));
 
-  it('are four location and four word packs, in file name order, read-only', () => {
-    expect(packs.map((p) => [p.id, p.title, p.type, p.items.length])).toEqual([
-      ['animals', 'Животные', 'words', 25],
-      ['city', 'Город', 'locations', 10],
-      ['food', 'Еда', 'words', 25],
-      ['jobs', 'Профессии', 'words', 25],
-      ['leisure', 'Отдых', 'locations', 10],
-      ['things', 'Предметы', 'words', 25],
-      ['unusual', 'Необычное', 'locations', 10],
-      ['work', 'Работа', 'locations', 10],
+  it('are 8 location packs of 10 and 12 word packs of 25, in file name order, read-only', () => {
+    const ids = (type: string) => packs.filter((p) => p.type === type).map((p) => p.id);
+    expect(ids('locations')).toEqual(['city', 'fantasy', 'leisure', 'sport', 'study', 'travel', 'unusual', 'work']);
+    expect(ids('words')).toEqual([
+      'animals', 'brands', 'cities', 'countries', 'food', 'jobs',
+      'movies', 'music', 'sports', 'superheroes', 'things', 'transport',
     ]);
+    for (const pack of packs) expect(pack.items.length, pack.id).toBe(pack.type === 'locations' ? 10 : 25);
     expect(packs.every((p) => p.builtIn && p.createdAt === null)).toBe(true);
+  });
+
+  // The spy's list of 40 locations fits on a phone; the host adds more on purpose.
+  it('give a new room 40 locations and every word', () => {
+    const on = builtins.filter((p) => !p.offByDefault).map((p) => p.ru);
+    expect(on.filter((p) => p.type === 'locations').map((p) => p.id)).toEqual(['city', 'leisure', 'unusual', 'work']);
+    expect(on.filter((p) => p.type === 'words')).toHaveLength(12);
   });
 
   it('have every title, location, role and word in all three languages', () => {
@@ -79,7 +83,7 @@ describe('loadBuiltinPacks', () => {
   }
   const all = <T>(value: T) => ({ ru: value, uk: value, en: value });
   const words = (title: string) =>
-    JSON.stringify({ type: 'words', title: all(title), items: ['а', 'б', 'в', 'г', 'д'].map((t) => ({ text: all(t) })) });
+    JSON.stringify({ type: 'words', group: 'world', title: all(title), items: ['а', 'б', 'в', 'г', 'д'].map((t) => ({ text: all(t) })) });
 
   it('takes the id from the file name and ignores other files', () => {
     const packs = loadBuiltinPacks(folderWith({ 'b.json': words('Б'), 'a.json': words('А'), 'README.md': '#' }));
@@ -95,12 +99,14 @@ describe('loadBuiltinPacks', () => {
       /short\.json: ru: title: TOO_LONG/,
     );
     expect(() => loadBuiltinPacks(folderWith({ 'Big Name.json': words('А') }))).toThrow(/file name/);
+    const noGroup = words('А').replace('world', 'moon');
+    expect(() => loadBuiltinPacks(folderWith({ 'a.json': noGroup }))).toThrow(/a\.json: group: must be one of/);
     expect(() => loadBuiltinPacks(folderWith({}))).toThrow(/No built-in packs/);
   });
 
   it('stops the server on a missing translation or a different number of roles', () => {
     const items = ['а', 'б', 'в', 'г', 'д'].map((t) => ({ text: all(t), roles: all(['1', '2']) }));
-    const pack = { type: 'locations', title: all('А'), items };
+    const pack = { type: 'locations', group: 'world', title: all('А'), items };
     const withFirst = (first: object) => JSON.stringify({ ...pack, items: [first, ...items.slice(1)] });
     expect(() => loadBuiltinPacks(folderWith({ 'ok.json': JSON.stringify(pack) }))).not.toThrow();
     expect(() =>

@@ -1,7 +1,7 @@
 // What the "Spy" plays with, made from packs (server/src/packs): location packs become location
 // sets, word packs become word sets.
 // The built-in ones are translated (LocalText), players' own packs stay as they are written.
-import type { LocationSetInfo, Pack, PackLang, SpyMode, WordSetInfo } from '@party/shared';
+import type { LocationSetInfo, Pack, PackGroup, PackLang, SpyMode, WordSetInfo } from '@party/shared';
 import { canonical, localText, textIn, type LocalText, type Translated } from '../localText.js';
 
 export interface Location {
@@ -11,7 +11,13 @@ export interface Location {
   category: LocalText;
 }
 
-export interface LocationSet {
+/** Only built-in sets have these; players' own packs are listed apart and chosen when added. */
+interface BuiltinTraits {
+  group?: PackGroup;
+  offByDefault?: boolean;
+}
+
+export interface LocationSet extends BuiltinTraits {
   id: string;
   name: LocalText;
   locations: Location[];
@@ -23,7 +29,7 @@ export interface Word {
   category: LocalText;
 }
 
-export interface WordSet {
+export interface WordSet extends BuiltinTraits {
   id: string;
   name: LocalText;
   words: Word[];
@@ -89,13 +95,15 @@ function merge(ru: LocalText, uk: LocalText, en: LocalText): LocalText {
 }
 
 /** Every built-in pack becomes a set of its kind. The Spy needs at least one location set. */
-export function spyCatalog(packs: readonly Translated<Pack>[]): SpyCatalog {
+export function spyCatalog(packs: readonly (Translated<Pack> & BuiltinTraits)[]): SpyCatalog {
   const catalog: SpyCatalog = { sets: [], wordSets: [] };
-  for (const { ru, uk, en } of packs) {
+  for (const { ru, uk, en, group, offByDefault } of packs) {
     if (ru.type === 'locations' && uk.type === 'locations' && en.type === 'locations') {
-      catalog.sets.push(translatedLocationSet({ ru: toLocationSet(ru), uk: toLocationSet(uk), en: toLocationSet(en) }));
+      const set = translatedLocationSet({ ru: toLocationSet(ru), uk: toLocationSet(uk), en: toLocationSet(en) });
+      catalog.sets.push({ ...set, group, offByDefault });
     } else if (ru.type === 'words' && uk.type === 'words' && en.type === 'words') {
-      catalog.wordSets.push(translatedWordSet({ ru: toWordSet(ru), uk: toWordSet(uk), en: toWordSet(en) }));
+      const set = translatedWordSet({ ru: toWordSet(ru), uk: toWordSet(uk), en: toWordSet(en) });
+      catalog.wordSets.push({ ...set, group, offByDefault });
     }
   }
   if (catalog.sets.length === 0) throw new Error('No location packs: the Spy has nothing to play');
@@ -104,12 +112,12 @@ export function spyCatalog(packs: readonly Translated<Pack>[]): SpyCatalog {
 
 /** What clients may know about the sets: names (in the player's language) and sizes, no roles. */
 export function toLocationSetInfo(sets: readonly LocationSet[], lang: PackLang): LocationSetInfo[] {
-  return sets.map((set) => ({ id: set.id, name: textIn(set.name, lang), locationCount: set.locations.length }));
+  return sets.map((set) => ({ id: set.id, name: textIn(set.name, lang), locationCount: set.locations.length, group: set.group }));
 }
 
 /** What clients may know about word sets: names and sizes, no words. */
 export function toWordSetInfo(sets: readonly WordSet[], lang: PackLang): WordSetInfo[] {
-  return sets.map((set) => ({ id: set.id, name: textIn(set.name, lang), wordCount: set.words.length }));
+  return sets.map((set) => ({ id: set.id, name: textIn(set.name, lang), wordCount: set.words.length, group: set.group }));
 }
 
 /** Turns an item as the statistics keep it (canonical) into the reader's language. */

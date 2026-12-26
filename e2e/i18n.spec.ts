@@ -30,7 +30,7 @@ test('every player reads their own language in the same room', async ({ browser 
   await expect(de!.getByText('Игроки (3/10)')).toBeVisible();
 
   // The built-in sets are translated, and follow a language changed in the room.
-  await expect(en!.getByText('Unusual')).toBeVisible();
+  await expect(en!.getByText('Unusual', { exact: true })).toBeVisible();
   await expect(uk!.getByText('Незвичне')).toBeVisible();
   await expect(de!.getByText('Необычное')).toBeVisible();
   await uk!.getByRole('button', { name: 'Налаштування сайту' }).click();

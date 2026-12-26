@@ -244,6 +244,24 @@ button:disabled {
   font-weight: 600;
 }
 
+.sets-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sets-heading button.quiet {
+  flex: none;
+  align-self: center;
+}
+
+.set-group h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  opacity: 0.7;
+}
+
 .toggle-list {
   margin: 0;
   padding: 0;
@@ -303,8 +321,8 @@ button:disabled {
   );
 }
 
-/* While held, the card takes the whole screen: the spy's list of 40
-   locations must fit without scrolling (the finger is busy holding). */
+/* While held, the card takes the whole screen. The spy's list of 40 locations fits without
+   scrolling; a longer one is scrolled by the holding finger (RevealCard.tsx). */
 .reveal-card.revealed {
   position: fixed;
   inset: 0;
@@ -313,6 +331,7 @@ button:disabled {
   border-radius: 0;
   padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
   overflow: hidden;
+  justify-content: safe center; /* content taller than the screen starts at its top */
   background: var(--bg);
 }
 
