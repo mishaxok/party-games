@@ -40,7 +40,7 @@ export function HomeScreen({ initialCode, busy, error, onCreate, onJoin }: Props
           autoComplete="nickname"
           autoCapitalize="words"
           enterKeyHint="next"
-          placeholder="Например, Миша"
+          placeholder="Имя или прозвище"
         />
       </label>
 
