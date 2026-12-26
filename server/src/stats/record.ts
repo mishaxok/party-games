@@ -1,6 +1,7 @@
 // What a company's finished round leaves in the statistics (SPEC 4 "Что записываем"):
 // a plain object built from two states of the room. No database here, so it is easy to test.
 import type { RoundOutcome, SpyDifficulty, SpyMode, Winner } from '@party/shared';
+import { canonical, type LocalText } from '../localText.js';
 import { phaseOf, type Room } from '../spy/rooms.js';
 
 /** One round, by player names (a company's player is a name: stats/players.ts). */
@@ -9,7 +10,7 @@ export interface RoundRecord {
   mode: SpyMode;
   difficulty: SpyDifficulty;
   online: boolean;
-  /** The location, or the word. */
+  /** The location, or the word: always its canonical (Russian) name, so each is counted once. */
   item: string;
   category: string;
   spyName: string;
@@ -41,15 +42,15 @@ export function roundRecord(before: Room, after: Room, endedAt: number): RoundRe
   const { result } = after;
   // Everyone dealt in has a name here, even if they left before the end.
   const nameOf = (id: string) => round.names[id] ?? '?';
-  const guess = result.outcome.kind === 'spy-guessed' || result.outcome.kind === 'spy-missed' ? result.outcome.guess : null;
+  const guess = result.outcome.kind === 'spy-guessed' || result.outcome.kind === 'spy-missed' ? canonical(result.outcome.guess) : null;
 
   return {
     companyCode: after.code,
     mode: round.mode,
     difficulty: round.difficulty,
     online: round.online,
-    item: round.location,
-    category: round.category,
+    item: canonical(round.location),
+    category: canonical(round.category),
     spyName: nameOf(round.spyId),
     startedAt: new Date(round.startedAt).toISOString(),
     endedAt: new Date(endedAt).toISOString(),
@@ -58,7 +59,7 @@ export function roundRecord(before: Room, after: Room, endedAt: number): RoundRe
     outcome: result.outcome.kind,
     spyGuess: guess,
     packs: round.packs.map((pack) => ({ ...pack })),
-    players: after.players.map((p) => ({ name: p.name, role: round.roles[p.id] ?? null })),
+    players: after.players.map((p) => ({ name: p.name, role: canonicalOrNull(round.roles[p.id]) })),
     // From the results, not from `before`: the vote that ended the round is only there.
     votes: result.votes.flatMap(({ voterName, suspectName }) => (suspectName ? [{ voterName, suspectName }] : [])),
     turns: round.turns.map((turn) => ({
@@ -67,4 +68,8 @@ export function roundRecord(before: Room, after: Room, endedAt: number): RoundRe
       atMs: Math.max(0, turn.at - round.startedAt),
     })),
   };
+}
+
+function canonicalOrNull(text: LocalText | undefined): string | null {
+  return text === undefined ? null : canonical(text);
 }

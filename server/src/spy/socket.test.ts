@@ -71,6 +71,48 @@ describe('spy rooms over Socket.IO', () => {
     expect(joined.room.players.map((p) => p.isHost)).toEqual([true, false]);
   });
 
+  it('names the built-in sets in the language of each player, also after changing it', async () => {
+    const text = (ru: string, uk: string, en: string) => ({ ru, uk, en });
+    const translated = {
+      sets: [
+        {
+          id: 'sea',
+          name: text('Море', 'Море', 'Sea'),
+          locations: [{ name: text('Маяк', 'Маяк', 'Lighthouse'), roles: ['R1'], category: text('Море', 'Море', 'Sea') }],
+        },
+      ],
+      wordSets: [{ id: 'food', name: text('Еда', 'Їжа', 'Food'), words: [] }],
+    };
+    const other = createApp({ db: openDatabase(':memory:'), spyCatalog: translated });
+    await new Promise<void>((resolve) => other.httpServer.listen(0, resolve));
+    url = `http://localhost:${(other.httpServer.address() as AddressInfo).port}/spy`;
+    try {
+      const host = newClient();
+      const created = await host.emitWithAck('room:create', { name: 'Ann', lang: 'en' });
+      if (!created.ok) throw new Error(created.error);
+      expect([created.locationSets[0]!.name, created.wordSets[0]!.name]).toEqual(['Sea', 'Food']);
+
+      // No language (a page opened before the update) or nonsense: Russian.
+      const guest = newClient();
+      const joined = await guest.emitWithAck('room:join', { code: created.room.code, name: 'Bob', lang: 'xx' as 'en' });
+      if (!joined.ok) throw new Error(joined.error);
+      expect(joined.wordSets[0]!.name).toBe('Еда');
+
+      const changed = await guest.emitWithAck('player:setLang', { lang: 'uk' });
+      expect(changed).toMatchObject({ ok: true, wordSets: [{ id: 'food', name: 'Їжа' }] });
+
+      // Coming back brings the language too.
+      const { playerId, sessionToken } = joined;
+      const back = await newClient().emitWithAck('room:resume', { code: created.room.code, playerId, sessionToken, lang: 'en' });
+      expect(back).toMatchObject({ ok: true, wordSets: [{ name: 'Food' }] });
+
+      expect(await newClient().emitWithAck('player:setLang', { lang: 'uk' })).toEqual({ ok: false, error: 'NOT_IN_ROOM' });
+    } finally {
+      clients.splice(0).forEach((c) => c.disconnect());
+      await other.io.close();
+    }
+  });
+
   it('reports a missing room', async () => {
     const result = await newClient().emitWithAck('room:join', { code: 'ZZZZ', name: 'Bob' });
     expect(result).toEqual({ ok: false, error: 'ROOM_NOT_FOUND' });

@@ -1,5 +1,6 @@
 // Statistics of a company (SPEC 4 "Страница статистики"): what the server counts with SQL
 // (server/src/stats/queries.ts, explained in docs/STATS-SQL.md) and the page shows.
+import type { PackLang } from './packLimits.js';
 import type { SpyMode } from './spy.js';
 
 /**
@@ -26,9 +27,9 @@ export interface CompanyStats {
   asked: { name: string; timesAsked: number; share: number }[];
 }
 
-/** GET: the statistics of the company with this code (anyone who knows the code may see them). */
-export function companyStatsPath(code: string): string {
-  return `/api/companies/${encodeURIComponent(code)}/stats`;
+/** GET: the statistics of the company with this code (anyone who knows the code may see them). `lang`: for the built-in items. */
+export function companyStatsPath(code: string, lang?: PackLang): string {
+  return `/api/companies/${encodeURIComponent(code)}/stats${lang ? `?lang=${lang}` : ''}`;
 }
 
 export interface CompanyStatsResponse {

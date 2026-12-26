@@ -48,13 +48,14 @@ if (version > MIGRATIONS.length) {
 }
 
 // Built-in packs are checked here too: a broken file stops the server before it serves anyone.
-const packs = createPackStore(db, loadBuiltinPacks(`${CONTENT_DIR}/packs`));
-log.info({ builtIn: packs.builtIn().length }, 'packs ready');
+const builtinPacks = loadBuiltinPacks(`${CONTENT_DIR}/packs`);
+const packs = createPackStore(db, builtinPacks.map((pack) => pack.ru));
+log.info({ builtIn: builtinPacks.length }, 'packs ready');
 
 const { httpServer, io, spy, metrics } = createApp({
   db,
   packs,
-  spyCatalog: spyCatalog(packs.builtIn()),
+  spyCatalog: spyCatalog(builtinPacks),
   staticDir: STATIC_DIR,
   log,
 });

@@ -1,41 +1,48 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { companyStatsPath, type CompanyStatsResponse } from '@party/shared';
+import { companyStatsPath, MIN_SAMPLE, type CompanyStatsResponse } from '@party/shared';
 import { createApp } from '../app.js';
 import { createCompanyStore } from '../companies/store.js';
 import { openDatabase } from '../db/database.js';
 import { newOwnerToken } from '../owner.js';
 import { testCatalog } from '../spy/catalog.fixture.js';
-import { createStatsStore } from './store.js';
+import type { RoundRecord } from './record.js';
+import { createStatsStore, type StatsStore } from './store.js';
+
+const round: RoundRecord = {
+  companyCode: 'ABCD',
+  mode: 'locations',
+  difficulty: 'normal',
+  online: false,
+  item: 'Вокзал',
+  category: 'Город',
+  spyName: 'Олег',
+  startedAt: '2026-12-22T20:00:00.000Z',
+  endedAt: '2026-12-22T20:06:00.000Z',
+  durationMs: 360_000,
+  winner: 'civilians',
+  outcome: 'spy-caught',
+  spyGuess: null,
+  packs: [{ id: 'city', title: 'Город' }],
+  players: ['Миша', 'Аня', 'Олег'].map((name) => ({ name, role: null })),
+  votes: [{ voterName: 'Миша', suspectName: 'Олег' }],
+  turns: [{ askerName: 'Миша', targetName: 'Аня', atMs: 1000 }],
+};
 
 describe('GET /api/companies/:code/stats', () => {
   let app: ReturnType<typeof createApp>;
   let base: string;
+  let stats: StatsStore;
 
   beforeEach(async () => {
     const db = openDatabase(':memory:');
     createCompanyStore(db).create(newOwnerToken(), 'ABCD', 'Пятничные');
     createCompanyStore(db).create(newOwnerToken(), 'EMPT', 'Новенькие');
-    createStatsStore(db).saveRound({
-      companyCode: 'ABCD',
-      mode: 'locations',
-      difficulty: 'normal',
-      online: false,
-      item: 'Вокзал',
-      category: 'Город',
-      spyName: 'Олег',
-      startedAt: '2026-12-22T20:00:00.000Z',
-      endedAt: '2026-12-22T20:06:00.000Z',
-      durationMs: 360_000,
-      winner: 'civilians',
-      outcome: 'spy-caught',
-      spyGuess: null,
-      packs: [{ id: 'city', title: 'Город' }],
-      players: ['Миша', 'Аня', 'Олег'].map((name) => ({ name, role: null })),
-      votes: [{ voterName: 'Миша', suspectName: 'Олег' }],
-      turns: [{ askerName: 'Миша', targetName: 'Аня', atMs: 1000 }],
-    });
-    app = createApp({ db, spyCatalog: testCatalog });
+    stats = createStatsStore(db);
+    stats.saveRound(round);
+    const station = { ru: 'Вокзал', uk: 'Вокзал', en: 'Railway station' };
+    const sets = [{ id: 'city', name: 'Город', locations: [{ name: station, roles: ['R1'], category: 'Город' }] }];
+    app = createApp({ db, spyCatalog: { ...testCatalog, sets } });
     await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
     base = `http://localhost:${(app.httpServer.address() as AddressInfo).port}`;
   });
@@ -52,6 +59,15 @@ describe('GET /api/companies/:code/stats', () => {
     expect(body.company).toEqual({ code: 'ABCD', name: 'Пятничные' });
     expect(body.stats).toMatchObject({ rounds: 1, spyWins: 0, spyWinRate: 0 });
     expect(body.stats.asked).toEqual([{ name: 'Аня', timesAsked: 1, share: 1 }]);
+  });
+
+  it('names the built-in locations and words in the language asked for', async () => {
+    // Rankings start from MIN_SAMPLE rounds of an item.
+    for (let i = 1; i < MIN_SAMPLE; i++) stats.saveRound(round);
+    const items = async (path: string) => ((await (await fetch(base + path)).json()) as CompanyStatsResponse).stats.items;
+    expect(await items(companyStatsPath('ABCD', 'en'))).toMatchObject([{ item: 'Railway station', rounds: 3 }]);
+    expect(await items(companyStatsPath('ABCD'))).toMatchObject([{ item: 'Вокзал' }]);
+    expect(await items(`${companyStatsPath('ABCD')}?lang=xx`)).toMatchObject([{ item: 'Вокзал' }]);
   });
 
   it('a company without rounds: zeros, for the empty page', async () => {

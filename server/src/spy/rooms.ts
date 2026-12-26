@@ -8,10 +8,12 @@ import {
   ROOM_CODE_LENGTH,
   type Card,
   type FeedEntry,
+  type PackLang,
   type DeleteCompanyErrorCode,
   type PinErrorCode,
   type RoomErrorCode,
   type RoomPhase,
+  type RoundOutcome,
   type RoundResult,
   type RoomSettings,
   type RoomView,
@@ -19,6 +21,7 @@ import {
   type SpyMode,
   spyHint,
 } from '@party/shared';
+import { textIn, type LocalText } from '../localText.js';
 import { CODE_ALPHABET, generateCode, normalizeCode } from '../codes.js';
 import { toLocationSetInfo, toWordSetInfo, type LocationSet, type SpyCatalog, type WordSet } from './content.js';
 
@@ -30,10 +33,12 @@ export interface Player {
   token: string;
   /** False while the phone is offline; the place is kept for RECONNECT_GRACE_MS. */
   connected: boolean;
+  /** The language this player reads: their copy of the room comes in it. */
+  lang: PackLang;
 }
 
-export function newPlayer(id: string, name: string, token: string): Player {
-  return { id, name, token, connected: true };
+export function newPlayer(id: string, name: string, token: string, lang: PackLang = 'ru'): Player {
+  return { id, name, token, connected: true, lang };
 }
 
 /** The player, if `token` proves it is really them. */
@@ -46,6 +51,10 @@ export function setConnected(room: Room, playerId: string, connected: boolean): 
     ...room,
     players: room.players.map((p) => (p.id === playerId ? { ...p, connected } : p)),
   };
+}
+
+export function setLang(room: Room, playerId: string, lang: PackLang): Room {
+  return { ...room, players: room.players.map((p) => (p.id === playerId ? { ...p, lang } : p)) };
 }
 
 /** One question: who asked whom, and when (server time, ms). Kept for the statistics (stage 7). */
@@ -80,9 +89,9 @@ export interface Round {
   mode: SpyMode;
   difficulty: SpyDifficulty;
   /** The location, or the word in words mode. */
-  location: string;
+  location: LocalText;
   /** Its category (`## category` or the pack's title): the spy sees it if spyHint says so. */
-  category: string;
+  category: LocalText;
   spyId: string;
   /**
    * Everyone dealt in, by player id: names stay known for the statistics even after a player
@@ -92,12 +101,18 @@ export interface Round {
   /** The packs the round was dealt from (id and title), for the statistics. */
   packs: { id: string; title: string }[];
   /** Role of every non-spy player, by player id (none in words mode). */
-  roles: Record<string, string>;
-  /** Every location (or word) of the chosen sets, alphabetical: the spy's list, if spyHint shows it. */
-  choices: string[];
+  roles: Record<string, LocalText>;
+  /** Every location (or word) of the chosen sets, each once: the spy's list, if spyHint shows it. */
+  choices: LocalText[];
   /** voter id -> suspect id. */
   votes: Record<string, string>;
 }
+
+/** Results before they are put into a player's language. */
+export type StoredResult = Omit<RoundResult, 'location' | 'outcome'> & {
+  location: LocalText;
+  outcome: Exclude<RoundOutcome, { guess: string }> | { kind: 'spy-guessed' | 'spy-missed'; guess: LocalText };
+};
 
 export interface Room {
   code: string;
@@ -108,7 +123,7 @@ export interface Room {
   /** Set while a round is being played. */
   round: Round | null;
   /** Set on the results screen (then `round` is null). */
-  result: RoundResult | null;
+  result: StoredResult | null;
   roundNumber: number;
   /** The host's own packs brought into this room: copies, so later edits of a pack don't reach it. */
   customSets: LocationSet[];
@@ -295,24 +310,41 @@ export function phaseOf(room: Room): RoomPhase {
 export function cardFor(room: Room, playerId: string): Card | null {
   const { round } = room;
   if (!round) return null;
-  if (!room.players.some((p) => p.id === playerId)) return null;
+  const lang = room.players.find((p) => p.id === playerId)?.lang;
+  if (!lang) return null;
   if (round.spyId === playerId) {
     const hint = spyHint(round.mode, round.difficulty);
     return {
       isSpy: true,
       mode: round.mode,
-      category: hint.category ? round.category : null,
-      choices: hint.list ? [...round.choices] : null,
+      category: hint.category ? textIn(round.category, lang) : null,
+      choices: hint.list ? choicesIn(round.choices, lang) : null,
     };
   }
   const isSpy = false;
-  if (round.mode === 'words') return { isSpy, mode: 'words', word: round.location };
+  if (round.mode === 'words') return { isSpy, mode: 'words', word: textIn(round.location, lang) };
   const role = round.roles[playerId];
-  return role === undefined ? null : { isSpy, mode: 'locations', location: round.location, role };
+  if (role === undefined) return null;
+  return { isSpy, mode: 'locations', location: textIn(round.location, lang), role: textIn(role, lang) };
 }
 
-/** The room as `viewerId` may see it: everything public plus their own card. */
+/** The spy's list: every name once, alphabetical in the player's language. */
+function choicesIn(choices: readonly LocalText[], lang: PackLang): string[] {
+  return [...new Set(choices.map((text) => textIn(text, lang)))].sort((a, b) => a.localeCompare(b, lang));
+}
+
+function resultIn(result: StoredResult, lang: PackLang): RoundResult {
+  const { outcome } = result;
+  return structuredClone({
+    ...result,
+    location: textIn(result.location, lang),
+    outcome: 'guess' in outcome ? { ...outcome, guess: textIn(outcome.guess, lang) } : outcome,
+  });
+}
+
+/** The room as `viewerId` may see it, in their language: everything public plus their own card. */
 export function toRoomView(room: Room, viewerId: string): RoomView {
+  const lang = room.players.find((p) => p.id === viewerId)?.lang ?? 'ru';
   return {
     code: room.code,
     // Explicit fields only: the token must never leave the server.
@@ -343,11 +375,11 @@ export function toRoomView(room: Room, viewerId: string): RoomView {
           votesNeeded: votesNeeded(room.players.length),
         }
       : null,
-    result: room.result ? structuredClone(room.result) : null,
+    result: room.result ? resultIn(room.result, lang) : null,
     card: cardFor(room, viewerId),
     // Names and sizes only: the locations, roles and words stay on the server.
-    customSets: toLocationSetInfo(room.customSets),
-    customWordSets: toWordSetInfo(room.customWordSets),
+    customSets: toLocationSetInfo(room.customSets, lang),
+    customWordSets: toWordSetInfo(room.customWordSets, lang),
     // The name only: the owner's token hash stays on the server.
     company: room.company ? { name: room.company.name, isOwner: room.ownerId === viewerId } : null,
   };

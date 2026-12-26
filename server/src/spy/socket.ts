@@ -11,6 +11,7 @@ import {
   RECONNECT_GRACE_MS,
   SPY_NAMESPACE,
   type EnterRoomResult,
+  type PackLang,
   type SpyClientToServerEvents,
   type SpyServerToClientEvents,
 } from '@party/shared';
@@ -28,10 +29,12 @@ import {
   removePlayer,
   unpinRoom,
   setConnected,
+  setLang,
   toRoomView,
   type Room,
 } from './rooms.js';
 import type { CompanyStore } from '../companies/store.js';
+import { parseLang } from '../localText.js';
 import { silentLogger, type Logger } from '../logger.js';
 import type { Metrics } from '../metrics.js';
 import { hashOwnerToken, isOwnerToken, newOwnerToken } from '../owner.js';
@@ -110,8 +113,6 @@ export function registerSpy(
   const graceMs = options.reconnectGraceMs ?? RECONNECT_GRACE_MS;
   const log = (options.log ?? silentLogger).child({ game: 'spy' });
   const rooms = new Map<string, Room>();
-  const locationSets = toLocationSetInfo(catalog.sets);
-  const wordSets = toWordSetInfo(catalog.wordSets);
   /** player id -> the connection that currently plays for them. */
   const activeSocket = new Map<string, SpySocket>();
   /** player id -> pending removal of a player who went offline. */
@@ -119,7 +120,7 @@ export function registerSpy(
 
   /**
    * Sends the room to everyone in it. Each player gets a personal copy with
-   * only their own card, so secrets never reach the wrong phone.
+   * only their own card, in their language, so secrets never reach the wrong phone.
    */
   function broadcast(room: Room): void {
     for (const player of room.players) {
@@ -250,6 +251,11 @@ export function registerSpy(
     if (left) removeFromRoom(left.roomCode, left.playerId);
   }
 
+  /** The built-in sets as a player reads them. */
+  function builtInSets(lang: PackLang) {
+    return { locationSets: toLocationSetInfo(catalog.sets, lang), wordSets: toWordSetInfo(catalog.wordSets, lang) };
+  }
+
   function entered(room: Room, playerId: string): EnterRoomResult {
     const player = room.players.find((p) => p.id === playerId)!;
     return {
@@ -257,8 +263,7 @@ export function registerSpy(
       playerId,
       sessionToken: player.token,
       room: toRoomView(room, playerId),
-      locationSets,
-      wordSets,
+      ...builtInSets(player.lang),
     };
   }
 
@@ -266,11 +271,16 @@ export function registerSpy(
    * A new player comes into the room with this code: joins it, or, if nobody is in a company's
    * room, opens it again with its saved settings (and its owner's packs among them); whoever comes
    * first is the host until the owner comes. For room:join, and for room:resume when the place is gone.
-   * The name and code are already checked; the owner token is whatever the client sent.
+   * The name and code are already checked; the language and the owner token are whatever the client sent.
    */
-  function enterRoom(socket: SpySocket, code: string, name: string, ownerToken: unknown): EnterRoomResult {
+  function enterRoom(
+    socket: SpySocket,
+    code: string,
+    name: string,
+    { lang, ownerToken }: { lang?: unknown; ownerToken?: unknown },
+  ): EnterRoomResult {
     leave(socket);
-    const player = newPlayer(randomUUID(), name, randomUUID());
+    const player = newPlayer(randomUUID(), name, randomUUID(), parseLang(lang));
     const room = rooms.get(code);
     if (!room) {
       const company = companies.get(code);
@@ -322,7 +332,7 @@ export function registerSpy(
       if (!name) return ack({ ok: false, error: 'INVALID_NAME' });
 
       leave(socket);
-      const host = newPlayer(randomUUID(), name, randomUUID());
+      const host = newPlayer(randomUUID(), name, randomUUID(), parseLang(payload?.lang));
       // A company's code stays theirs even while its room is closed.
       const code = generateRoomCode((c) => rooms.has(c) || companies.get(c) !== undefined);
       const room = createRoom(code, host, defaultSettings(catalog));
@@ -337,7 +347,7 @@ export function registerSpy(
       if (!name) return ack({ ok: false, error: 'INVALID_NAME' });
       const code = normalizeRoomCode(asString(payload?.code));
       if (!isValidRoomCode(code)) return ack({ ok: false, error: 'INVALID_CODE' });
-      ack(enterRoom(socket, code, name, payload?.ownerToken));
+      ack(enterRoom(socket, code, name, payload));
     });
 
     socket.on('room:resume', (payload, ack) => {
@@ -351,7 +361,7 @@ export function registerSpy(
         // name it remembers, as a new player. An ordinary room is simply over.
         const name = normalizeName(asString(payload?.name));
         if (name && isValidRoomCode(code) && companies.get(code)) {
-          const result = enterRoom(socket, code, name, payload?.ownerToken);
+          const result = enterRoom(socket, code, name, payload);
           if (result.ok) log.info({ room: code }, 'came back into a company room as a new player');
           return ack(result);
         }
@@ -360,9 +370,16 @@ export function registerSpy(
 
       if (socket.data.playerId !== player.id) leave(socket);
       attach(socket, code, player.id);
-      const next = setConnected(room, player.id, true);
+      const next = setLang(setConnected(room, player.id, true), player.id, parseLang(payload?.lang));
       save(next);
       ack(entered(next, player.id));
+    });
+
+    socket.on('player:setLang', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const lang = parseLang(payload?.lang);
+      const result = applyToRoom(socket, (room, playerId) => ({ ok: true, room: setLang(room, playerId, lang) }));
+      ack(result.ok ? { ok: true, ...builtInSets(lang) } : { ok: false, error: 'NOT_IN_ROOM' });
     });
 
     socket.on('room:updateSettings', (patch, ack) => {

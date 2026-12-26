@@ -7,6 +7,7 @@ import {
   type SpyDifficulty,
   type SpyMode,
 } from '@party/shared';
+import { canonical } from '../localText.js';
 import { player, testCatalog } from './catalog.fixture.js';
 import {
   answerQuestion,
@@ -21,7 +22,7 @@ import {
   shuffle,
   startRound,
 } from './game.js';
-import { addPlayer, cardFor, createRoom, phaseOf, removePlayer, type Room } from './rooms.js';
+import { addPlayer, cardFor, createRoom, phaseOf, removePlayer, toRoomView, type Room } from './rooms.js';
 import { addCustomSet, defaultSettings, updateSettings } from './settings.js';
 
 function lobbyWith(count: number, settings = defaultSettings(testCatalog)): Room {
@@ -373,7 +374,8 @@ describe("startRound with a host's own pack", () => {
   it("lists a name shared with a built-in location once in the spy's list", () => {
     const result = startRound(withOwnPack(['Призрак'], false), 'p0', testCatalog, NOW, seeded());
     if (!result.ok) throw new Error(result.error);
-    const names = result.room.round!.choices;
+    const card = toRoomView(result.room, result.room.round!.spyId).card!;
+    const names = (card.isSpy && card.choices) || [];
     expect(names.filter((n) => n === 'A1')).toHaveLength(1);
     expect(names).toEqual(['Чердак', 'A1', 'A2', 'B1', 'G1']);
   });
@@ -393,7 +395,7 @@ describe('words mode', () => {
         mode: 'words',
         category: word.category,
         roles: {},
-        choices: ['Ёлочная груша', 'Молоток', 'Слива', 'Яблоко'], // ё sorts with е
+        choices: ['Яблоко', 'Ёлочная груша', 'Слива', 'Молоток'],
       });
     }
   });
@@ -486,12 +488,14 @@ describe('difficulty: the spy card and the guess, for all 6 combinations', () =>
 
     // What the card shows.
     expect(card.category).toBe(hint.category ? round.category : null);
-    expect(card.choices).toEqual(hint.list ? round.choices : null);
+    // Alphabetical; ё sorts with е.
+    const sorted = round.choices.map(canonical).sort((a, b) => a.localeCompare(b, 'ru'));
+    expect(card.choices).toEqual(hint.list ? sorted : null);
     // Without a list the card says nothing about the answer.
     if (!hint.list) expect(JSON.stringify(card)).not.toContain(round.location);
 
     // How the spy guesses: from the list, or typed (any case, ё/е, spaces).
-    const typed = ` ${round.location.toUpperCase().replace(/Ё/g, 'Е')} `;
+    const typed = ` ${canonical(round.location).toUpperCase().replace(/Ё/g, 'Е')} `;
     if (hint.list) {
       expect(guessSecret(room, round.spyId, typed)).toEqual({ ok: false, error: 'INVALID_GUESS' });
       const result = guessSecret(room, round.spyId, round.location);

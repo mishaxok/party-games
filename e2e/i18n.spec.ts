@@ -29,11 +29,25 @@ test('every player reads their own language in the same room', async ({ browser 
   await expect(uk!.getByText('Чекаємо, поки хост почне раунд')).toBeVisible();
   await expect(de!.getByText('Игроки (3/10)')).toBeVisible();
 
+  // The built-in sets are translated, and follow a language changed in the room.
+  await expect(en!.getByText('Unusual')).toBeVisible();
+  await expect(uk!.getByText('Незвичне')).toBeVisible();
+  await expect(de!.getByText('Необычное')).toBeVisible();
+  await uk!.getByRole('button', { name: 'Налаштування сайту' }).click();
+  await uk!.getByRole('radio', { name: 'English' }).click();
+  await expect(uk!.getByText('Unusual')).toBeVisible();
+  await uk!.getByRole('radio', { name: 'Українська' }).click();
+  await expect(uk!.getByText('Незвичне')).toBeVisible();
+  await uk!.getByRole('button', { name: 'Готово' }).click();
+
   await en!.getByRole('button', { name: 'Start the round' }).click();
   await expect(en!.getByText('To accuse someone you need 2 votes out of 3.')).toBeVisible();
   await expect(uk!.getByText('Щоб звинуватити, потрібно 2 голоси із 3.')).toBeVisible();
   await expect(de!.getByText('Чтобы обвинить, нужно 2 голоса из 3.')).toBeVisible();
-  // No Cyrillic left on the English screen, apart from the players' own names.
+  // No Cyrillic left on the English screen, the open card included, apart from the players' own names.
+  await en!.getByRole('button', { name: /Your card/ }).hover();
+  await en!.mouse.down();
+  await expect(en!.locator('.reveal-content')).toBeVisible();
   const screen = (await en!.locator('main').innerText()).replaceAll('Оля', '').replaceAll('Макс', '');
   expect(screen).not.toMatch(/\p{Script=Cyrillic}/u);
 });

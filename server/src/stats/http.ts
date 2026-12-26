@@ -1,10 +1,12 @@
 // HTTP API of the statistics: GET /api/companies/:code/stats (types in shared/src/stats.ts).
 // Anyone who knows the code may see them: the same people who can come into the company's room
-// and see the names there. Read-only, so no owner token and no rate limit.
+// and see the names there. ?lang=en: the built-in items in that language. Read-only, so no owner token and no rate limit.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { CompanyStatsError, CompanyStatsResponse } from '@party/shared';
 import type { CompanyStore } from '../companies/store.js';
 import type { Logger } from '../logger.js';
+import { parseLang } from '../localText.js';
+import type { ItemTranslator } from '../spy/content.js';
 import { isValidRoomCode } from '../spy/rooms.js';
 import type { StatsQueries } from './queries.js';
 
@@ -15,10 +17,16 @@ export interface StatsApi {
   handle(req: IncomingMessage, res: ServerResponse): boolean;
 }
 
-export function createStatsApi(companies: CompanyStore, queries: StatsQueries, log: Logger): StatsApi {
+export function createStatsApi(
+  companies: CompanyStore,
+  queries: StatsQueries,
+  translateItem: ItemTranslator,
+  log: Logger,
+): StatsApi {
   return {
     handle(req, res) {
-      const match = PATH.exec((req.url ?? '').split('?')[0]!);
+      const [path, query] = (req.url ?? '').split('?');
+      const match = PATH.exec(path!);
       if (!match) return false;
 
       const send = (status: number, body: CompanyStatsResponse | CompanyStatsError) => {
@@ -39,7 +47,9 @@ export function createStatsApi(companies: CompanyStore, queries: StatsQueries, l
       }
       const stats = queries.companyStats(code);
       log.info({ room: code, rounds: stats.rounds }, 'stats read');
-      send(200, { company: { code, name: company.name }, stats });
+      const lang = parseLang(new URLSearchParams(query).get('lang'));
+      const items = stats.items.map((row) => ({ ...row, item: translateItem(row.mode, row.item, lang) }));
+      send(200, { company: { code, name: company.name }, stats: { ...stats, items } });
       return true;
     },
   };

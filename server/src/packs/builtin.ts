@@ -1,17 +1,44 @@
-// Built-in packs: content/packs/<id>.json, read-only, shipped with the code.
+// Built-in packs: content/packs/<id>.json, read-only, shipped with the code, in three languages.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkPack, type Pack } from '@party/shared';
+import { checkPack, PACK_LANGS, type Pack, type PackLang } from '@party/shared';
+import type { Translated } from '../localText.js';
+
+/** The same pack in every language: the items (and their roles) go in the same order. */
+export type BuiltinPack = Translated<Pack>;
 
 /** A built-in pack's id is its file name: lowercase latin letters, digits and "-". */
 const BUILTIN_ID = /^[a-z0-9-]+$/;
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
 /**
- * Reads every content/packs/*.json, in file name order, and checks it with the same schema
- * as players' packs. Throws with the file name and the problems, so a typo in a file stops
- * the server at startup instead of breaking a game later.
+ * One language of a file, as an ordinary pack. In the file every text is { ru, uk, en }, roles are
+ * { ru: [...], uk: [...], en: [...] }. A missing translation becomes undefined: checkPack says no.
  */
-export function loadBuiltinPacks(dir: string): Pack[] {
+function inLanguage(data: unknown, lang: PackLang): unknown {
+  const pick = (value: unknown) => (isObject(value) ? value[lang] : undefined);
+  if (!isObject(data)) return data;
+  const { title, items, ...rest } = data;
+  return {
+    ...rest,
+    lang,
+    title: pick(title),
+    items: Array.isArray(items)
+      ? items.map((item: unknown) =>
+          isObject(item) ? Object.fromEntries(Object.entries(item).map(([key, value]) => [key, pick(value)])) : item,
+        )
+      : items,
+  };
+}
+
+/**
+ * Reads every content/packs/*.json, in file name order, and checks each language with the same
+ * schema as players' packs. Throws with the file name and the problems, so a typo or a missing
+ * translation stops the server at startup instead of breaking a game later.
+ */
+export function loadBuiltinPacks(dir: string): BuiltinPack[] {
   const files = readdirSync(dir)
     .filter((file) => file.endsWith('.json'))
     .sort();
@@ -30,8 +57,22 @@ export function loadBuiltinPacks(dir: string): Pack[] {
     } catch (error) {
       return fail(`not valid JSON (${(error as Error).message})`);
     }
-    const result = checkPack(data);
-    if (!result.ok) return fail(result.issues.map((i) => `${i.path || 'pack'}: ${i.code}`).join('; '));
-    return { ...result.pack, id, builtIn: true, createdAt: null, updatedAt: null };
+
+    const load = (lang: PackLang): Pack => {
+      const result = checkPack(inLanguage(data, lang));
+      if (!result.ok) return fail(result.issues.map((i) => `${lang}: ${i.path || 'pack'}: ${i.code}`).join('; '));
+      return { ...result.pack, id, builtIn: true, createdAt: null, updatedAt: null };
+    };
+    const pack: BuiltinPack = { ru: load('ru'), uk: load('uk'), en: load('en') };
+    // A role is dealt by its place in the list, so every language needs as many.
+    pack.ru.items.forEach((item, i) => {
+      const counts = PACK_LANGS.map((lang) => rolesOf(pack[lang], i).length);
+      if (new Set(counts).size > 1) fail(`items.${i} (${item.text}): a different number of roles in the languages`);
+    });
+    return pack;
   });
+}
+
+function rolesOf(pack: Pack, index: number): string[] {
+  return pack.type === 'locations' ? pack.items[index]!.roles : [];
 }

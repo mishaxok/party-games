@@ -1,4 +1,5 @@
 // "Spy" game: constants and Socket.IO event contracts.
+import type { PackLang } from './packLimits.js';
 
 /** Socket.IO namespace of the game (same as its URL path). */
 export const SPY_NAMESPACE = '/spy';
@@ -200,7 +201,7 @@ export interface RoundResult {
 
 /**
  * Room state as one player sees it. The server sends every player their own
- * copy: identical except for `card`.
+ * copy: identical except for `card` and the language of the built-in locations and words.
  */
 export interface RoomView {
   code: string;
@@ -320,15 +321,23 @@ export type DeleteCompanyResult = { ok: true } | { ok: false; error: DeleteCompa
 /** On success: the owner token to keep (the one sent, or a new one if none was sent). */
 export type PinRoomResult = { ok: true; ownerToken: string } | { ok: false; error: PinErrorCode };
 
-/** Events the client sends to the server. */
+/** The built-in sets again, named in the new language. The room itself comes with 'room:state'. */
+export type SetLangResult =
+  | { ok: true; locationSets: LocationSetInfo[]; wordSets: WordSetInfo[] }
+  | { ok: false; error: 'NOT_IN_ROOM' };
+
+/**
+ * Events the client sends to the server. `lang` on entering is the language this player reads:
+ * the built-in locations, roles and words come in it (no language: Russian).
+ */
 export interface SpyClientToServerEvents {
-  'room:create': (payload: { name: string }, ack: (result: EnterRoomResult) => void) => void;
+  'room:create': (payload: { name: string; lang?: PackLang }, ack: (result: EnterRoomResult) => void) => void;
   /**
    * A company's code always works: with nobody in it, the room opens again. `ownerToken` (the
    * browser's owner token, if it has one) makes the company's owner its host.
    */
   'room:join': (
-    payload: { code: string; name: string; ownerToken?: string },
+    payload: { code: string; name: string; lang?: PackLang; ownerToken?: string },
     ack: (result: EnterRoomResult) => void,
   ) => void;
   /** Come back to a room after a lost connection or a page reload. */
@@ -336,7 +345,9 @@ export interface SpyClientToServerEvents {
    * Back to the saved place. If it is gone (a restart) but the code is a company's, the phone comes
    * in again by its name, as a new player (a new playerId and sessionToken in the answer).
    */
-  'room:resume': (payload: SavedSession & { ownerToken?: string }, ack: (result: EnterRoomResult) => void) => void;
+  'room:resume': (payload: SavedSession & { lang?: PackLang; ownerToken?: string }, ack: (result: EnterRoomResult) => void) => void;
+  /** The player chose another language while in a room. */
+  'player:setLang': (payload: { lang: PackLang }, ack: (result: SetLangResult) => void) => void;
   /** Leave for good: the place is freed at once. */
   'room:leave': () => void;
   /** Host only. Send just the fields that change. */

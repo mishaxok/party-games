@@ -15,17 +15,18 @@ type State =
 /** /spy/CODE/stats: what a company's rounds say about its players (SPEC 4), made for a phone. */
 export function StatsPage({ code }: { code: string }) {
   const t = useStatsTexts();
+  const lang = useLang();
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   useEffect(() => {
     let current = true;
-    fetchCompanyStats(code)
+    fetchCompanyStats(code, lang)
       .then((data) => current && setState(data === 'NOT_FOUND' ? { kind: 'not-found' } : { kind: 'ready', data }))
       .catch(() => current && setState({ kind: 'offline' }));
     return () => {
       current = false;
     };
-  }, [code]);
+  }, [code, lang]);
 
   useEffect(() => {
     document.title = state.kind === 'ready' ? `${t.title} · ${state.data.company.name}` : t.title;

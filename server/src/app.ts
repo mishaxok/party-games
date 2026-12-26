@@ -7,7 +7,7 @@ import { createMetrics, type Metrics } from './metrics.js';
 import { createPacksApi, type PacksApi } from './packs/http.js';
 import { createPackStore, type PackStore } from './packs/store.js';
 import { setSecurityHeaders } from './securityHeaders.js';
-import type { SpyCatalog } from './spy/content.js';
+import { itemTranslator, type SpyCatalog } from './spy/content.js';
 import { registerSpy } from './spy/socket.js';
 import { createStatsApi, type StatsApi } from './stats/http.js';
 import { createStatsQueries } from './stats/queries.js';
@@ -73,7 +73,7 @@ export function createApp(options: AppOptions) {
   const packs = options.packs ?? createPackStore(options.db, []);
   const packsApi = createPacksApi(packs, log);
   const companies = options.companies ?? createCompanyStore(options.db);
-  const statsApi = createStatsApi(companies, createStatsQueries(options.db), log);
+  const statsApi = createStatsApi(companies, createStatsQueries(options.db), itemTranslator(options.spyCatalog), log);
   const metrics = options.metrics ?? createMetrics();
   const httpServer = createServer((req, res) => {
     setSecurityHeaders(res); // on every answer: pages, the API, errors
