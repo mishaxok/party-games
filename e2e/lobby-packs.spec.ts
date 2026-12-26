@@ -14,7 +14,9 @@ test('a round on the host’s own pack: guests see its name and size, not its lo
   // 1. The host makes a pack (this browser keeps the key to it).
   await host.page.goto('/packs');
   await host.page.getByRole('button', { name: 'Новый пак' }).click();
-  await host.page.getByLabel('Текст пака').fill(PACK);
+  await host.page.getByRole('button', { name: 'Вставить списком' }).click();
+  await host.page.getByLabel('Список', { exact: true }).fill(PACK);
+  await host.page.getByRole('button', { name: 'Добавить в пак' }).click();
   await host.page.getByRole('button', { name: 'Сохранить' }).click();
   await expect(host.page.getByRole('list', { name: 'Мои паки' })).toContainText('Дача');
 

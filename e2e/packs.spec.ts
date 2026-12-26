@@ -1,7 +1,7 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './phones';
 
-// "Мои паки" on a phone: create (with a mistake first), survive a reload, copy, import, delete.
+// "Мои паки" on a phone: made field by field or from a list, corrected, copied, deleted.
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
 const PACK = [
@@ -15,44 +15,136 @@ const PACK = [
   'Крыша: романтик, кот',
 ].join('\n');
 
-test('a player creates, keeps, copies, imports and deletes packs', async ({ page }) => {
+const myPacks = (page: Page) => page.getByRole('list', { name: 'Мои паки' });
+const save = (page: Page) => page.getByRole('button', { name: 'Сохранить' }).click();
+
+async function newPackFromList(page: Page, text: string) {
+  await page.getByRole('button', { name: 'Новый пак' }).click();
+  await page.getByRole('button', { name: 'Вставить списком' }).click();
+  await page.getByLabel('Список', { exact: true }).fill(text);
+  await page.getByRole('button', { name: 'Добавить в пак' }).click();
+}
+
+test('words one by one: the counter, a repeat, a correction, the last word not added by hand', async ({ page }) => {
   // From the Spy home screen.
   await page.goto('/spy');
   await page.getByRole('link', { name: /Мои паки/ }).click();
   await expect(page).toHaveURL(/\/packs$/);
-  await expect(page.getByRole('heading', { name: 'Мои паки' })).toBeVisible();
   await expect(page.getByText('Паков пока нет')).toBeVisible();
-
-  // A mistake first: line numbers point at it, nothing is saved.
   await page.getByRole('button', { name: 'Новый пак' }).click();
-  const text = page.getByLabel('Текст пака');
-  await text.fill(PACK.replace('Балкон: курильщик', 'Балкон:'));
-  await page.getByRole('button', { name: 'Сохранить' }).click();
-  // The preview shows the mistake as you type, before saving.
-  await expect(page.getByRole('list', { name: 'Ошибки' })).toContainText('Строка 4: После двоеточия нужны роли');
-  await expect(page.getByText('Сначала исправь ошибки')).toBeVisible();
 
-  await text.fill(PACK);
-  await page.getByRole('button', { name: 'Сохранить' }).click();
-  const list = page.getByRole('list', { name: 'Мои паки' });
+  // Nothing filled in: the mistakes stand at their fields, nothing is saved.
+  await save(page);
+  await expect(page.getByText('Напиши название')).toBeVisible();
+  await expect(page.getByText('Выбери, что в паке')).toBeVisible();
+  await expect(page.getByLabel('Название пака')).toBeFocused();
+
+  await page.getByLabel('Название пака').fill('Зверинец');
+  await expect(page.getByText('Напиши название')).toBeHidden();
+  await page.getByRole('radio', { name: 'Слова' }).click();
+
+  // Enter adds and the cursor stays; the button does the same.
+  const word = page.getByLabel('Новое слово', { exact: true });
+  await word.fill('Кот');
+  await word.press('Enter');
+  await expect(word).toHaveValue('');
+  await expect(word).toBeFocused();
+  await word.fill('Пёс');
+  await page.getByRole('button', { name: 'Добавить: новое слово' }).click();
+  await expect(page.getByText('2 слова — нужно хотя бы 5')).toBeVisible();
+
+  await save(page);
+  await expect(page.getByText('Пока не сохранить')).toBeVisible(); // too few
+
+  await word.fill('кот');
+  await word.press('Enter');
+  await expect(page.getByText('Уже есть в этом паке')).toBeVisible();
+  for (const text of ['Лиса', 'Волк', 'Ошибка']) {
+    await word.fill(text);
+    await word.press('Enter');
+  }
+
+  // Correct one, remove one, and leave the last typed but not added.
+  const rows = page.getByLabel('Слово', { exact: true });
+  await rows.nth(0).fill('Кошка');
+  await page.getByRole('button', { name: 'Удалить «Ошибка»' }).click();
+  await expect(rows).toHaveCount(4);
+  await word.fill('Ёж');
+  await save(page);
+  await expect(myPacks(page)).toContainText('Зверинец');
+  await expect(myPacks(page)).toContainText('Слова · 5 слов');
+
+  await page.getByRole('button', { name: 'Изменить' }).click();
+  await expect(rows).toHaveCount(5);
+  await expect(rows.nth(0)).toHaveValue('Кошка');
+  await expect(rows.nth(4)).toHaveValue('Ёж');
+});
+
+test('locations with roles and a category; switching the type warns about the roles', async ({ page }) => {
+  await page.goto('/packs');
+  await page.getByRole('button', { name: 'Новый пак' }).click();
+  await page.getByLabel('Название пака').fill('Дача');
+  await page.getByRole('radio', { name: 'Локации' }).click();
+
+  const location = page.getByLabel('Новая локация', { exact: true });
+  const role = page.getByLabel('Новая роль', { exact: true });
+  // A new location opens at once, ready for its roles; commas make several.
+  for (const name of ['Баня', 'Сарай', 'Гараж', 'Чердак']) {
+    await location.fill(name);
+    await location.press('Enter');
+    await expect(role).toBeFocused();
+    await role.fill('хозяин, гость');
+    await role.press('Enter');
+    await expect(page.getByLabel('Роль', { exact: true })).toHaveCount(2);
+  }
+
+  // The fifth goes to a category, and its roles are forgotten.
+  await page.getByRole('button', { name: '+ Категория' }).click();
+  await page.getByLabel('Название категории').fill('Участок');
+  const yard = page.getByRole('group', { name: 'Участок' });
+  await yard.getByLabel('Новая локация', { exact: true }).fill('Огород');
+  await yard.getByLabel('Новая локация', { exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Свернуть' }).click();
+  await save(page);
+  await expect(page.getByText('Нужна хотя бы 1 роль')).toBeVisible(); // unfolded by itself
+  await expect(role).toBeFocused();
+  await role.fill('садовник');
+  await role.press('Enter');
+
+  await page.getByRole('radio', { name: 'Слова' }).click();
+  await expect(page.getByText('роли пропадут')).toBeVisible();
+  await page.getByRole('radio', { name: 'Локации' }).click();
+  await expect(page.getByText('роли пропадут')).toBeHidden();
+  await save(page);
+  await expect(myPacks(page)).toContainText('Локации · 5 локаций');
+
+  await myPacks(page).getByRole('button', { name: 'Скопировать' }).click();
+  await expect(myPacks(page).getByRole('button', { name: 'Скопировано' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    '# Дача\nБаня: хозяин, гость\nСарай: хозяин, гость\nГараж: хозяин, гость\nЧердак: хозяин, гость\n\n## Участок\nОгород: садовник\n',
+  );
+});
+
+test('a pack from a list: kept after a reload, copied, pasted again, deleted', async ({ page }) => {
+  await page.goto('/packs');
+  await newPackFromList(page, PACK);
+  await expect(page.getByLabel('Название пака')).toHaveValue('Вечеринка');
+  await expect(page.getByRole('radio', { name: 'Локации' })).toBeChecked();
+  await expect(page.getByRole('group', { name: 'Улица' })).toContainText('Крыша2 роли');
+  await save(page);
+  const list = myPacks(page);
   await expect(list.getByRole('listitem')).toHaveCount(1);
-  await expect(list).toContainText('Вечеринка');
   await expect(list).toContainText('Локации · 5 локаций');
 
   // The key stays in this browser: the pack is still there after a reload.
   await page.reload();
   await expect(list.getByRole('listitem')).toHaveCount(1);
 
-  // Copy → the pack as text.
   await list.getByRole('button', { name: 'Скопировать' }).click();
   await expect(list.getByRole('button', { name: 'Скопировано' })).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toContain('# Вечеринка\n\n## Дом\nКухня: повар, гость\nБалкон: курильщик\n');
-
-  // Import: paste the copied text as a new pack (a friend would do this).
-  await page.getByRole('button', { name: 'Новый пак' }).click();
-  await text.fill(copied.replace('# Вечеринка', '# Вечеринка 2'));
-  await page.getByRole('button', { name: 'Сохранить' }).click();
+  await newPackFromList(page, copied.replace('# Вечеринка', '# Вечеринка 2'));
+  await save(page);
   await expect(list.getByRole('listitem')).toHaveCount(2);
 
   // Delete asks first; "Отмена" keeps the pack.
@@ -71,53 +163,15 @@ test('a player creates, keeps, copies, imports and deletes packs', async ({ page
   await expect(list.getByRole('listitem')).toHaveCount(1);
 });
 
-test('a player edits a pack, watching the preview, and switches its type', async ({ page }) => {
+test('leaving with unsaved changes asks first', async ({ page }) => {
   await page.goto('/packs');
   await page.getByRole('button', { name: 'Новый пак' }).click();
-  const text = page.getByLabel('Текст пака');
-  const preview = page.getByRole('region', { name: 'Предпросмотр' });
-  const type = page.getByRole('radiogroup', { name: 'Тип пака' });
-
-  // The preview follows the text: title, type (found by itself), categories, items with roles.
-  await text.fill(PACK);
-  await expect(preview.getByRole('heading', { name: 'Вечеринка' })).toBeVisible();
-  await expect(preview).toContainText('Локации · 5 локаций');
-  await expect(preview.getByRole('heading', { name: 'Улица' })).toBeVisible();
-  await expect(preview).toContainText('Крыша — романтик, кот');
-  await expect(type.getByRole('radio', { name: 'Локации' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByText('(определён сам)')).toBeVisible();
-
-  // Repeats are dropped, and the editor says so.
-  await text.fill(PACK + '\nкухня: шеф');
-  await expect(page.getByRole('list', { name: 'Исправлено само' })).toContainText('«кухня» уже есть в строке 3');
-  await page.getByRole('button', { name: 'Сохранить' }).click();
-  const list = page.getByRole('list', { name: 'Мои паки' });
-  await expect(list.getByRole('listitem')).toHaveCount(1);
-
-  // Edit it in place: the saved text comes back, change it, switch to words.
-  await list.getByRole('button', { name: 'Изменить' }).click();
-  await expect(page.getByRole('heading', { name: 'Изменить «Вечеринка»' })).toBeVisible();
-  await expect(text).toHaveValue(/^# Вечеринка\n\n## Дом\nКухня: повар, гость/);
-  await text.fill(PACK.replace('# Вечеринка', '# Слова для вечеринки'));
-  await type.getByRole('radio', { name: 'Слова' }).click();
-  await expect(preview).toContainText('Слова · 5 слов');
-  await expect(preview).not.toContainText('романтик');
-  await expect(page.getByText('текст после двоеточия не сохранится')).toBeVisible();
-  await page.getByRole('button', { name: 'Сохранить' }).click();
-
-  await expect(list).toContainText('Слова для вечеринки');
-  await expect(list).toContainText('Слова · 5 слов');
-
-  // Leaving with unsaved changes asks first.
-  await list.getByRole('button', { name: 'Изменить' }).click();
-  await text.fill('# Черновик');
+  const title = page.getByLabel('Название пака');
+  await title.fill('Черновик');
   page.once('dialog', (dialog) => void dialog.dismiss());
   await page.getByRole('button', { name: 'Отмена' }).click();
-  await expect(text).toHaveValue('# Черновик'); // "no": still editing
+  await expect(title).toHaveValue('Черновик'); // "no": still editing
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Отмена' }).click();
-  await expect(list).toContainText('Слова для вечеринки');
-
-  await page.reload();
-  await expect(list).toContainText('Слова · 5 слов');
+  await expect(title).toBeHidden();
 });

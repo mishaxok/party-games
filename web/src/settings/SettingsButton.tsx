@@ -28,7 +28,7 @@ export function SettingsButton({ besideHelp }: { besideHelp: boolean }) {
     <>
       <button
         type="button"
-        className={besideHelp ? 'corner-btn second' : 'corner-btn'}
+        className={besideHelp ? 'corner-btn second' : 'corner-btn on-page'}
         aria-label="Настройки сайта"
         onClick={() => setOpen(true)}
       >

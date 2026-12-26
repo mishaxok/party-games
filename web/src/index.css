@@ -673,6 +673,11 @@ button:disabled {
   right: calc(max(12px, env(safe-area-inset-right)) + 48px);
 }
 
+/* Long pages with buttons on the right edge (/packs): scrolls away instead of covering them. */
+.corner-btn.on-page {
+  position: absolute;
+}
+
 .theme-list {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -824,12 +829,6 @@ button:disabled {
   resize: vertical;
 }
 
-.problems {
-  margin: 0;
-  padding-left: 20px;
-  color: var(--danger-text);
-}
-
 .confirm {
   display: flex;
   flex-direction: column;
@@ -847,54 +846,82 @@ button.danger {
   grid-template-columns: repeat(2, 1fr);
 }
 
-.preview {
+/* A text and its button (remove or add) on one line. */
+.editor-row {
+  display: flex;
+  gap: 8px;
+}
+
+.editor-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.editor-row .icon-btn {
+  flex: none;
+  min-height: 48px;
+}
+
+input[aria-invalid='true'],
+[role='radio'][aria-invalid='true'],
+.location-line.bad {
+  border-color: var(--danger-text);
+}
+
+.problem {
+  color: var(--danger-text);
+  font-size: 0.9rem;
+}
+
+.editor-group,
+.location-open {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px;
-  border-radius: 10px;
-  background: color-mix(in srgb, currentColor 5%, transparent);
 }
 
-.preview h3,
-.preview h4 {
-  margin: 0;
-  overflow-wrap: anywhere;
+/* A named category: a line on the left holds its items together. */
+.editor-group + .editor-group {
+  padding-left: 10px;
+  border-left: 3px solid color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
-.preview h4 {
-  font-size: 0.95rem;
-  opacity: 0.8;
-}
-
-.preview ul {
+.editor-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.preview li {
+.location-line {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 2px 0;
+  width: 100%;
+  text-align: left;
   overflow-wrap: anywhere;
 }
 
-.preview li.bad {
-  color: var(--danger-text);
-}
-
-.preview-line {
+.location-line .muted {
   flex: none;
-  min-width: 2ch;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.5;
 }
 
-.notes {
-  margin: 0;
-  padding-left: 20px;
+.location-open {
+  padding: 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+button.quiet {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  text-decoration: underline;
+  font-size: 0.95rem;
 }
 
 button.quiet-danger {
