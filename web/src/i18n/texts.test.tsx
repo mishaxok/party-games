@@ -8,6 +8,9 @@ import { uk as packsUk } from '../packs/texts/uk';
 import { en as statsEn } from '../stats/texts/en';
 import { ru as statsRu } from '../stats/texts/ru';
 import { uk as statsUk } from '../stats/texts/uk';
+import { en as whoEn } from '../games/who/texts/en';
+import { ru as whoRu } from '../games/who/texts/ru';
+import { uk as whoUk } from '../games/who/texts/uk';
 import { en } from './en';
 import { detectLang } from './languages';
 import { ru } from './ru';
@@ -26,6 +29,7 @@ describe.each([
   { name: 'the game', languages: [ru, uk, en] },
   { name: 'my packs', languages: [packsRu, packsUk, packsEn] },
   { name: 'statistics', languages: [statsRu, statsUk, statsEn] },
+  { name: '"Кто из нас?"', languages: [whoRu, whoUk, whoEn] },
 ])('texts of $name', ({ languages }) => {
   it('are the same ones in every language, none of them empty', () => {
     const [first, ...rest] = languages.map((texts: object) => leaves(texts));
@@ -40,8 +44,8 @@ const withoutComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, '').
 const read = (file: string) => withoutComments(readFileSync(join(SRC, file), 'utf8'));
 
 it('English has no Cyrillic, Ukrainian has no letters it does not use', () => {
-  for (const file of ['i18n/en.tsx', 'packs/texts/en.ts', 'stats/texts/en.ts']) expect(read(file), file).not.toMatch(/\p{Script=Cyrillic}/u);
-  for (const file of ['i18n/uk.tsx', 'packs/texts/uk.ts', 'stats/texts/uk.ts']) expect(read(file), file).not.toMatch(/[ыэъё]/i);
+  for (const file of ['i18n/en.tsx', 'packs/texts/en.ts', 'stats/texts/en.ts', 'games/who/texts/en.ts']) expect(read(file), file).not.toMatch(/\p{Script=Cyrillic}/u);
+  for (const file of ['i18n/uk.tsx', 'packs/texts/uk.ts', 'stats/texts/uk.ts', 'games/who/texts/uk.ts']) expect(read(file), file).not.toMatch(/[ыэъё]/i);
 });
 
 it('no text is left in the screens: they all come from the dictionaries', () => {

@@ -1,0 +1,131 @@
+// "Кто из нас?" over the wire: what a phone may send, and what it must never get.
+import type { AddressInfo } from 'node:net';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { io as connect, type Socket } from 'socket.io-client';
+import { ROOMS_NAMESPACE, type WhoRoomView, type WhoVoteCard } from '@party/shared';
+import { createApp } from '../../app.js';
+import { openDatabase } from '../../db/database.js';
+import { createLogger } from '../../logger.js';
+import { testCatalog } from '../spy/catalog.fixture.js';
+import { content } from './table.fixture.js';
+
+const NAMES = ['Ann', 'Bob', 'Carl', 'Dora'];
+
+describe('the protocol of "Кто из нас?"', () => {
+  let app: ReturnType<typeof createApp>;
+  let url: string;
+  let logs: string;
+  const phones: Socket[] = [];
+  /** The last state each phone got, and everything it ever got. */
+  let states: WhoRoomView[];
+  let traffic: string[];
+  let ids: string[];
+
+  beforeEach(async () => {
+    [logs, states, traffic, ids] = ['', [], [], []];
+    const log = createLogger({ level: 'debug', destination: { write: (line: string) => void (logs += line) } });
+    app = createApp({ db: openDatabase(':memory:'), spyCatalog: testCatalog, whoContent: content, limits: { messages: 1e6 }, log });
+    await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
+    url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}`;
+  });
+  afterEach(async () => {
+    phones.splice(0).forEach((phone) => phone.disconnect());
+    await app.io.close();
+  });
+
+  /** Everybody in one room; `settings` are the host's. */
+  async function gather(settings: object = {}) {
+    let code: string | undefined;
+    for (const [i, name] of NAMES.entries()) {
+      const phone = connect(url + ROOMS_NAMESPACE, { transports: ['websocket'], forceNew: true });
+      phones.push(phone);
+      traffic[i] = '';
+      phone.onAny((...event) => (traffic[i] += JSON.stringify(event)));
+      phone.on('room:state', (room: WhoRoomView) => (states[i] = room));
+      const entered = await phone.emitWithAck(code ? 'room:join' : 'room:create', { name, code, game: 'who' });
+      code = entered.room.code;
+      ids[i] = entered.playerId;
+    }
+    expect(await phones[0]!.emitWithAck('room:updateSettings', settings)).toEqual({ ok: true });
+    return code!;
+  }
+  const send = (i: number, move: object) => phones[i]!.emitWithAck('game:action', move);
+  const trip = (i = 0) => states[i]!.game.trip!;
+  /** Until every phone has the same step on. */
+  const stepIs = (kind: string) => expect.poll(() => states.map((room) => room.game.trip?.step.kind)).toEqual(NAMES.map(() => kind));
+
+  async function onFirstCard() {
+    await gather({ length: 'short' });
+    expect(await phones[0]!.emitWithAck('game:start')).toEqual({ ok: true });
+    await stepIs('intro');
+    expect(await send(0, { type: 'next', step: trip().step.id })).toEqual({ ok: true });
+    await stepIs('choice');
+  }
+
+  it('sends no answer of others before the reveal, and all of them on it', async () => {
+    await onFirstCard();
+    const { step } = trip();
+    traffic.fill('');
+    expect(await send(1, { type: 'answer', step: step.id, answer: ids[2] })).toEqual({ ok: true });
+    await expect.poll(() => trip(3).card!.answered.count).toBe(1);
+    // The same bytes for two who have not answered: nothing in them says who has.
+    expect(traffic[3]).toBe(traffic[2]);
+    expect((trip(3).card as WhoVoteCard).votes).toBeNull();
+    expect((trip(1).card as WhoVoteCard).mine).toBe(ids[2]);
+
+    for (const i of [0, 2, 3]) await send(i, { type: 'answer', step: step.id, answer: ids[0] });
+    await stepIs('reveal');
+    expect((trip(3).card as WhoVoteCard).votes).toEqual({ [ids[0]!]: ids[0], [ids[1]!]: ids[2], [ids[2]!]: ids[0], [ids[3]!]: ids[0] });
+  });
+
+  it('tells nobody who asked for another question or who has not confirmed 18+', async () => {
+    await gather({ length: 'short', level: 2 });
+    traffic.fill('');
+    await send(1, { type: 'confirmAdult' });
+    await expect.poll(() => states[3]!.game.adults?.confirmed).toBe(1);
+    expect(traffic[3]).toBe(traffic[2]);
+    expect(await phones[0]!.emitWithAck('game:start')).toEqual({ ok: false, error: 'NOT_ALL_ADULTS' });
+    for (const i of [0, 2, 3]) await send(i, { type: 'confirmAdult' });
+    expect(await phones[0]!.emitWithAck('game:start')).toEqual({ ok: true });
+    await stepIs('intro');
+    await send(0, { type: 'next', step: trip().step.id });
+    await stepIs('choice');
+    traffic.fill('');
+    expect(await send(1, { type: 'swap', step: trip().step.id })).toEqual({ ok: true });
+    await expect.poll(() => trip(3).card!.swapped).toBe(true);
+    expect(traffic[3]).toBe(traffic[2]);
+  });
+
+  it('sends no plan: the cards ahead and what is kept on the server', async () => {
+    await onFirstCard();
+    for (const seen of traffic) {
+      expect(seen).not.toMatch(/"plan"|seenCards|seenStops|heroCounts|lastHero|sessionToken/);
+      const shown = content.stops.flatMap((stop) => stop.cards).filter((card) => 'text' in card && !card.text.includes('{') && seen.includes(card.text));
+      expect(shown.length).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('refuses broken moves and stays alive', async () => {
+    await onFirstCard();
+    const step = trip().step.id;
+    for (const move of [null, 1, 'next', [], {}, { type: 'answer' }, { type: 'next' }, { type: 'next', step: {} }, { type: 'constructor' }, { type: 'vote', step }]) {
+      expect((await send(0, move as object)).ok, JSON.stringify(move)).toBe(false);
+    }
+    expect(await send(0, { type: 'answer', step, answer: 'x'.repeat(5000) })).toEqual({ ok: false, error: 'INVALID_ANSWER' });
+    expect(await send(0, { type: 'answer', step, answer: ids[1] })).toEqual({ ok: true });
+  });
+
+  it('can not be pinned, whatever the phone says', async () => {
+    const code = await gather();
+    expect(await phones[0]!.emitWithAck('room:pin', { name: 'Friends' })).toEqual({ ok: false, error: 'NOT_IN_THIS_GAME' });
+    await phones[0]!.emitWithAck('room:updateSettings', { pace: 'fast' });
+    expect(states[0]).toMatchObject({ code, company: null });
+  });
+
+  it('writes no names, questions or answers to the logs', async () => {
+    await onFirstCard();
+    await send(1, { type: 'answer', step: trip().step.id, answer: ids[2] });
+    expect(logs).toContain('trip started');
+    for (const secret of [...NAMES, trip().card!.text, ids[2]!]) expect(logs).not.toContain(secret);
+  });
+});

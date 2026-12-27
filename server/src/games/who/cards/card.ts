@@ -1,0 +1,38 @@
+// What a card is for the trip. Time, "Next", other questions and the queue of heroes are the trip's
+// (trip.ts): a card knows only what is asked, what may be answered and what is shown.
+import type { WhoHeroCard, WhoVoteCard } from '@party/shared';
+import type { TripCard, TripCardType } from '../plan.js';
+
+/** The part of a card's view that is its own. */
+export type CardView =
+  | Omit<WhoVoteCard, keyof CommonView>
+  | Omit<WhoHeroCard, keyof CommonView>;
+type CommonView = Pick<
+  WhoVoteCard,
+  'number' | 'total' | 'text' | 'swapped' | 'swapUntil' | 'answered' | 'cancelled'
+>;
+
+export interface CardModule<Card extends TripCard, Data> {
+  type: TripCardType;
+  /** Is it about one player? */
+  hasHero: boolean;
+  begin(card: Card, heroId: string | null, playerIds: readonly string[]): Data;
+  /** Time to answer at the usual pace. */
+  seconds(data: Data): number;
+  /** Whose answers it waits for. */
+  waitsFor(data: Data): readonly string[];
+  hasAnswered(data: Data, playerId: string): boolean;
+  /** Without this player's answer the card means nothing; null: there is no such player. */
+  cannotDoWithout(data: Data): string | null;
+  /** `answer` is as the phone sent it: anything. null: it can't be an answer here. */
+  submit(data: Data, playerId: string, answer: unknown): Data | null;
+  playerLeft(data: Data, playerId: string): Data | 'cancelled';
+  /** Whom the answers have chosen, more than one if equal: the story may go on about them. */
+  leaders(data: Data): readonly string[];
+  /** `revealed`: false while they answer, then nothing of the others' answers may be in it. */
+  view(card: Card, data: Data, playerId: string | null, revealed: boolean): CardView;
+}
+
+export function without<T>(record: Readonly<Record<string, T>>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
+}

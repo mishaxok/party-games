@@ -1,0 +1,20 @@
+import type { WhoCatalogInfo, WhoRoomView } from '@party/shared';
+import type { GameScreens } from '../../room/game';
+import { whoError } from './actions';
+import { startHint } from './hint';
+import { ResultsScreen } from './ResultsScreen';
+import { SettingsPanel } from './SettingsPanel';
+import { getWhoTexts } from './texts';
+import { TripScreen } from './TripScreen';
+
+/** "Кто из нас?" for the common screens. */
+export const whoScreens: GameScreens<WhoRoomView, WhoCatalogInfo> = {
+  LobbySettings: SettingsPanel,
+  startLabel: (_t, room) => (room.game.tripNumber > 0 ? getWhoTexts().startNew : getWhoTexts().start),
+  startHint: (_t, room, isHost) => startHint(getWhoTexts(), room, isHost),
+  errorText: (t, code) => whoError(t, getWhoTexts(), code),
+  Playing: TripScreen,
+  Results: ResultsScreen,
+  rules: () => ({ cards: getWhoTexts().rules }),
+  cue: () => null,
+};

@@ -618,6 +618,61 @@ button:disabled {
   margin: 0;
 }
 
+/* ---- "Кто из нас?" ---- */
+/* Beside the round buttons in the corner, not under them. */
+.trip-place {
+  min-height: 40px;
+  padding-right: 96px;
+}
+
+.trip-text {
+  text-align: center;
+}
+
+.trip-question {
+  font-size: 1.3rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Two columns while they fit; long options one under another. */
+.choice-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.4rem), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choice-list.wide {
+  grid-template-columns: 1fr;
+}
+
+.choice-list button {
+  width: 100%;
+  height: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.choice-list.pictures button {
+  font-size: 2.2rem;
+}
+
+.choice-list button.selected {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.players li.hero-answer {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
 /* ---- Results ---- */
 .result-banner {
   padding: 20px 16px;

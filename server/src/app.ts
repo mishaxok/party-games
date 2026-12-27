@@ -12,6 +12,8 @@ import { createPackStore, type PackStore } from './packs/store.js';
 import { setSecurityHeaders } from './securityHeaders.js';
 import { itemTranslator, type SpyCatalog } from './games/spy/content.js';
 import { spyGame } from './games/spy/definition.js';
+import type { WhoContent } from './games/who/content.js';
+import { whoGame } from './games/who/definition.js';
 import { createStatsApi, type StatsApi } from './stats/http.js';
 import { createStatsQueries } from './stats/queries.js';
 import { createStatsStore, type StatsStore } from './stats/store.js';
@@ -22,6 +24,8 @@ export interface AppOptions {
   db: Database;
   /** Locations of the "Spy" game (built from the location packs, see games/spy/content.ts). */
   spyCatalog: SpyCatalog;
+  /** The questions of "Кто из нас?" (games/who/content.ts). Without them there is no such game. */
+  whoContent?: WhoContent;
   /** Folder with the built frontend (web/dist). Without it only the API works. */
   staticDir?: string;
   /** Tests only: how long an offline player keeps their place. */
@@ -70,7 +74,7 @@ async function handleHttp(
   if (await packsApi.handle(req, res)) return;
   if (statsApi.handle(req, res)) return;
 
-  // Only one game so far: the site root leads straight to it.
+  // The site root leads to the first game; the second one is not announced yet.
   if (req.url === '/') {
     res.writeHead(302, { Location: GAMES[0].path });
     res.end();
@@ -116,7 +120,7 @@ export function createApp(options: AppOptions) {
     connection.once('close', () => guard.disconnected(address));
   });
   const spy = spyGame(options.spyCatalog, { stats: options.stats ?? createStatsStore(options.db), metrics });
-  const rooms = registerRooms(io, [spy], spy.info.id, companies, {
+  const rooms = registerRooms(io, options.whoContent ? [spy, whoGame(options.whoContent)] : [spy], spy.info.id, companies, {
     reconnectGraceMs: options.reconnectGraceMs,
     log,
     packs,

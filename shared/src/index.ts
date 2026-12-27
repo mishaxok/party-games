@@ -3,6 +3,7 @@
 export * from './games.js';
 export * from './room.js';
 export * from './spy.js';
+export * from './who.js';
 export * from './packLimits.js';
 export * from './packs.js';
 export * from './packText.js';

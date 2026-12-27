@@ -1,0 +1,196 @@
+// "Кто из нас?": constants, the settings and what a phone is sent. The rules are in docs/SPEC-who.md.
+import type { WHO } from './games.js';
+import type {
+  EnterResult,
+  RoomActionErrorCode,
+  RoomClientToServerEvents,
+  RoomServerToClientEvents,
+  RoomViewOf,
+} from './room.js';
+
+/** How many stops a trip has. */
+export const WHO_STOPS = { short: 2, normal: 4, long: 6 } as const;
+export const WHO_LENGTHS = ['short', 'normal', 'long'] as const satisfies readonly (keyof typeof WHO_STOPS)[];
+export type WhoLength = (typeof WHO_LENGTHS)[number];
+
+/** Who is at the table. 0: with parents, 1: with friends, 2: 18+ (everybody has to agree). */
+export const WHO_LEVELS = [0, 1, 2] as const;
+export type WhoLevel = (typeof WHO_LEVELS)[number];
+export const ADULT_LEVEL = 2 satisfies WhoLevel;
+
+export const WHO_THEMES = [
+  'travel', 'love', 'internet', 'home', 'work', 'family', 'money', 'nostalgia', 'tech', 'health', 'party',
+] as const;
+export type WhoTheme = (typeof WHO_THEMES)[number];
+
+/** Every time limit is multiplied by it. */
+export const WHO_PACE = { calm: 1.5, normal: 1, fast: 0.7 } as const;
+export const WHO_PACES = ['calm', 'normal', 'fast'] as const satisfies readonly (keyof typeof WHO_PACE)[];
+export type WhoPace = (typeof WHO_PACES)[number];
+
+/** Cards of one stop about one player, the hero. */
+export const HEROES_PER_STOP = 2;
+
+/** "Next" is the host's at once, everybody's after this. */
+export const NEXT_FOR_ALL_MS = 15_000;
+/** "Another question" can be asked for this long after the card has appeared. */
+export const SWAP_MS = 10_000;
+
+export interface WhoSettings {
+  length: WhoLength;
+  level: WhoLevel;
+  /** In the order of WHO_THEMES. May be too few to start (`stopsAvailable`). */
+  themes: WhoTheme[];
+  pace: WhoPace;
+}
+
+/** What the host chooses from. */
+export interface WhoCatalogInfo {
+  /** How many stops the theme has on each level. */
+  themes: { id: WhoTheme; stops: Record<WhoLevel, number> }[];
+}
+
+/** 18+: how many have agreed. Who has not is nobody's business, so names are never sent. */
+export interface AdultCheck {
+  confirmed: number;
+  total: number;
+  /** Have you? */
+  mine: boolean;
+}
+
+export type WhoStepKind =
+  /** The narrator describes the stop. */
+  | 'intro'
+  /** Everybody answers in secret. */
+  | 'choice'
+  /** Who answered what. */
+  | 'reveal'
+  /** The stop is over. */
+  | 'table';
+
+export interface WhoStep {
+  /** Every move says which step it is for: a second tap on "Next" does not turn two screens. */
+  id: string;
+  kind: WhoStepKind;
+  /** Server time (ms) when it ends by itself; null: only by "Next". */
+  endsAt: number | null;
+  durationMs: number | null;
+  /** From when (server time, ms) everybody may press "Next"; null: there is no such button. */
+  nextForAllAt: number | null;
+}
+
+interface WhoCardBase {
+  /** Its number at this stop, from 1. */
+  number: number;
+  total: number;
+  text: string;
+  /** Somebody asked for another question (nobody is told who). */
+  swapped: boolean;
+  /** Until when (server time, ms) you may ask for another question; null: you may not. */
+  swapUntil: number | null;
+  /** While they answer: only how many have, never who. */
+  answered: { count: number; total: number };
+  /** The hero never answered: nobody gets anything for this card. */
+  cancelled: boolean;
+}
+
+/** "Who of us…": everybody names a player, themselves too. */
+export interface WhoVoteCard extends WhoCardBase {
+  type: 'vote';
+  candidates: string[];
+  /** Your answer: a player's id. */
+  mine: string | null;
+  /** On the reveal: voter id -> whom they named. */
+  votes: Record<string, string> | null;
+}
+
+/** "What will the hero do": the hero answers honestly, the others guess. */
+export interface WhoHeroCard extends WhoCardBase {
+  type: 'hero';
+  heroId: string;
+  options: string[];
+  /** The options are pictures. */
+  pictures: boolean;
+  /** Your answer: the number of the option, from 0. */
+  mine: number | null;
+  /** On the reveal: what the hero chose, and player id -> their guess. */
+  truth: { answer: number; guesses: Record<string, number> } | null;
+}
+
+export type WhoCard = WhoVoteCard | WhoHeroCard;
+
+export interface WhoTrip {
+  stop: { number: number; total: number; title: string };
+  step: WhoStep;
+  /** What the narrator says on the intro. */
+  intro: string | null;
+  card: WhoCard | null;
+  /** Everybody who set off, by id: those who have left are still in the answers. */
+  names: Record<string, string>;
+  /** Too few are here: without them the trip ends at this moment (server time, ms). */
+  endsWithoutPlayersAt: number | null;
+}
+
+export interface WhoResults {
+  /** Too few players were left to finish. */
+  early: boolean;
+  stops: number;
+  cards: number;
+}
+
+/** The game as one player sees it. */
+export interface WhoGameView {
+  id: typeof WHO.id;
+  settings: WhoSettings;
+  /** Trips started in this room so far. */
+  tripNumber: number;
+  /** Stops of the chosen level and themes; a trip needs WHO_STOPS of them. */
+  stopsAvailable: number;
+  /** Only on the 18+ level. */
+  adults: AdultCheck | null;
+  /** Only while playing. */
+  trip: WhoTrip | null;
+  /** Only on the results screen. */
+  results: WhoResults | null;
+}
+
+export type WhoRoomView = RoomViewOf<WhoGameView>;
+export type WhoEnterResult = EnterResult<WhoRoomView, WhoCatalogInfo>;
+
+/** What a player may do (the event game:action). `step` is the id of the step it is meant for. */
+export type WhoAction =
+  /** A player's id, or the number of an option. Can be changed until the step ends. */
+  | { type: 'answer'; step: string; answer: string | number }
+  | { type: 'next'; step: string }
+  /** Another question instead of this one: once a trip for each player. */
+  | { type: 'swap'; step: string }
+  /** 18+: "I am 18, I play". */
+  | { type: 'confirmAdult' }
+  /** Host only: from the results back to the lobby. */
+  | { type: 'toLobby' };
+
+export type WhoErrorCode =
+  | RoomActionErrorCode
+  /** The start: the chosen themes have fewer stops than the trip needs. */
+  | 'NOT_ENOUGH_STOPS'
+  /** The start: 18+, and not everybody has agreed. */
+  | 'NOT_ALL_ADULTS'
+  /** The step it was meant for is over. */
+  | 'STEP_OVER'
+  /** "Next" is only the host's yet. */
+  | 'TOO_EARLY'
+  | 'INVALID_ANSWER'
+  /** Another question: the first seconds are over, or you have had yours. */
+  | 'SWAP_OVER'
+  | 'SWAP_USED'
+  /** Another question: there is none left. */
+  | 'NO_OTHER_CARD';
+
+export type WhoClientToServerEvents = RoomClientToServerEvents<
+  WhoRoomView,
+  WhoCatalogInfo,
+  WhoSettings,
+  WhoAction,
+  WhoErrorCode
+>;
+export type WhoServerToClientEvents = RoomServerToClientEvents<WhoRoomView>;

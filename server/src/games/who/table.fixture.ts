@@ -1,0 +1,134 @@
+// Players at a table with a clock of their own: does what the core does (core/socket.ts), but the
+// time goes only when told to, so 15 seconds in a test take none.
+import { fileURLToPath } from 'node:url';
+import type { WhoAction, WhoErrorCode, WhoRoomView, WhoSettings } from '@party/shared';
+import { asHost, contextOf, leaveRoom, play, startGame, tellGame, viewOf } from '../../core/game.js';
+import { createRoom, newPlayer, setConnected, type Room } from '../../core/rooms.js';
+import { loadWhoContent } from './content.js';
+import { whoGame } from './definition.js';
+import { tripOf, type Trip, type WhoSlot } from './state.js';
+
+export const content = loadWhoContent(fileURLToPath(new URL('../../../../content', import.meta.url)));
+export const who = whoGame(content);
+
+/** The same "chance" every time (mulberry32). */
+export function seeded(seed = 1): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Players p1 (the host), p2, p3… called P1, P2, P3… */
+export class Table {
+  room: Room<WhoSlot>;
+  now = 1_000_000;
+  private readonly random: () => number;
+
+  constructor(players = 4, settings: Partial<WhoSettings> = {}, seed = 1) {
+    this.random = seeded(seed);
+    const [host, ...others] = Array.from({ length: players }, (_, i) => newPlayer(`p${i + 1}`, `P${i + 1}`, `token-${i + 1}`));
+    this.room = createRoom('ABCD', host!, who.newSlot());
+    this.room = { ...this.room, players: [host!, ...others] };
+    if (Object.keys(settings).length > 0) this.change(settings);
+  }
+
+  get ids(): string[] {
+    return this.room.players.map((p) => p.id);
+  }
+  get trip(): Trip {
+    return tripOf(this.room.game)!;
+  }
+  private get ctx() {
+    return contextOf(this.room, this.now, this.random);
+  }
+
+  private take(result: { ok: true; room: Room<WhoSlot> } | { ok: false; error: string }): string {
+    if (!result.ok) return result.error;
+    this.room = result.room;
+    return 'ok';
+  }
+
+  change(patch: unknown, playerId = 'p1'): string {
+    return this.take(asHost(this.room, playerId, () => who.changeSettings(this.room.game, patch, this.ctx)));
+  }
+  start(playerId = 'p1'): string {
+    return this.take(startGame(who, this.room, playerId, this.now, this.random));
+  }
+  /** A move exactly as a phone sends it. */
+  send(playerId: string, action: WhoAction | Record<string, unknown>): string {
+    const move = who.parseMove(action as Record<string, unknown>);
+    if (!move) return 'INVALID_ACTION' satisfies WhoErrorCode;
+    const result = who.reduce(this.room.game, { type: 'player', playerId, move }, this.ctx);
+    return this.take(result.ok ? { ok: true, room: { ...this.room, game: result.slot } } : result);
+  }
+  answer(playerId: string, answer: string | number, step = this.trip.step.id): string {
+    return this.send(playerId, { type: 'answer', step, answer });
+  }
+  next(playerId = 'p1', step = this.trip.step.id): string {
+    return this.send(playerId, { type: 'next', step });
+  }
+  swap(playerId: string, step = this.trip.step.id): string {
+    return this.send(playerId, { type: 'swap', step });
+  }
+
+  /** Lets the time go; the game is told of every deadline on the way, as the core does it. */
+  wait(ms: number): void {
+    const until = this.now + ms;
+    for (let told = 0; ; told++) {
+      const deadline = who.deadline(this.room.game, this.ctx);
+      if (deadline === null || deadline > until) break;
+      if (told > 100) throw new Error('the deadline does not move on');
+      this.now = Math.max(this.now, deadline);
+      this.room = tellGame(who, this.room, { type: 'timeout' }, this.now);
+    }
+    this.now = until;
+  }
+
+  drop(playerId: string): void {
+    this.room = setConnected(this.room, playerId, false, this.now);
+    this.room = tellGame(who, this.room, { type: 'playerOffline', playerId }, this.now);
+  }
+  comeBack(playerId: string): void {
+    this.room = setConnected(this.room, playerId, true, this.now);
+    this.room = tellGame(who, this.room, { type: 'playerReturned', playerId }, this.now);
+  }
+  leave(playerId: string): void {
+    this.room = leaveRoom(who, this.room, playerId, this.now)!;
+  }
+  join(id: string): void {
+    this.room = { ...this.room, players: [...this.room.players, newPlayer(id, id.toUpperCase(), `token-${id}`)] };
+  }
+
+  view(playerId: string | null = 'p1'): WhoRoomView {
+    return viewOf(who, this.room, playerId, this.now) as WhoRoomView;
+  }
+
+  /** Some right answer to the card on the screens. */
+  someAnswer(): string | number {
+    return this.trip.current!.card.type === 'vote' ? 'p1' : 0;
+  }
+  answerAll(answer: string | number = this.someAnswer()): void {
+    const { id } = this.trip.step;
+    for (const player of this.ids) if (this.trip.step.id === id) this.answer(player, answer);
+  }
+  /** Goes on until `done`; everybody answers everything. */
+  playUntil(done: (trip: Trip) => boolean): void {
+    for (let i = 0; tripOf(this.room.game) && !done(this.trip); i++) {
+      if (i > 500) throw new Error('never got there');
+      if (this.trip.step.kind === 'choice') this.answerAll();
+      else this.next();
+    }
+  }
+  /** To the next card of the type, with nobody having answered yet. */
+  toCard(type: 'vote' | 'hero'): void {
+    this.playUntil((trip) => trip.step.kind === 'choice' && trip.current!.card.type === type);
+  }
+  /** To the end of the trip. */
+  finish(): void {
+    this.playUntil(() => false);
+  }
+}

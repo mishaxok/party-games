@@ -1,0 +1,86 @@
+// What the game keeps in a room (`room.game`). Secret: what a player may see of it is in view.ts.
+import type { WhoSettings, WhoStepKind } from '@party/shared';
+import type { GameSlot } from '../../core/rooms.js';
+import type { TripCard, TripCardType } from './plan.js';
+
+export interface PlannedStop {
+  id: string;
+  cards: { type: TripCardType; id: string }[];
+}
+
+export interface Step {
+  id: string;
+  kind: WhoStepKind;
+  /** Server time, ms, like every time here. */
+  startedAt: number;
+  /** null: only "Next" ends it. */
+  endsAt: number | null;
+}
+
+/** The card on the screens. */
+export interface CurrentCard {
+  card: TripCard;
+  heroId: string | null;
+  /** The card's module (cards/) alone knows what is in it. */
+  data: unknown;
+  shownAt: number;
+  /** It came instead of another one. */
+  swapped: boolean;
+  /** The hero gave no answer: it does not count. */
+  cancelled: boolean;
+}
+
+/** A trip being played. */
+export interface Trip {
+  plan: PlannedStop[];
+  /** `card`: its index at the stop; -1 on the intro, the number of cards on the table. */
+  position: { stop: number; card: number };
+  step: Step;
+  stepCount: number;
+  intro: string;
+  current: CurrentCard | null;
+  /** Everybody who set off, by id: a name is needed even after the player has left. */
+  names: Record<string, string>;
+  /** Cards shown on this trip, the replaced ones too. */
+  shown: string[];
+  /** How many times each player has been the hero (cancelled cards don't count). */
+  heroCounts: Record<string, number>;
+  lastHero: string | null;
+  /** Whom the first vote of a stop has chosen: the next intro may speak of them. */
+  lastWinner: string | null;
+  /** Who has asked for another question already. Never sent. */
+  swappedBy: string[];
+  cardsPlayed: number;
+  /** Since when fewer players are here than the game needs. */
+  fewSince: number | null;
+  /** The last moment the rules have looked at: a deadline is always after it. */
+  at: number;
+}
+
+export interface Finished {
+  early: boolean;
+  stops: number;
+  cards: number;
+}
+
+export interface WhoMemory {
+  /** Trips started in this room so far. */
+  tripNumber: number;
+  /** Ids of what has been shown here, the most recent last: cards and stops. */
+  seenCards: string[];
+  seenStops: string[];
+  /** 18+: who has agreed (player ids). Never sent, only how many. */
+  adults: string[];
+}
+
+export type WhoState = { phase: 'playing'; trip: Trip } | { phase: 'results'; finished: Finished };
+export type WhoSlot = GameSlot<WhoSettings, WhoMemory, WhoState>;
+
+export function newWhoSlot(settings: WhoSettings): WhoSlot {
+  return { settings, memory: { tripNumber: 0, seenCards: [], seenStops: [], adults: [] }, state: null };
+}
+
+/** The trip being played, or null. */
+export function tripOf({ state }: WhoSlot): Trip | null {
+  return state?.phase === 'playing' ? state.trip : null;
+}

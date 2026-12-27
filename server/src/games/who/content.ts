@@ -2,22 +2,13 @@
 // a player sees a card when it is played. The rules of the texts are in docs/SPEC-who.md, section 10.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { textKey } from '@party/shared';
+import { textKey, WHO_LEVELS, WHO_THEMES } from '@party/shared';
 import { z } from 'zod';
 
 export const MAX_QUESTION_LENGTH = 120;
 export const MAX_OPTION_LENGTH = 45;
 export const HERO_OPTIONS = 4;
 export const MIN_DECOYS = 3;
-
-/** 0: with parents, 1: with friends, 2: 18+. */
-export const LEVELS = [0, 1, 2] as const;
-export type Level = (typeof LEVELS)[number];
-
-export const THEMES = [
-  'travel', 'love', 'internet', 'home', 'work', 'family', 'money', 'nostalgia', 'tech', 'health', 'party',
-] as const;
-export type Theme = (typeof THEMES)[number];
 
 /** What the narrator may comment on. */
 export const LINE_EVENTS = [
@@ -59,7 +50,7 @@ const different = (values: readonly string[]) => new Set(values.map(textKey)).si
 const answers = z.array(text(MAX_OPTION_LENGTH)).refine(different, 'two of them are the same');
 const decoys = answers.refine((list) => list.length >= MIN_DECOYS, `needs at least ${MIN_DECOYS}`);
 
-const level = z.union(LEVELS.map((value) => z.literal(value)), 'must be 0, 1 or 2');
+const level = z.union(WHO_LEVELS.map((value) => z.literal(value)), 'must be 0, 1 or 2');
 const ONCE = [1, 1] as const;
 const hint = text(MAX_OPTION_LENGTH);
 const card = { id: z.string(), level };
@@ -95,7 +86,7 @@ const stopSchema = z
   .strictObject({
     id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'must be lowercase latin letters, digits and "-"'),
     title: text(MAX_OPTION_LENGTH),
-    theme: z.enum(THEMES),
+    theme: z.enum(WHO_THEMES),
     level,
     intros: z.array(introSchema).refine((intros) => intros.some((intro) => !('needs' in intro)), 'needs one that always fits'),
     cards: z.array(cardSchema).min(1),

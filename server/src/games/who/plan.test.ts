@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import { WHO_LENGTHS, WHO_LEVELS, WHO_STOPS, WHO_THEMES, type WhoSettings } from '@party/shared';
+import { allowedStops, anotherCard, buildPlan, cardById, nextHero } from './plan.js';
+import { defaultSettings } from './settings.js';
+import { content, seeded, Table } from './table.fixture.js';
+
+const settingsOf = (patch: Partial<WhoSettings>): WhoSettings => ({ ...defaultSettings(), ...patch });
+const nothingSeen = { seenCards: [], seenStops: [] };
+const stopOf = (id: string) => content.stops.find((stop) => stop.id === id)!;
+
+describe('buildPlan', () => {
+  it('hundreds of trips of every length and level: the right stops and cards, nothing twice', () => {
+    const random = seeded(7);
+    for (const length of WHO_LENGTHS) {
+      for (const level of WHO_LEVELS) {
+        for (let i = 0; i < 200; i++) {
+          const settings = settingsOf({ length, level });
+          const plan = buildPlan(content, settings, nothingSeen, random);
+          expect(plan).toHaveLength(WHO_STOPS[length]);
+          expect(new Set(plan.map((stop) => stop.id)).size).toBe(plan.length);
+          const ids = plan.flatMap((stop) => stop.cards.map((card) => card.id));
+          expect(new Set(ids).size).toBe(ids.length);
+          for (const stop of plan) {
+            expect(stopOf(stop.id).level).toBeLessThanOrEqual(level);
+            expect(stop.cards.map((card) => card.type)).toEqual(['vote', 'vote', 'vote', 'hero', 'hero']);
+            for (const { id, type } of stop.cards) {
+              const card = cardById(content, id);
+              expect(id.startsWith(`${stop.id}.${type}.`)).toBe(true);
+              expect(card.level).toBeLessThanOrEqual(level);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('only the chosen themes, 18+ stops too', () => {
+    const themes = WHO_THEMES.filter((theme) => theme !== 'love');
+    const random = seeded();
+    for (let i = 0; i < 100; i++) {
+      const plan = buildPlan(content, settingsOf({ level: 2, themes }), nothingSeen, random);
+      expect(plan.map((stop) => stopOf(stop.id).theme)).not.toContain('love');
+      expect(plan.map((stop) => stop.id)).toContain('party'); // the only 18+ stop left
+    }
+    expect(allowedStops(content, { level: 1, themes: ['party'] })).toEqual([]);
+  });
+
+  it.each([['short', 1], ['normal', 2], ['long', 2]] as const)('18+, %s: %i of the stops are for adults only', (length, adult) => {
+    const random = seeded(3);
+    for (let i = 0; i < 100; i++) {
+      const plan = buildPlan(content, settingsOf({ level: 2, length }), nothingSeen, random);
+      expect(plan.filter((stop) => stopOf(stop.id).level === 2)).toHaveLength(adult);
+    }
+  });
+
+  it('the level is a preference too: 18+ takes the hottest there is, friends mostly their own', () => {
+    const random = seeded(5);
+    const friends = Array.from({ length: 200 }, () => buildPlan(content, settingsOf({ level: 1 }), nothingSeen, random))
+      .flat()
+      .flatMap((stop) => stop.cards.map((card) => cardById(content, card.id).level));
+    const share = friends.filter((level) => level === 1).length / friends.length;
+    expect(share).toBeGreaterThan(0.6);
+    expect(share).toBeLessThan(0.85);
+
+    // 18+: a lower level only when the stop has no more of the higher one.
+    const settings = settingsOf({ level: 2 });
+    for (const stop of Array.from({ length: 100 }, () => buildPlan(content, settings, nothingSeen, random)).flat()) {
+      for (const type of ['vote', 'hero'] as const) {
+        const chosen = stop.cards.filter((card) => card.type === type).map((card) => cardById(content, card.id).level);
+        const best = stopOf(stop.id).cards.filter((card) => card.type === type).map((card) => card.level);
+        expect(chosen).toEqual(best.sort((a, b) => b - a).slice(0, chosen.length));
+      }
+    }
+  });
+
+  it('remembers the evening: new questions while there are any, then the oldest ones', () => {
+    const table = new Table(4, { length: 'long' });
+    const inOrder: string[] = [];
+    for (let trip = 0; trip < 4; trip++) {
+      expect(table.start()).toBe('ok');
+      inOrder.push(...table.trip.plan.flatMap((stop) => stop.cards.map((card) => card.id)));
+      table.finish();
+    }
+    // 13 stops, 6 a trip: two trips go to different places, and four repeat no question.
+    expect(new Set(inOrder).size).toBe(inOrder.length);
+    expect(new Set(table.room.game.memory.seenStops).size).toBe(13);
+
+    // One theme with two stops: soon there is nothing new, and what comes was seen the longest ago.
+    const settings = settingsOf({ level: 0, length: 'short', themes: ['internet', 'home'] });
+    const votes = stopOf('group-chat').cards.filter((c) => c.type === 'vote' && c.level === 0).map((c) => c.id);
+    const plan = buildPlan(content, settings, { seenCards: votes, seenStops: [] }, seeded());
+    const again = plan.find((stop) => stop.id === 'group-chat')!.cards.slice(0, 3).map((card) => card.id);
+    expect(again).toEqual(votes.slice(0, 3));
+  });
+});
+
+describe('another question', () => {
+  const settings = settingsOf({ level: 1 });
+  const here = { stopId: 'night-train', type: 'vote' as const };
+  const cards = stopOf('night-train').cards.filter((c) => c.type === 'vote').map((c) => c.id);
+
+  it('is of the same stop while it has a new one, then of another, and never one of this trip', () => {
+    const near = anotherCard(content, settings, { ...here, except: new Set(cards.slice(1)), seen: [] }, seeded());
+    expect(near?.id).toBe(cards[0]);
+    const far = anotherCard(content, settings, { ...here, except: new Set(), seen: cards }, seeded());
+    expect(far?.type).toBe('vote');
+    expect(cards).not.toContain(far?.id);
+    const every = content.stops.flatMap((stop) => stop.cards.map((c) => c.id));
+    expect(anotherCard(content, settings, { ...here, except: new Set(every), seen: [] }, seeded())).toBeUndefined();
+    const old = anotherCard(content, settings, { ...here, except: new Set([cards[0]!]), seen: [...cards, ...every.filter((id) => !cards.includes(id))] }, seeded());
+    expect(old?.id).toBe(cards[1]);
+  });
+});
+
+describe('the queue of heroes', () => {
+  it.each([3, 4, 5, 6, 7, 8, 9, 10])('%i players: everybody in turn, never twice in a row', (count) => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const table = new Table(count, { length: 'long' }, seed);
+      table.start();
+      const heroes: string[] = [];
+      while (table.view().phase === 'playing') {
+        if (table.trip.step.kind === 'choice' && table.trip.current!.heroId) heroes.push(table.trip.current!.heroId);
+        if (table.trip.step.kind === 'choice') table.answerAll();
+        else expect(table.next()).toBe('ok'); // or this would never end
+      }
+      expect(heroes).toHaveLength(12);
+      heroes.forEach((hero, i) => expect(hero).not.toBe(heroes[i - 1]));
+      const times = table.ids.map((id) => heroes.filter((hero) => hero === id).length);
+      expect(Math.max(...times) - Math.min(...times)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('passes over a phone that is offline, unless all of them are', () => {
+    const players = [{ id: 'a', offlineSince: 5 }, { id: 'b', offlineSince: null }, { id: 'c', offlineSince: null }];
+    const queue = { heroCounts: { b: 3, c: 1 }, lastHero: 'c' };
+    expect(nextHero(players, queue, seeded())).toBe('b');
+    expect(nextHero(players.map((p) => ({ ...p, offlineSince: 5 })), queue, seeded())).toBe('a');
+    expect(nextHero([players[2]!], queue, seeded())).toBe('c');
+  });
+});

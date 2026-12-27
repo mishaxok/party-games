@@ -1,0 +1,71 @@
+// What each player may see. The only way out for what state.ts keeps: explicit fields only.
+import type { WhoCard, WhoGameView, WhoTrip } from '@party/shared';
+import type { GameContext, Viewer } from '../../core/game.js';
+import { CARD_MODULES } from './cards/index.js';
+import type { WhoContent } from './content.js';
+import { allowedStops } from './plan.js';
+import { adultsOf } from './settings.js';
+import { tripOf, type CurrentCard, type Trip, type WhoSlot } from './state.js';
+import { nextForAllAt, swapUntil, WAIT_PLAYERS_MS } from './trip.js';
+
+export type WhoLobbyView = Pick<WhoGameView, 'settings' | 'tripNumber' | 'stopsAvailable' | 'adults'>;
+export type WhoPlayView = Pick<WhoGameView, 'trip' | 'results'>;
+
+export function whoLobbyView(slot: WhoSlot, { playerId }: Viewer, ctx: GameContext, content: WhoContent): WhoLobbyView {
+  const adults = adultsOf(slot, ctx.players);
+  return {
+    settings: { ...slot.settings, themes: [...slot.settings.themes] },
+    tripNumber: slot.memory.tripNumber,
+    stopsAvailable: allowedStops(content, slot.settings).length,
+    // Only how many: who has not agreed is nobody's business.
+    adults: adults && {
+      confirmed: adults.length,
+      total: ctx.players.length,
+      mine: playerId !== null && adults.includes(playerId),
+    },
+  };
+}
+
+function cardView(trip: Trip, current: CurrentCard, playerId: string | null): WhoCard {
+  const { card, data, heroId, swapped, cancelled } = current;
+  const module = CARD_MODULES[card.type];
+  const waitsFor = module.waitsFor(data);
+  const named = (text: string) => text.replaceAll('{hero}', () => (heroId === null ? '' : trip.names[heroId]!));
+  const own = module.view(card, data, playerId, trip.step.kind === 'reveal');
+  return {
+    // The name may be in an option as well as in the question.
+    ...(own.type === 'hero' ? { ...own, options: own.options.map(named) } : own),
+    number: trip.position.card + 1,
+    total: trip.plan[trip.position.stop]!.cards.length,
+    text: named(card.text),
+    swapped,
+    swapUntil: swapUntil(trip, playerId),
+    answered: { count: waitsFor.filter((id) => module.hasAnswered(data, id)).length, total: waitsFor.length },
+    cancelled,
+  };
+}
+
+export function whoView(slot: WhoSlot, { playerId }: Viewer, content: WhoContent): WhoPlayView {
+  const trip = tripOf(slot);
+  const results = slot.state?.phase === 'results' ? { ...slot.state.finished } : null;
+  return { trip: trip && tripView(trip, playerId, content), results };
+}
+
+function tripView(trip: Trip, playerId: string | null, content: WhoContent): WhoTrip {
+  const { step, plan, position, current, fewSince } = trip;
+  const stop = content.stops.find(({ id }) => id === plan[position.stop]!.id)!;
+  return {
+    stop: { number: position.stop + 1, total: plan.length, title: stop.title },
+    step: {
+      id: step.id,
+      kind: step.kind,
+      endsAt: step.endsAt,
+      durationMs: step.endsAt === null ? null : step.endsAt - step.startedAt,
+      nextForAllAt: step.kind === 'choice' ? null : nextForAllAt(trip),
+    },
+    intro: step.kind === 'intro' ? trip.intro : null,
+    card: current && cardView(trip, current, playerId),
+    names: { ...trip.names },
+    endsWithoutPlayersAt: fewSince === null ? null : fewSince + WAIT_PLAYERS_MS,
+  };
+}

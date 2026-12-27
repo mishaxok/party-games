@@ -1,0 +1,114 @@
+import { expect, type Browser, type Page } from '@playwright/test';
+import { openPhone, test, typeName, type Phone } from './phones';
+
+// "Кто из нас?": from the page of the game to the results, on several phones.
+
+const NAMES = ['Миша', 'Аня', 'Олег', 'Ира'];
+
+async function gather(browser: Browser, names = NAMES): Promise<Phone[]> {
+  const phones = await Promise.all(names.map((name) => openPhone(browser, name)));
+  const [host, ...guests] = phones;
+  await host!.page.goto('/who');
+  await typeName(host!.page, host!.name);
+  await host!.page.getByRole('button', { name: 'Создать комнату' }).click();
+  await expect(host!.page).toHaveURL(/\/who\/[A-Z]{4}$/);
+  for (const guest of guests) {
+    await guest.page.goto(host!.page.url());
+    await typeName(guest.page, guest.name);
+    await guest.page.getByRole('button', { name: 'Войти в комнату' }).click();
+    await expect(guest.page.getByText('Настройки выбирает хост')).toBeVisible();
+  }
+  return phones;
+}
+
+const choice = (page: Page) => page.locator('.choice-list button');
+const next = (page: Page) => page.getByRole('button', { name: 'Дальше' });
+const start = (page: Page) => page.getByRole('button', { name: 'Поехали!' });
+const onAll = (phones: Phone[], check: (page: Page) => Promise<void>) => Promise.all(phones.map(({ page }) => check(page)));
+
+test('a short trip of four, with a reload in the middle of a question', async ({ browser }) => {
+  const phones = await gather(browser);
+  const [host, guest] = phones;
+  // Rooms of this game can't be pinned yet.
+  await expect(host!.page.getByRole('button', { name: 'Закрепить комнату' })).toHaveCount(0);
+  await host!.page.getByRole('radio', { name: 'Короткая' }).click();
+  await expect(guest!.page.getByText('Длина: Короткая')).toBeVisible();
+  await start(host!.page).click();
+
+  for (let stop = 1; stop <= 2; stop++) {
+    await onAll(phones, (page) => expect(page.getByText(`Остановка ${stop} из 2`)).toBeVisible());
+    await expect(next(guest!.page)).toBeHidden(); // the host's for the first seconds
+    await next(host!.page).click();
+    for (let card = 1; card <= 5; card++) {
+      await onAll(phones, (page) => expect(page.getByText(`Вопрос ${card} из 5`)).toBeVisible());
+      await choice(guest!.page).first().click();
+      await expect(host!.page.getByText('Ответили: 1 из 4')).toBeVisible();
+      if (card === 2) {
+        const question = await guest!.page.locator('.trip-question').innerText();
+        await guest!.page.reload();
+        await expect(guest!.page.locator('.trip-question')).toHaveText(question);
+        await expect(choice(guest!.page).first()).toHaveAttribute('aria-pressed', 'true');
+      }
+      for (const { page } of phones.filter((phone) => phone !== guest)) await choice(page).last().click();
+      await onAll(phones, (page) => expect(page.locator('.players')).toBeVisible()); // who answered what
+      await next(host!.page).click();
+    }
+    await expect(guest!.page.getByText('Остановка позади')).toBeVisible();
+    await next(host!.page).click();
+  }
+
+  await onAll(phones, (page) => expect(page.getByText('Поездка окончена')).toBeVisible());
+  await expect(guest!.page.getByText('Позади 2 остановки и 10 вопросов')).toBeVisible();
+  await host!.page.getByRole('button', { name: 'Ещё поездка' }).click();
+  await onAll(phones, (page) => expect(page.getByText('Остановка 1 из 2')).toBeVisible());
+});
+
+test('18+ starts when everybody has confirmed; too few themes do not start at all', async ({ browser }) => {
+  const phones = await gather(browser, NAMES.slice(0, 3));
+  const [host, guest] = phones;
+  await host!.page.getByRole('radio', { name: '18+' }).click();
+  await expect(start(host!.page)).toBeDisabled();
+  for (const [i, { page }] of phones.entries()) {
+    await page.getByRole('button', { name: 'Мне есть 18, играю' }).click();
+    await expect(guest!.page.getByText(`Подтвердили ${i + 1} из 3`, { exact: true })).toBeVisible();
+  }
+  await expect(start(host!.page)).toBeEnabled();
+
+  for (const theme of ['Путешествия', 'Любовь', 'Интернет', 'Быт', 'Семья', 'Деньги', 'Технологии', 'Спорт', 'Вечеринка']) {
+    await host!.page.getByRole('checkbox', { name: theme }).click();
+    await expect(host!.page.getByRole('checkbox', { name: theme })).not.toBeChecked();
+  }
+  await expect(host!.page.locator('.problem')).toContainText('Тем мало');
+  await expect(start(host!.page)).toBeDisabled();
+  await host!.page.getByRole('checkbox', { name: 'Любовь' }).click();
+  await start(host!.page).click();
+  await onAll(phones, (page) => expect(page.getByText('Остановка 1 из 4')).toBeVisible());
+});
+
+test('another question: a new text for everybody, one for each player', async ({ browser }) => {
+  const phones = await gather(browser, NAMES.slice(0, 3));
+  const [host, guest] = phones;
+  await start(host!.page).click();
+  await next(host!.page).click();
+  const question = host!.page.locator('.trip-question');
+  const before = await question.innerText();
+  await guest!.page.getByRole('button', { name: 'Другой вопрос' }).click();
+  await expect(question).not.toHaveText(before);
+  await onAll(phones, (page) => expect(page.getByText('Вопрос заменили')).toBeVisible());
+  await expect(guest!.page.getByRole('button', { name: 'Другой вопрос' })).toBeHidden();
+  await expect(host!.page.getByRole('button', { name: 'Другой вопрос' })).toBeVisible();
+  // Its time is ten seconds.
+  await expect(host!.page.getByRole('button', { name: 'Другой вопрос' })).toBeHidden({ timeout: 12_000 });
+});
+
+test('a link of "Spy" with the code of this game leads to the room, and its address becomes right', async ({ browser }) => {
+  const [host] = await gather(browser, NAMES.slice(0, 1));
+  const code = host!.page.url().slice(-4);
+  const guest = await openPhone(browser, 'Аня');
+  await guest.page.goto(`/spy/${code}`);
+  await typeName(guest.page, 'Аня');
+  await guest.page.getByRole('button', { name: 'Войти в комнату' }).click();
+  await expect(guest.page.getByText('Кто за столом')).toBeVisible();
+  await expect(guest.page).toHaveURL(new RegExp(`/who/${code}$`));
+  await expect(guest.page).toHaveTitle(`Кто из нас? · ${code}`);
+});
