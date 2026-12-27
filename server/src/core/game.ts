@@ -70,6 +70,8 @@ export interface GameDefinition<
   canStart(slot: Slot, ctx: GameContext): { ok: true } | { ok: false; error: RoomActionErrorCode | MoveError };
   /** Only after `canStart` agreed. */
   start(slot: Slot, ctx: GameContext): Slot;
+  /** Somebody new is in the room, the first one too: never in the middle of a game. They are in `ctx.players` already. */
+  playerJoined?(slot: Slot, playerId: string, ctx: GameContext): Slot;
   /** What the phone sent as a move (anything with a `type`, maybe); null: this game has no such move. */
   parseMove(data: Record<string, unknown>): Move | null;
   /** `state: null` in the answer: the game is over without results, back to the lobby. */
@@ -192,6 +194,16 @@ export function tellGame<Slot extends AnyGameSlot, Move, E extends string>(
 ): Room<Slot> {
   const result = withSlot(room, game.reduce(room.game, action, contextOf(room, now)));
   return result.ok ? result.room : room;
+}
+
+/** The game hears of somebody new, if it wants to know. */
+export function welcome<Slot extends AnyGameSlot>(
+  game: { playerJoined?(slot: Slot, playerId: string, ctx: GameContext): Slot },
+  room: Room<Slot>,
+  playerId: string,
+  now: number,
+): Room<Slot> {
+  return game.playerJoined ? { ...room, game: game.playerJoined(room.game, playerId, contextOf(room, now)) } : room;
 }
 
 export function momentOf<Slot extends AnyGameSlot>(room: Room<Slot>): Moment<Slot> {

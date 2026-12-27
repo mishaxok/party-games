@@ -119,6 +119,7 @@ export function LobbyScreen({
         {room.players.map((p) => (
           <li key={p.id}>
             <span className={p.connected ? '' : 'offline'}>
+              {screens.PlayerIcon && <screens.PlayerIcon room={room} playerId={p.id} />}
               {p.name}
               {p.id === playerId && <span className="muted"> {t.you}</span>}
               {!p.connected && <span title={t.offlinePlace}> 📵</span>}

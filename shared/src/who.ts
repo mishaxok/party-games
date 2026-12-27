@@ -13,6 +13,11 @@ export const WHO_STOPS = { short: 2, normal: 4, long: 6 } as const;
 export const WHO_LENGTHS = ['short', 'normal', 'long'] as const satisfies readonly (keyof typeof WHO_STOPS)[];
 export type WhoLength = (typeof WHO_LENGTHS)[number];
 
+/** Everybody in the room has an animal of their own: more of them than places, so they are not known in advance. */
+export const WHO_AVATARS = [
+  '🦊', '🐼', '🐸', '🐙', '🦉', '🐯', '🐷', '🦄', '🐨', '🐵', '🐧', '🦁', '🐮', '🐰', '🐻', '🐔', '🦖', '🐳', '🦔', '🐝',
+] as const;
+
 /** Who is at the table. 0: with parents, 1: with friends, 2: 18+ (everybody has to agree). */
 export const WHO_LEVELS = [0, 1, 2] as const;
 export type WhoLevel = (typeof WHO_LEVELS)[number];
@@ -142,6 +147,8 @@ export interface WhoTableRow {
   points: number;
   /** Of them at the last stop. */
   gained: number;
+  /** The place before it; null after the first stop. */
+  before: number | null;
 }
 
 export interface WhoTrip {
@@ -177,6 +184,8 @@ export interface WhoGameView {
   tripNumber: number;
   /** Stops of the chosen level and themes; a trip needs WHO_STOPS of them. */
   stopsAvailable: number;
+  /** Player id -> their animal (an index in WHO_AVATARS); whoever has left the trip too. */
+  avatars: Record<string, number>;
   /** Only on the 18+ level. */
   adults: AdultCheck | null;
   /** Only while playing. */

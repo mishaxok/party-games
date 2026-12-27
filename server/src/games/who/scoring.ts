@@ -39,15 +39,18 @@ export function add(a: Points, b: Points): Points {
 }
 
 /** The most points first; equal points share a place, and the next place is skipped: 1, 2, 2, 4. */
-export function ranking(players: readonly { id: string; name: string }[], total: Points, gained: Points) {
+export function ranking(players: readonly { id: string; name: string }[], total: Points, gained: Points, isFirst = false) {
   const points = (id: string) => total[id] ?? 0;
+  const old = (id: string) => points(id) - (gained[id] ?? 0);
+  const placeBy = (count: (id: string) => number, id: string) => 1 + players.filter((other) => count(other.id) > count(id)).length;
   return players
     .map(({ id, name }) => ({
       playerId: id,
       name,
       points: points(id),
       gained: gained[id] ?? 0,
-      place: 1 + players.filter((other) => points(other.id) > points(id)).length,
+      place: placeBy(points, id),
+      before: isFirst ? null : placeBy(old, id),
     }))
     .sort((a, b) => a.place - b.place);
 }

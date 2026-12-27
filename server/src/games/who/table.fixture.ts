@@ -2,7 +2,7 @@
 // time goes only when told to, so 15 seconds in a test take none.
 import { fileURLToPath } from 'node:url';
 import type { WhoAction, WhoErrorCode, WhoRoomView, WhoSettings } from '@party/shared';
-import { asHost, contextOf, leaveRoom, play, startGame, tellGame, viewOf } from '../../core/game.js';
+import { asHost, contextOf, leaveRoom, startGame, tellGame, viewOf, welcome } from '../../core/game.js';
 import { createRoom, newPlayer, setConnected, type Room } from '../../core/rooms.js';
 import { loadWhoContent } from './content.js';
 import { whoGame } from './definition.js';
@@ -32,7 +32,12 @@ export class Table {
     this.random = seeded(seed);
     const [host, ...others] = Array.from({ length: players }, (_, i) => newPlayer(`p${i + 1}`, `P${i + 1}`, `token-${i + 1}`));
     this.room = createRoom('ABCD', host!, who.newSlot());
-    this.room = { ...this.room, players: [host!, ...others] };
+    this.room = { ...this.room, players: [host!] };
+    this.greet(host!.id);
+    for (const player of others) {
+      this.room = { ...this.room, players: [...this.room.players, player] };
+      this.greet(player.id);
+    }
     if (Object.keys(settings).length > 0) this.change(settings);
   }
 
@@ -44,6 +49,10 @@ export class Table {
   }
   private get ctx() {
     return contextOf(this.room, this.now, this.random);
+  }
+
+  private greet(playerId: string): void {
+    this.room = welcome({ playerJoined: (slot: WhoSlot, id) => who.playerJoined!(slot, id, this.ctx) }, this.room, playerId, this.now);
   }
 
   private take(result: { ok: true; room: Room<WhoSlot> } | { ok: false; error: string }): string {
@@ -101,6 +110,7 @@ export class Table {
   }
   join(id: string): void {
     this.room = { ...this.room, players: [...this.room.players, newPlayer(id, id.toUpperCase(), `token-${id}`)] };
+    this.greet(id);
   }
 
   view(playerId: string | null = 'p1'): WhoRoomView {

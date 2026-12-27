@@ -12,6 +12,7 @@ import {
   type WhoStepKind,
 } from '@party/shared';
 import type { GameContext, SlotResult } from '../../core/game.js';
+import { onlyHere } from './avatars.js';
 import { CARD_MODULES } from './cards/index.js';
 import type { WhoContent } from './content.js';
 import { allowedStops, anotherCard, buildPlan, cardById, nextHero, type TripCard } from './plan.js';
@@ -43,7 +44,7 @@ export function canStart(slot: WhoSlot, ctx: GameContext, content: Content): { o
 
 export function startTrip(slot: WhoSlot, ctx: GameContext, content: Content): WhoSlot {
   const tripNumber = slot.memory.tripNumber + 1;
-  const started = { ...slot, memory: { ...slot.memory, tripNumber } };
+  const started = { ...slot, memory: { ...slot.memory, tripNumber, avatars: onlyHere(slot.memory.avatars, ctx) } };
   const trip: Trip = {
     plan: buildPlan(content, slot.settings, slot.memory, ctx.random),
     position: { stop: 0, card: -1 },
@@ -121,7 +122,8 @@ function openCard(slot: WhoSlot, trip: Trip, index: number, ctx: GameContext, co
 }
 
 /** Who is where: those who are still in the room, offline too. */
-export const tableOf = ({ scores, stopScores }: Trip, ctx: GameContext) => ranking(ctx.players, scores, stopScores);
+export const tableOf = ({ scores, stopScores, position }: Trip, ctx: GameContext) =>
+  ranking(ctx.players, scores, stopScores, position.stop === 0);
 
 /** The last stop counts double, and jokers can't make it four times. */
 export const isLastStop = ({ position, plan }: Trip) => position.stop === plan.length - 1;
@@ -216,7 +218,7 @@ export function lookAgain(slot: WhoSlot, ctx: GameContext): WhoSlot {
 export function playerLeft(slot: WhoSlot, ctx: GameContext, playerId: string): WhoSlot {
   const memory = { ...slot.memory, adults: slot.memory.adults.filter((id) => id !== playerId) };
   const trip = tripOf(slot);
-  if (!trip) return { ...slot, memory };
+  if (!trip) return { ...slot, memory: slot.state ? memory : { ...memory, avatars: onlyHere(memory.avatars, ctx) } };
   let { current } = trip;
   if (current && trip.step.kind === 'choice') {
     const data: unknown = CARD_MODULES[current.card.type].playerLeft(current.data, playerId);

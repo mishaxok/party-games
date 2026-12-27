@@ -2,6 +2,7 @@
 // only connects them.
 import { WHO, type WhoCatalogInfo, type WhoErrorCode } from '@party/shared';
 import type { GameDefinition } from '../../core/game.js';
+import { giveAvatar } from './avatars.js';
 import type { WhoContent } from './content.js';
 import { parseWhoMove, type WhoMove } from './moves.js';
 import { catalogOf, changeSettings, confirmAdult, defaultSettings } from './settings.js';
@@ -22,6 +23,7 @@ export function whoGame(content: WhoContent): WhoDefinition {
     catalog: () => catalog,
     canStart: (slot, ctx) => canStart(slot, ctx, content),
     start: (slot, ctx) => startTrip(slot, ctx, content),
+    playerJoined: giveAvatar,
     parseMove: parseWhoMove,
     reduce(slot, action, ctx) {
       if (action.type === 'playerLeft') return { ok: true, slot: playerLeft(slot, ctx, action.playerId) };
