@@ -66,7 +66,8 @@ export interface GameDefinition<
   addPack?(slot: Slot, pack: Pack, ctx: GameContext): SlotResult<Slot, SettingsErrorCode>;
   /** The built-in content to choose from, sent once on entering. */
   catalog(lang: PackLang): Catalog;
-  canStart(slot: Slot, ctx: GameContext): { ok: true } | { ok: false; error: RoomActionErrorCode };
+  /** The game may have reasons of its own to refuse. */
+  canStart(slot: Slot, ctx: GameContext): { ok: true } | { ok: false; error: RoomActionErrorCode | MoveError };
   /** Only after `canStart` agreed. */
   start(slot: Slot, ctx: GameContext): Slot;
   /** What the phone sent as a move (anything with a `type`, maybe); null: this game has no such move. */
@@ -148,18 +149,18 @@ export function asHost<Slot extends AnyGameSlot, E extends string>(
   return withSlot(room, change());
 }
 
-type Startable<Slot extends AnyGameSlot> = Pick<
-  GameDefinition<Slot, never, never, object, object, object>,
+type Startable<Slot extends AnyGameSlot, E extends string> = Pick<
+  GameDefinition<Slot, never, E, object, object, object>,
   'canStart' | 'start'
 >;
 
-export function startGame<Slot extends AnyGameSlot>(
-  game: Startable<Slot>,
+export function startGame<Slot extends AnyGameSlot, E extends string = never>(
+  game: Startable<Slot, E>,
   room: Room<Slot>,
   playerId: string,
   now: number,
   random?: () => number,
-): RoomChange<Slot, RoomActionErrorCode> {
+): RoomChange<Slot, RoomActionErrorCode | E> {
   const ctx = contextOf(room, now, random);
   return asHost(room, playerId, () => {
     const allowed = game.canStart(room.game, ctx);

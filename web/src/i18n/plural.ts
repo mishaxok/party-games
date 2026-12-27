@@ -12,3 +12,7 @@ export const count = (n: number, forms: readonly [string, string, string]): stri
 
 /** English: "1 vote", "2 votes". */
 export const countEn = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+/** A text of a list where some name a number that is known only on the screen (the players a game needs). */
+export type NumberText = string | ((n: number) => string);
+export const withNumber = (text: NumberText, n: number): string => (typeof text === 'string' ? text : text(n));

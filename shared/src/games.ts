@@ -7,9 +7,11 @@ export interface GameInfo {
   path: string;
   minPlayers: number;
   maxPlayers: number;
+  /** Its rooms can be pinned as companies. The database keeps the settings of one game so far. */
+  companies?: true;
 }
 
-export const SPY = { id: 'spy', path: '/spy', minPlayers: 3, maxPlayers: 10 } as const satisfies GameInfo;
+export const SPY = { id: 'spy', path: '/spy', minPlayers: 3, maxPlayers: 10, companies: true } as const satisfies GameInfo;
 
 /** Every game the site opens. The first one is where the site root leads. */
 export const GAMES = [SPY] as const satisfies readonly GameInfo[];

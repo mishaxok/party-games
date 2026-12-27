@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MIN_PLAYERS, SPY, type RoomView, type RoundOutcome, type SpyMode } from '@party/shared';
-import type { GameActions, GameOutcome } from './actions';
+import { gameError, type GameActions, type GameOutcome } from './actions';
 import { useT, type Texts } from '../../i18n';
 import { StatsLink } from '../../room/StatsLink';
 
@@ -43,7 +43,7 @@ export function ResultsScreen({ room, playerId, actions, onLeave }: Props) {
     setBusy(true);
     setError('');
     const outcome = await action();
-    if (!outcome.ok) setError(t.errors.game[outcome.error]);
+    if (!outcome.ok) setError(gameError(t, outcome.error));
     setBusy(false);
   }
 

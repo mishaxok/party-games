@@ -40,6 +40,10 @@ export interface GameScreens<Room extends AnyRoom, Catalog> {
   LobbySettings: ComponentType<LobbySettingsProps<Room, Catalog>>;
   /** The host's button in the lobby. */
   startLabel: (t: Texts, room: Room) => string;
+  /** Under that button, once there are enough players. `blocked`: the game can't start yet, and why. */
+  startHint: (t: Texts, room: Room, isHost: boolean) => { text: string; blocked?: boolean };
+  /** Why the server refused to start the game or to make a move. */
+  errorText: (t: Texts, code: string) => string;
   Playing: ComponentType<GameScreenProps<Room>>;
   Results: ComponentType<GameScreenProps<Room>>;
   /** For the "?" button. `label`: what this room has chosen; `room` is null outside a room. */

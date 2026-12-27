@@ -6,22 +6,22 @@ import {
   MAX_CUSTOM_SETS,
   MAX_MESSAGE_LENGTH,
   MAX_NAME_LENGTH,
-  MAX_PLAYERS,
-  MIN_PLAYERS,
   type DeleteCompanyErrorCode,
   type GameErrorCode,
   type PinErrorCode,
   type RoomErrorCode,
   type SettingsErrorCode,
 } from '@party/shared';
-import { count, plural } from './plural';
+import { count, plural, type NumberText } from './plural';
 
+const PLAYERS = ['игрок', 'игрока', 'игроков'] as const;
 const VOTES = ['голос', 'голоса', 'голосов'] as const;
 const NO_RESPONSE = 'Сервер не ответил — попробуй ещё раз';
 const NOT_IN_ROOM = 'Ты уже не в комнате — зайди снова';
 
 export const ru = {
   spy: 'Шпион',
+  who: 'Кто из нас?',
   cancel: 'Отмена',
   close: 'Закрыть',
   loading: 'Загружаем…',
@@ -289,7 +289,7 @@ export const ru = {
       INVALID_NAME: `Введи имя (до ${MAX_NAME_LENGTH} символов)`,
       INVALID_CODE: 'Код комнаты — 4 латинские буквы',
       ROOM_NOT_FOUND: 'Комната не найдена — проверь код',
-      ROOM_FULL: `В комнате уже ${MAX_PLAYERS} игроков`,
+      ROOM_FULL: (max: number) => `В комнате уже ${count(max, PLAYERS)}`,
       NAME_TAKEN: 'Это имя уже занято в комнате',
       GAME_IN_PROGRESS: 'В комнате уже идёт раунд — подожди, пока он закончится',
       SESSION_NOT_FOUND: 'Тебя уже нет в этой комнате — войди заново',
@@ -297,10 +297,11 @@ export const ru = {
       SERVER_FULL: 'Сервер переполнен — попробуй чуть позже',
       UNKNOWN_GAME: 'Такой игры на сервере нет — обнови страницу',
       NO_RESPONSE,
-    } satisfies Record<RoomErrorCode | 'NO_RESPONSE', string>,
+    } satisfies Record<RoomErrorCode | 'NO_RESPONSE', NumberText>,
     pin: {
       NOT_IN_ROOM,
       NOT_HOST: 'Закрепить комнату может только хост',
+      NOT_IN_THIS_GAME: 'Комнату этой игры закрепить пока нельзя',
       ALREADY_PINNED: 'Комната уже закреплена',
       INVALID_COMPANY_NAME: `Введи название (до ${MAX_COMPANY_NAME_LENGTH} символов)`,
       TOO_MANY_TRIES: 'Слишком много закреплённых комнат за день — попробуй завтра',
@@ -325,7 +326,7 @@ export const ru = {
     game: {
       NOT_IN_ROOM,
       NOT_HOST: 'Это может только хост',
-      NOT_ENOUGH_PLAYERS: `Нужно минимум ${MIN_PLAYERS} ${plural(MIN_PLAYERS, ['игрок', 'игрока', 'игроков'])}`,
+      NOT_ENOUGH_PLAYERS: (min: number) => `Нужно минимум ${count(min, PLAYERS)}`,
       GAME_IN_PROGRESS: 'Раунд уже идёт',
       NO_GAME: 'Раунд уже закончился',
       NO_RESULTS: 'Итогов уже нет',
@@ -342,7 +343,7 @@ export const ru = {
       TOO_FAST: 'Не так быстро — подожди пару секунд',
       FEED_FULL: 'В этом раунде уже слишком много вопросов',
       NO_RESPONSE,
-    } satisfies Record<GameErrorCode | 'NO_RESPONSE', string>,
+    } satisfies Record<GameErrorCode | 'NO_RESPONSE', NumberText>,
   },
 };
 

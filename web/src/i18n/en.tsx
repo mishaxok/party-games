@@ -4,8 +4,6 @@ import {
   MAX_CUSTOM_SETS,
   MAX_MESSAGE_LENGTH,
   MAX_NAME_LENGTH,
-  MAX_PLAYERS,
-  MIN_PLAYERS,
 } from '@party/shared';
 import { countEn } from './plural';
 import type { Texts } from './ru';
@@ -15,6 +13,7 @@ const NOT_IN_ROOM = 'You are no longer in the room — join again';
 
 export const en: Texts = {
   spy: 'Spy',
+  who: 'Who of us?',
   cancel: 'Cancel',
   close: 'Close',
   loading: 'Loading…',
@@ -286,7 +285,7 @@ export const en: Texts = {
       INVALID_NAME: `Enter a name (up to ${MAX_NAME_LENGTH} characters)`,
       INVALID_CODE: 'A room code is 4 Latin letters',
       ROOM_NOT_FOUND: 'Room not found — check the code',
-      ROOM_FULL: `The room already has ${MAX_PLAYERS} players`,
+      ROOM_FULL: (max) => `The room already has ${max} players`,
       NAME_TAKEN: 'This name is already taken in the room',
       GAME_IN_PROGRESS: 'A round is already on in this room — wait until it ends',
       SESSION_NOT_FOUND: 'You are no longer in this room — join again',
@@ -298,6 +297,7 @@ export const en: Texts = {
     pin: {
       NOT_IN_ROOM,
       NOT_HOST: 'Only the host can pin the room',
+      NOT_IN_THIS_GAME: 'Rooms of this game can’t be pinned yet',
       ALREADY_PINNED: 'The room is already pinned',
       INVALID_COMPANY_NAME: `Enter a name (up to ${MAX_COMPANY_NAME_LENGTH} characters)`,
       TOO_MANY_TRIES: 'Too many pinned rooms today — try again tomorrow',
@@ -322,7 +322,7 @@ export const en: Texts = {
     game: {
       NOT_IN_ROOM,
       NOT_HOST: 'Only the host can do this',
-      NOT_ENOUGH_PLAYERS: `At least ${countEn(MIN_PLAYERS, 'player is', 'players are')} needed`,
+      NOT_ENOUGH_PLAYERS: (min) => `At least ${countEn(min, 'player is', 'players are')} needed`,
       GAME_IN_PROGRESS: 'The round is already on',
       NO_GAME: 'The round is already over',
       NO_RESULTS: 'The results are already gone',

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Card, RoomView } from '@party/shared';
-import type { GameActions, GameOutcome } from './actions';
+import { gameError, type GameActions, type GameOutcome } from './actions';
 import { GuessSheet } from './GuessSheet';
 import { useT } from '../../i18n';
 import { RevealCard } from './RevealCard';
@@ -85,7 +85,7 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
     setBusy(true);
     setError('');
     const result = await action();
-    if (!result.ok) showError(t.errors.game[result.error]);
+    if (!result.ok) showError(gameError(t, result.error));
     setBusy(false);
     return result;
   }
