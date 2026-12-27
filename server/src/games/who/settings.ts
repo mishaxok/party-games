@@ -14,7 +14,7 @@ import type { GameContext, SlotResult } from '../../core/game.js';
 import type { WhoContent } from './content.js';
 import type { WhoSlot } from './state.js';
 
-export const defaultSettings = (): WhoSettings => ({ length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal' });
+export const defaultSettings = (): WhoSettings => ({ length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', anonymous: false });
 
 /** One of the options, or undefined if it is anything else. */
 const oneOf = <T>(options: readonly T[], value: unknown): T | undefined => options.find((option) => option === value);
@@ -22,11 +22,15 @@ const oneOf = <T>(options: readonly T[], value: unknown): T | undefined => optio
 /** What a phone sent, which may be anything, as a patch; null if any field is wrong. */
 function parsePatch(patch: unknown): Partial<WhoSettings> | null {
   if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return null;
-  const { length, level, themes, pace } = patch as Record<string, unknown>;
+  const { length, level, themes, pace, anonymous } = patch as Record<string, unknown>;
   const result: Partial<WhoSettings> = {};
   if (length !== undefined && !(result.length = oneOf(WHO_LENGTHS, length))) return null;
   if (level !== undefined && (result.level = oneOf(WHO_LEVELS, level)) === undefined) return null;
   if (pace !== undefined && !(result.pace = oneOf(WHO_PACES, pace))) return null;
+  if (anonymous !== undefined) {
+    if (typeof anonymous !== 'boolean') return null;
+    result.anonymous = anonymous;
+  }
   if (themes !== undefined) {
     if (!Array.isArray(themes) || !themes.every((theme) => oneOf(WHO_THEMES, theme))) return null;
     result.themes = WHO_THEMES.filter((theme) => themes.includes(theme));

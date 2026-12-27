@@ -4,6 +4,7 @@ import type { GameScreenProps } from '../../room/game';
 import { act, startTrip, useMoves } from './actions';
 import { AdultPanel } from './AdultPanel';
 import { startHint } from './hint';
+import { PointsTable } from './PointsTable';
 import { useWhoTexts } from './texts';
 
 export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRoomView>) {
@@ -24,6 +25,8 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
         {results.early && <p>{texts.results.early}</p>}
         <p className="muted">{texts.results.summary(results.stops, results.cards)}</p>
       </div>
+
+      <PointsTable rows={results.table} playerId={playerId} />
 
       {/* Somebody new came in since the last trip: 18+ needs their word too. */}
       {adults && adults.confirmed < adults.total && <AdultPanel adults={adults} />}

@@ -14,11 +14,11 @@ const kind = (table: Table) => table.view().game.trip?.step.kind ?? table.view()
 describe('the settings', () => {
   it('are the host’s, and only what there is to choose', () => {
     const table = new Table();
-    expect(table.view().game.settings).toEqual({ length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal' });
+    expect(table.view().game.settings).toEqual({ length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', anonymous: false });
     expect(table.change({ length: 'short' }, 'p2')).toBe('NOT_HOST');
     expect(table.change({ length: 'long', level: 0, pace: 'calm', themes: ['money', 'travel', 'money'] })).toBe('ok');
-    expect(table.view().game.settings).toEqual({ length: 'long', level: 0, pace: 'calm', themes: ['travel', 'money'] });
-    for (const bad of [null, [], 'x', { length: 'huge' }, { level: 3 }, { level: '1' }, { pace: 1 }, { themes: 'love' }, { themes: ['space'] }, { length: null }, { pace: 'toString' }]) {
+    expect(table.view().game.settings).toEqual({ length: 'long', level: 0, pace: 'calm', themes: ['travel', 'money'], anonymous: false });
+    for (const bad of [null, [], 'x', { length: 'huge' }, { level: 3 }, { level: '1' }, { pace: 1 }, { themes: 'love' }, { themes: ['space'] }, { length: null }, { pace: 'toString' }, { anonymous: 1 }]) {
       expect(table.change(bad), JSON.stringify(bad)).toBe('INVALID_SETTINGS');
     }
     table.change({ themes: [...WHO_THEMES] });
@@ -384,7 +384,7 @@ describe('lost connections', () => {
     expect(kind(table)).toBe('reveal');
     table.drop('p3');
     table.wait(60_000);
-    expect(table.view().game.results).toEqual({ early: true, stops: 0, cards: 1 });
+    expect(table.view().game.results).toMatchObject({ early: true, stops: 0, cards: 1 });
   });
 
   it('fewer than three are left: the results at once', () => {

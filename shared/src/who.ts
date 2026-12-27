@@ -36,12 +36,17 @@ export const NEXT_FOR_ALL_MS = 15_000;
 /** "Another question" can be asked for this long after the card has appeared. */
 export const SWAP_MS = 10_000;
 
+/** With fewer players the points would tell who voted how anyway. */
+export const MIN_ANONYMOUS_PLAYERS = 4;
+
 export interface WhoSettings {
   length: WhoLength;
   level: WhoLevel;
   /** In the order of WHO_THEMES. May be too few to start (`stopsAvailable`). */
   themes: WhoTheme[];
   pace: WhoPace;
+  /** Votes are shown without names. Works from MIN_ANONYMOUS_PLAYERS on. */
+  anonymous: boolean;
 }
 
 /** What the host chooses from. */
@@ -92,6 +97,14 @@ interface WhoCardBase {
   answered: { count: number; total: number };
   /** The hero never answered: nobody gets anything for this card. */
   cancelled: boolean;
+  /** Your joker, which doubles your points; null: there can be none on this card. */
+  joker: { left: number; mine: boolean } | null;
+  /**
+   * On the reveal: player id -> points, and who had a joker on the card (counted in the points).
+   * Not for anonymous votes: until the table nobody knows.
+   */
+  points: Record<string, number> | null;
+  jokers: string[] | null;
 }
 
 /** "Who of us…": everybody names a player, themselves too. */
@@ -100,7 +113,9 @@ export interface WhoVoteCard extends WhoCardBase {
   candidates: string[];
   /** Your answer: a player's id. */
   mine: string | null;
-  /** On the reveal: voter id -> whom they named. */
+  /** On the reveal: player id -> how many named them. */
+  counts: Record<string, number> | null;
+  /** On the reveal: voter id -> whom they named; never sent if the votes are anonymous. */
   votes: Record<string, string> | null;
 }
 
@@ -119,8 +134,23 @@ export interface WhoHeroCard extends WhoCardBase {
 
 export type WhoCard = WhoVoteCard | WhoHeroCard;
 
+export interface WhoTableRow {
+  playerId: string;
+  name: string;
+  /** Equal points share a place. */
+  place: number;
+  points: number;
+  /** Of them at the last stop. */
+  gained: number;
+}
+
 export interface WhoTrip {
-  stop: { number: number; total: number; title: string };
+  /** `double`: its points count double, and there are no jokers. */
+  stop: { number: number; total: number; title: string; double: boolean };
+  /** The votes of this trip are shown without names. */
+  anonymous: boolean;
+  /** After a stop: who is where. */
+  table: WhoTableRow[] | null;
   step: WhoStep;
   /** What the narrator says on the intro. */
   intro: string | null;
@@ -136,6 +166,7 @@ export interface WhoResults {
   early: boolean;
   stops: number;
   cards: number;
+  table: WhoTableRow[];
 }
 
 /** The game as one player sees it. */
@@ -159,8 +190,8 @@ export type WhoEnterResult = EnterResult<WhoRoomView, WhoCatalogInfo>;
 
 /** What a player may do (the event game:action). `step` is the id of the step it is meant for. */
 export type WhoAction =
-  /** A player's id, or the number of an option. Can be changed until the step ends. */
-  | { type: 'answer'; step: string; answer: string | number }
+  /** A player's id, or the number of an option; `joker`: with your joker on it. Can be changed until the step ends. */
+  | { type: 'answer'; step: string; answer: string | number; joker?: boolean }
   | { type: 'next'; step: string }
   /** Another question instead of this one: once a trip for each player. */
   | { type: 'swap'; step: string }
@@ -180,6 +211,8 @@ export type WhoErrorCode =
   /** "Next" is only the host's yet. */
   | 'TOO_EARLY'
   | 'INVALID_ANSWER'
+  /** A joker: none left, or not on this card. */
+  | 'NO_JOKER'
   /** Another question: the first seconds are over, or you have had yours. */
   | 'SWAP_OVER'
   | 'SWAP_USED'

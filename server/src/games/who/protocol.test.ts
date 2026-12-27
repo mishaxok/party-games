@@ -54,8 +54,8 @@ describe('the protocol of "Кто из нас?"', () => {
   /** Until every phone has the same step on. */
   const stepIs = (kind: string) => expect.poll(() => states.map((room) => room.game.trip?.step.kind)).toEqual(NAMES.map(() => kind));
 
-  async function onFirstCard() {
-    await gather({ length: 'short' });
+  async function onFirstCard(settings: object = {}) {
+    await gather({ length: 'short', ...settings });
     expect(await phones[0]!.emitWithAck('game:start')).toEqual({ ok: true });
     await stepIs('intro');
     expect(await send(0, { type: 'next', step: trip().step.id })).toEqual({ ok: true });
@@ -66,7 +66,7 @@ describe('the protocol of "Кто из нас?"', () => {
     await onFirstCard();
     const { step } = trip();
     traffic.fill('');
-    expect(await send(1, { type: 'answer', step: step.id, answer: ids[2] })).toEqual({ ok: true });
+    expect(await send(1, { type: 'answer', step: step.id, answer: ids[2], joker: true })).toEqual({ ok: true });
     await expect.poll(() => trip(3).card!.answered.count).toBe(1);
     // The same bytes for two who have not answered: nothing in them says who has.
     expect(traffic[3]).toBe(traffic[2]);
@@ -76,6 +76,27 @@ describe('the protocol of "Кто из нас?"', () => {
     for (const i of [0, 2, 3]) await send(i, { type: 'answer', step: step.id, answer: ids[0] });
     await stepIs('reveal');
     expect((trip(3).card as WhoVoteCard).votes).toEqual({ [ids[0]!]: ids[0], [ids[1]!]: ids[2], [ids[2]!]: ids[0], [ids[3]!]: ids[0] });
+  });
+
+  it('anonymous votes: no phone ever gets who voted how, its own points only in the table', async () => {
+    await onFirstCard({ anonymous: true });
+    traffic.fill('');
+    for (const i of [0, 1, 2, 3]) await send(i, { type: 'answer', step: trip().step.id, answer: ids[i === 3 ? 0 : 2], joker: i === 1 });
+    await stepIs('reveal');
+    expect((trip().card as WhoVoteCard).counts).toEqual({ [ids[2]!]: 3, [ids[0]!]: 1 });
+    for (const seen of traffic) {
+      expect(seen).toContain('"votes":null');
+      expect(seen).not.toMatch(/"votes":\{|"points":[^n]|"jokers":[^n]|"scores"|stopScores|jokersUsed/);
+    }
+  });
+
+  it('writes the results to the logs without the table', async () => {
+    await onFirstCard();
+    for (const i of [2, 3]) phones[i]!.emit('room:leave');
+    await expect.poll(() => states[0]!.phase).toBe('results');
+    expect(states[0]!.game.results!.table.map((row) => row.name).sort()).toEqual(['Ann', 'Bob']);
+    expect(logs).toContain('trip finished');
+    for (const secret of [...NAMES, ...ids]) expect(logs).not.toContain(secret);
   });
 
   it('tells nobody who asked for another question or who has not confirmed 18+', async () => {

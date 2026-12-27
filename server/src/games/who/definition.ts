@@ -29,7 +29,7 @@ export function whoGame(content: WhoContent): WhoDefinition {
       const { playerId, move } = action;
       switch (move.type) {
         case 'answer':
-          return answer(slot, ctx, playerId, move.step, move.answer);
+          return answer(slot, ctx, playerId, move.step, move.answer, move.joker);
         case 'next':
           return next(slot, ctx, playerId, move.step, content);
         case 'swap':
@@ -45,7 +45,7 @@ export function whoGame(content: WhoContent): WhoDefinition {
     // A phone that comes back finds its place and its points, however long it was away.
     keepsPlaces: () => true,
     lobbyView: (slot, viewer, ctx) => whoLobbyView(slot, viewer, ctx, content),
-    view: (slot, viewer) => whoView(slot, viewer, content),
+    view: (slot, viewer, ctx) => whoView(slot, viewer, ctx, content),
     /** Numbers and settings only: no names, no answers, no questions. */
     onChange(before, after, { log }) {
       const from = before.game.state?.phase;
@@ -53,7 +53,10 @@ export function whoGame(content: WhoContent): WhoDefinition {
       if (from === state?.phase) return;
       const trip = { room: after.code, trip: memory.tripNumber, players: after.players.length };
       if (tripOf(after.game)) log.info({ ...trip, length: settings.length, level: settings.level, pace: settings.pace }, 'trip started');
-      else if (state?.phase === 'results') log.info({ ...trip, ...state.finished }, 'trip finished');
+      else if (state?.phase === 'results') {
+        const { early, stops, cards } = state.finished; // not the table: it has names
+        log.info({ ...trip, early, stops, cards }, 'trip finished');
+      }
     },
   };
 }

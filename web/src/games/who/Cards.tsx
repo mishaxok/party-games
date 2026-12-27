@@ -71,27 +71,52 @@ export function CardReveal({ card, names }: { card: WhoCard; names: Record<strin
   return card.type === 'vote' ? <VoteReveal card={card} names={names} /> : <HeroReveal card={card} names={names} />;
 }
 
-/** Who gave this answer, by name. */
-const whoChose = (answers: Record<string, string | number>, answer: string | number, names: Record<string, string>): string[] =>
-  Object.keys(answers).filter((id) => answers[id] === answer).map((id) => names[id] ?? '');
+/** Who gave this answer, by name, with a joker beside those who played one. */
+const whoChose = (
+  answers: Record<string, string | number>,
+  answer: string | number,
+  names: Record<string, string>,
+  jokers: string[] | null,
+): string[] =>
+  Object.keys(answers)
+    .filter((id) => answers[id] === answer)
+    .map((id) => `${names[id] ?? ''}${jokers?.includes(id) ? ' 🃏' : ''}`);
+
+/** What the card has brought this player. */
+export function MyPoints({ card, playerId }: { card: WhoCard; playerId: string }) {
+  const text = useWhoTexts().game;
+  if (card.cancelled) return card.joker?.mine ? <p className="muted hint">🃏 {text.jokerBack}</p> : null;
+  if (!card.points) return <p className="muted hint">{text.pointsLater}</p>;
+  const points = card.points[playerId] ?? 0;
+  const withJoker = card.jokers?.includes(playerId) ?? false;
+  return (
+    <p className="result-personal">
+      {withJoker && points === 0 ? `🃏 ${text.jokerLost}` : `${withJoker ? '🃏 ' : ''}${text.points(points > 0 ? `+${points}` : '0')}`}
+    </p>
+  );
+}
 
 function VoteReveal({ card, names }: { card: WhoVoteCard; names: Record<string, string> }) {
   const text = useWhoTexts().game;
   const rows = card.candidates
-    .map((id) => ({ id, voters: whoChose(card.votes ?? {}, id, names) }))
-    .filter(({ voters }) => voters.length > 0)
-    .sort((a, b) => b.voters.length - a.voters.length);
+    .map((id) => ({ id, count: card.counts?.[id] ?? 0 }))
+    .filter(({ count }) => count > 0)
+    .sort((a, b) => b.count - a.count);
   if (rows.length === 0) return <p className="muted hint">{text.nobodyVoted}</p>;
   return (
     <ul className="players">
-      {rows.map(({ id, voters }) => (
+      {rows.map(({ id, count }) => (
         <li key={id}>
           <span>
             <b>{names[id]}</b>
-            <br />
-            <span className="muted">← {voters.join(', ')}</span>
+            {card.votes && (
+              <>
+                <br />
+                <span className="muted">← {whoChose(card.votes, id, names, card.jokers).join(', ')}</span>
+              </>
+            )}
           </span>
-          <span className="badge">{text.votes(voters.length)}</span>
+          <span className="badge">{text.votes(count)}</span>
         </li>
       ))}
     </ul>
@@ -111,7 +136,7 @@ function HeroReveal({ card, names }: { card: WhoHeroCard; names: Record<string, 
             <span>
               {truth.answer === i ? <b>✅ {option}</b> : option}
               <br />
-              <span className="muted">← {whoChose(truth.guesses, i, names).join(', ') || text.nobodyGuessed}</span>
+              <span className="muted">← {whoChose(truth.guesses, i, names, card.jokers).join(', ') || text.nobodyGuessed}</span>
             </span>
           </li>
         ))}

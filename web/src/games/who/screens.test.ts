@@ -17,7 +17,7 @@ const room = (game: Partial<WhoRoomView['game']> = {}): WhoRoomView => ({
   company: null,
   game: {
     id: 'who',
-    settings: { length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal' },
+    settings: { length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', anonymous: false },
     tripNumber: 0,
     stopsAvailable: 13,
     adults: null,
@@ -45,7 +45,7 @@ describe('"Кто из нас?" for the common screens', () => {
   it('has words of its own for every refusal, and no word of a round or the spy', () => {
     const codes: Record<WhoErrorCode, true> = {
       NOT_IN_ROOM: true, NOT_HOST: true, NOT_ENOUGH_PLAYERS: true, GAME_IN_PROGRESS: true, NO_GAME: true, NO_RESULTS: true,
-      INVALID_ACTION: true, NOT_ENOUGH_STOPS: true, NOT_ALL_ADULTS: true, STEP_OVER: true, TOO_EARLY: true, INVALID_ANSWER: true,
+      INVALID_ACTION: true, NOT_ENOUGH_STOPS: true, NOT_ALL_ADULTS: true, STEP_OVER: true, TOO_EARLY: true, INVALID_ANSWER: true, NO_JOKER: true,
       SWAP_OVER: true, SWAP_USED: true, NO_OTHER_CARD: true,
     };
     for (const code of [...Object.keys(codes), 'NO_RESPONSE', 'SOMETHING_NEW']) {

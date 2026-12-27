@@ -1,0 +1,53 @@
+// Points: every number of the game is here, to be changed after an evening with friends.
+// They are shares, so a trip of three and a trip of ten bring about the same sums.
+import type { WhoLength } from '@party/shared';
+
+export const POINTS = {
+  /** "Who of us…": if everybody else named the same player as you. */
+  vote: 1000,
+  /** "What will the hero do": for a right guess. */
+  guess: 1000,
+  /** …and to the hero, if everybody has guessed. */
+  hero: 1000,
+} as const;
+
+/** The last stop counts double: this version has no final to end with. */
+export const LAST_STOP = 2;
+export const JOKER = 2;
+export const JOKERS = { short: 2, normal: 3, long: 4 } as const satisfies Record<WhoLength, number>;
+
+const ROUND_TO = 50;
+
+/** So many of so many, rounded to 50. Nobody to compare with: nothing. */
+export function share(max: number, part: number, whole: number): number {
+  return whole > 0 ? Math.round((max * part) / whole / ROUND_TO) * ROUND_TO : 0;
+}
+
+/** Player id -> points. */
+export type Points = Readonly<Record<string, number>>;
+
+/** What the card brings in the end: `points` are rounded already, only then they are multiplied. */
+export function multiply(points: Points, jokers: readonly string[], isLastStop: boolean): Points {
+  const factor = (id: string) => (isLastStop ? LAST_STOP : 1) * (jokers.includes(id) ? JOKER : 1);
+  return Object.fromEntries(Object.entries(points).map(([id, n]) => [id, n * factor(id)]));
+}
+
+export function add(a: Points, b: Points): Points {
+  const sum: Record<string, number> = { ...a };
+  for (const [id, n] of Object.entries(b)) sum[id] = (sum[id] ?? 0) + n;
+  return sum;
+}
+
+/** The most points first; equal points share a place, and the next place is skipped: 1, 2, 2, 4. */
+export function ranking(players: readonly { id: string; name: string }[], total: Points, gained: Points) {
+  const points = (id: string) => total[id] ?? 0;
+  return players
+    .map(({ id, name }) => ({
+      playerId: id,
+      name,
+      points: points(id),
+      gained: gained[id] ?? 0,
+      place: 1 + players.filter((other) => points(other.id) > points(id)).length,
+    }))
+    .sort((a, b) => a.place - b.place);
+}

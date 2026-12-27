@@ -1,6 +1,7 @@
 // What a card is for the trip. Time, "Next", other questions and the queue of heroes are the trip's
 // (trip.ts): a card knows only what is asked, what may be answered and what is shown.
 import type { WhoHeroCard, WhoVoteCard } from '@party/shared';
+import type { Points } from '../scoring.js';
 import type { TripCard, TripCardType } from '../plan.js';
 
 /** The part of a card's view that is its own. */
@@ -9,7 +10,7 @@ export type CardView =
   | Omit<WhoHeroCard, keyof CommonView>;
 type CommonView = Pick<
   WhoVoteCard,
-  'number' | 'total' | 'text' | 'swapped' | 'swapUntil' | 'answered' | 'cancelled'
+  'number' | 'total' | 'text' | 'swapped' | 'swapUntil' | 'answered' | 'cancelled' | 'joker' | 'points' | 'jokers'
 >;
 
 export interface CardModule<Card extends TripCard, Data> {
@@ -29,6 +30,8 @@ export interface CardModule<Card extends TripCard, Data> {
   playerLeft(data: Data, playerId: string): Data | 'cancelled';
   /** Whom the answers have chosen, more than one if equal: the story may go on about them. */
   leaders(data: Data): readonly string[];
+  /** Who gets what, rounded; without jokers and other multipliers, which are the trip's. */
+  score(data: Data): Points;
   /** `revealed`: false while they answer, then nothing of the others' answers may be in it. */
   view(card: Card, data: Data, playerId: string | null, revealed: boolean): CardView;
 }
