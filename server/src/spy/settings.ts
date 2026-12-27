@@ -13,9 +13,9 @@ import {
   type SpyMode,
 } from '@party/shared';
 import { toLocationSet, toWordSet, type LocationSet, type SpyCatalog, type WordSet } from './content.js';
-import { roomCatalog, type Room } from './rooms.js';
+import { roomCatalog, roundOf, withGame, type SpyRoom } from './rooms.js';
 
-export type UpdateSettingsOutcome = { ok: true; room: Room } | { ok: false; error: SettingsErrorCode };
+export type UpdateSettingsOutcome = { ok: true; room: SpyRoom } | { ok: false; error: SettingsErrorCode };
 
 /** The sets a new room starts with (all of them, if every one is off by default). */
 function defaultIds(sets: readonly { id: string; offByDefault?: boolean }[]): string[] {
@@ -103,21 +103,21 @@ export function parseSettingsPatch(patch: unknown, catalog: SpyCatalog): Partial
 }
 
 export function updateSettings(
-  room: Room,
+  room: SpyRoom,
   playerId: string,
   patch: unknown,
   catalog: SpyCatalog,
 ): UpdateSettingsOutcome {
   if (room.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
-  if (room.round) return { ok: false, error: 'GAME_IN_PROGRESS' };
+  if (roundOf(room)) return { ok: false, error: 'GAME_IN_PROGRESS' };
   const valid = parseSettingsPatch(patch, roomCatalog(room, catalog));
   if (!valid) return { ok: false, error: 'INVALID_SETTINGS' };
-  const settings = { ...room.settings, ...valid };
+  const settings = { ...room.game.settings, ...valid };
   // Words without a single word set (none built in, none brought) would have nothing to deal.
   if (settings.mode === 'words' && settings.wordSetIds.length === 0) {
     return { ok: false, error: 'INVALID_SETTINGS' };
   }
-  return { ok: true, room: { ...room, settings } };
+  return { ok: true, room: withGame(room, { settings }) };
 }
 
 /** A copy of one of the host's own packs, ready for the room. */
@@ -143,32 +143,32 @@ function withId(ids: readonly string[], id: string): string[] {
  * chooses it. (Checking that the pack really is the host's is the socket's job: it has the token.)
  * Adding a pack that is already here takes its fresh copy.
  */
-export function addCustomSet(room: Room, playerId: string, custom: CustomSet): UpdateSettingsOutcome {
+export function addCustomSet(room: SpyRoom, playerId: string, custom: CustomSet): UpdateSettingsOutcome {
   if (room.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
-  if (room.round) return { ok: false, error: 'GAME_IN_PROGRESS' };
+  if (roundOf(room)) return { ok: false, error: 'GAME_IN_PROGRESS' };
   const { id } = custom.set;
-  const known = [...room.customSets, ...room.customWordSets].some((s) => s.id === id);
-  if (!known && room.customSets.length + room.customWordSets.length >= MAX_CUSTOM_SETS) {
+  const { settings, memory } = room.game;
+  const { customSets, customWordSets } = memory;
+  const known = [...customSets, ...customWordSets].some((s) => s.id === id);
+  if (!known && customSets.length + customWordSets.length >= MAX_CUSTOM_SETS) {
     return { ok: false, error: 'TOO_MANY_PACKS' };
   }
 
   if (custom.type === 'locations') {
     return {
       ok: true,
-      room: {
-        ...room,
-        customSets: withSet(room.customSets, custom.set),
-        settings: { ...room.settings, locationSetIds: withId(room.settings.locationSetIds, id) },
-      },
+      room: withGame(room, {
+        memory: { ...memory, customSets: withSet(customSets, custom.set) },
+        settings: { ...settings, locationSetIds: withId(settings.locationSetIds, id) },
+      }),
     };
   }
   return {
     ok: true,
-    room: {
-      ...room,
-      customWordSets: withSet(room.customWordSets, custom.set),
-      settings: { ...room.settings, wordSetIds: withId(room.settings.wordSetIds, id) },
-    },
+    room: withGame(room, {
+      memory: { ...memory, customWordSets: withSet(customWordSets, custom.set) },
+      settings: { ...settings, wordSetIds: withId(settings.wordSetIds, id) },
+    }),
   };
 }
 

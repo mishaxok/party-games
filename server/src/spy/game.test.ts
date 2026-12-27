@@ -7,8 +7,9 @@ import {
   type SpyDifficulty,
   type SpyMode,
 } from '@party/shared';
+import { createRoom } from '../core/rooms.js';
 import { canonical } from '../localText.js';
-import { player, testCatalog } from './catalog.fixture.js';
+import { inRound, join, leave, player, testCatalog } from './catalog.fixture.js';
 import {
   answerQuestion,
   askQuestion,
@@ -22,13 +23,22 @@ import {
   shuffle,
   startRound,
 } from './game.js';
-import { addPlayer, cardFor, createRoom, phaseOf, removePlayer, toRoomView, type Room } from './rooms.js';
+import {
+  cardFor,
+  newSpySlot,
+  phaseOf,
+  resultOf,
+  roundOf,
+  toRoomView,
+  withRound,
+  type SpyRoom,
+} from './rooms.js';
 import { addCustomSet, defaultSettings, updateSettings } from './settings.js';
 
-function lobbyWith(count: number, settings = defaultSettings(testCatalog)): Room {
-  let room = createRoom('ABCD', player('p0', 'P0'), settings);
+function lobbyWith(count: number, settings = defaultSettings(testCatalog)): SpyRoom {
+  let room = createRoom('ABCD', player('p0', 'P0'), newSpySlot(settings));
   for (let i = 1; i < count; i++) {
-    const result = addPlayer(room, player(`p${i}`, `P${i}`));
+    const result = join(room, player(`p${i}`, `P${i}`));
     if (!result.ok) throw new Error(result.error);
     room = result.room;
   }
@@ -92,9 +102,10 @@ describe('startRound', () => {
   it.each([3, 7, MAX_PLAYERS])('deals one spy and a role to everyone else (%i players)', (count) => {
     const result = startRound(lobbyWith(count), 'p0', testCatalog, NOW, seeded(count));
     if (!result.ok) throw new Error(result.error);
-    const { round, players, roundNumber } = result.room;
+    const { players, game } = result.room;
+    const round = roundOf(result.room);
 
-    expect(roundNumber).toBe(1);
+    expect(game.memory.roundNumber).toBe(1);
     expect(players.map((p) => p.id)).toContain(round!.spyId);
     expect(Object.keys(round!.roles).sort()).toEqual(
       players.map((p) => p.id).filter((id) => id !== round!.spyId).sort(),
@@ -106,22 +117,22 @@ describe('startRound', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const result = startRound(room, 'p0', testCatalog, NOW, seeded(seed));
       if (!result.ok) throw new Error(result.error);
-      expect(result.room.round?.location).toBe('B1');
-      expect(result.room.round?.choices).toEqual(['B1']);
+      expect(roundOf(result.room)?.location).toBe('B1');
+      expect(roundOf(result.room)?.choices).toEqual(['B1']);
     }
   });
 
   it('gives the spy every location of the chosen sets, sorted', () => {
     const room = lobbyWith(3, { mode: 'locations', difficulty: 'normal', online: false, roundMinutes: 8, locationSetIds: ['alpha', 'gamma'], wordSetIds: ['fruit'] });
     const result = startRound(room, 'p0', testCatalog, NOW, seeded());
-    expect(result.ok && result.room.round?.choices).toEqual(['A1', 'A2', 'G1']);
+    expect(result.ok && roundOf(result.room)?.choices).toEqual(['A1', 'A2', 'G1']);
   });
 
   it('sometimes makes the host the spy too', () => {
     const spies = new Set<string>();
     for (let seed = 1; seed <= 50; seed++) {
       const result = startRound(lobbyWith(3), 'p0', testCatalog, NOW, seeded(seed));
-      if (result.ok) spies.add(result.room.round!.spyId);
+      if (result.ok) spies.add(roundOf(result.room)!.spyId);
     }
     expect(spies).toEqual(new Set(['p0', 'p1', 'p2']));
   });
@@ -132,7 +143,7 @@ describe('round timer and first asker', () => {
     const room = lobbyWith(3, { mode: 'locations', difficulty: 'normal', online: false, roundMinutes: minutes, locationSetIds: ['alpha'], wordSetIds: ['fruit'] });
     const result = startRound(room, 'p0', testCatalog, NOW, seeded());
     if (!result.ok) throw new Error(result.error);
-    expect(result.room.round).toMatchObject({
+    expect(roundOf(result.room)).toMatchObject({
       endsAt: NOW + minutes * 60_000,
       durationMs: minutes * 60_000,
     });
@@ -144,7 +155,7 @@ describe('round timer and first asker', () => {
     for (let seed = 1; seed <= 60; seed++) {
       const result = startRound(lobbyWith(3), 'p0', testCatalog, NOW, seeded(seed));
       if (!result.ok) throw new Error(result.error);
-      const { firstAskerId, spyId } = result.room.round!;
+      const { firstAskerId, spyId } = roundOf(result.room)!;
       askers.add(firstAskerId);
       if (firstAskerId === spyId) spyAskedFirst = true;
     }
@@ -154,38 +165,34 @@ describe('round timer and first asker', () => {
 });
 
 /** 4 players p0..p3 (p0 = host) mid-round; p1 is the spy, the location is A1. */
-function playing(count = 4): Room {
+function playing(count = 4): SpyRoom {
   const room = lobbyWith(count, { mode: 'locations', difficulty: 'normal', online: false, roundMinutes: 8, locationSetIds: ['alpha'], wordSetIds: ['fruit'] });
-  return {
-    ...room,
-    roundNumber: 1,
-    round: {
-      startedAt: NOW,
-      names: Object.fromEntries(room.players.map((p) => [p.id, p.name])),
-      packs: [{ id: 'alpha', title: 'Альфа' }],
-      endsAt: NOW + 480_000,
-      durationMs: 480_000,
-      firstAskerId: 'p0',
-      askerId: 'p0',
-      askedById: null,
-      turns: [],
-      online: false,
-      feed: [],
-      waitingForId: null,
-      lastMessageAt: {},
-      mode: 'locations',
-      difficulty: 'normal',
-      location: 'A1',
-      category: '',
-      spyId: 'p1',
-      roles: Object.fromEntries(room.players.filter((p) => p.id !== 'p1').map((p) => [p.id, 'R1'])),
-      choices: ['A1', 'A2'],
-      votes: {},
-    },
-  };
+  return inRound(room, {
+    startedAt: NOW,
+    names: Object.fromEntries(room.players.map((p) => [p.id, p.name])),
+    packs: [{ id: 'alpha', title: 'Альфа' }],
+    endsAt: NOW + 480_000,
+    durationMs: 480_000,
+    firstAskerId: 'p0',
+    askerId: 'p0',
+    askedById: null,
+    turns: [],
+    online: false,
+    feed: [],
+    waitingForId: null,
+    lastMessageAt: {},
+    mode: 'locations',
+    difficulty: 'normal',
+    location: 'A1',
+    category: '',
+    spyId: 'p1',
+    roles: Object.fromEntries(room.players.filter((p) => p.id !== 'p1').map((p) => [p.id, 'R1'])),
+    choices: ['A1', 'A2'],
+    votes: {},
+  });
 }
 
-function vote(room: Room, voterId: string, suspectId: string | null): Room {
+function vote(room: SpyRoom, voterId: string, suspectId: string | null): SpyRoom {
   const result = castVote(room, voterId, suspectId);
   if (!result.ok) throw new Error(result.error);
   return result.room;
@@ -194,11 +201,11 @@ function vote(room: Room, voterId: string, suspectId: string | null): Room {
 describe('castVote', () => {
   it('records, changes and withdraws a vote', () => {
     let room = vote(playing(), 'p0', 'p2');
-    expect(room.round?.votes).toEqual({ p0: 'p2' });
+    expect(roundOf(room)?.votes).toEqual({ p0: 'p2' });
     room = vote(room, 'p0', 'p3');
-    expect(room.round?.votes).toEqual({ p0: 'p3' });
+    expect(roundOf(room)?.votes).toEqual({ p0: 'p3' });
     room = vote(room, 'p0', null);
-    expect(room.round?.votes).toEqual({});
+    expect(roundOf(room)?.votes).toEqual({});
   });
 
   it.each([
@@ -222,13 +229,13 @@ describe('castVote', () => {
   it('civilians win when the majority accuses the spy', () => {
     const room = vote(vote(vote(playing(), 'p0', 'p1'), 'p2', 'p1'), 'p3', 'p1');
     expect(phaseOf(room)).toBe('results');
-    expect(room.result).toMatchObject({ winner: 'civilians', outcome: { kind: 'spy-caught' }, spyName: 'P1' });
+    expect(resultOf(room)).toMatchObject({ winner: 'civilians', outcome: { kind: 'spy-caught' }, spyName: 'P1' });
   });
 
   it('the spy wins when the majority accuses a civilian', () => {
     // The spy may vote too, and does: against p2.
     const room = vote(vote(vote(playing(), 'p1', 'p2'), 'p0', 'p2'), 'p3', 'p2');
-    expect(room.result).toMatchObject({
+    expect(resultOf(room)).toMatchObject({
       winner: 'spy',
       outcome: { kind: 'wrong-accusation', accusedId: 'p2', accusedName: 'P2' },
     });
@@ -236,12 +243,12 @@ describe('castVote', () => {
 
   it('a majority of 3 players is 2 votes', () => {
     const room = vote(vote(playing(3), 'p0', 'p1'), 'p2', 'p1');
-    expect(room.result?.winner).toBe('civilians');
+    expect(resultOf(room)?.winner).toBe('civilians');
   });
 
   it('shows who voted for whom in the results, including non-voters', () => {
     const room = vote(vote(vote(playing(), 'p0', 'p1'), 'p2', 'p1'), 'p3', 'p1');
-    expect(room.result?.votes).toEqual([
+    expect(resultOf(room)?.votes).toEqual([
       { voterId: 'p0', voterName: 'P0', suspectName: 'P1' },
       { voterId: 'p1', voterName: 'P1', suspectName: null },
       { voterId: 'p2', voterName: 'P2', suspectName: 'P1' },
@@ -255,17 +262,17 @@ describe('resolveVotes after a player leaves', () => {
     // 5 players need 3 votes; 2 against the spy. p4 leaves -> 4 players... still 3.
     // p3 and p4 leave -> 3 players need 2: the 2 votes now decide.
     let room = vote(vote(playing(5), 'p0', 'p1'), 'p2', 'p1');
-    room = removePlayer(room, 'p4')!;
+    room = leave(room, 'p4')!;
     expect(phaseOf(resolveVotes(room))).toBe('playing');
-    room = removePlayer(room, 'p3')!;
-    expect(resolveVotes(room).result?.outcome).toEqual({ kind: 'spy-caught' });
+    room = leave(room, 'p3')!;
+    expect(resultOf(resolveVotes(room))?.outcome).toEqual({ kind: 'spy-caught' });
   });
 });
 
 describe('guessSecret', () => {
   it('the spy wins by naming the location', () => {
     const result = guessSecret(playing(), 'p1', 'A1');
-    expect(result.ok && result.room.result).toMatchObject({
+    expect(result.ok && resultOf(result.room)).toMatchObject({
       winner: 'spy',
       outcome: { kind: 'spy-guessed', guess: 'A1' },
       location: 'A1',
@@ -274,7 +281,7 @@ describe('guessSecret', () => {
 
   it('civilians win when the spy names a wrong location', () => {
     const result = guessSecret(playing(), 'p1', 'A2');
-    expect(result.ok && result.room.result).toMatchObject({
+    expect(result.ok && resultOf(result.room)).toMatchObject({
       winner: 'civilians',
       outcome: { kind: 'spy-missed', guess: 'A2' },
     });
@@ -293,7 +300,7 @@ describe('guessSecret', () => {
 describe('endRound', () => {
   it('without a majority the spy got away and wins', () => {
     const result = endRound(vote(playing(), 'p0', 'p2'), 'p0');
-    expect(result.ok && result.room.result).toMatchObject({
+    expect(result.ok && resultOf(result.room)).toMatchObject({
       winner: 'spy',
       outcome: { kind: 'no-decision' },
       roundNumber: 1,
@@ -318,14 +325,14 @@ describe('after the results', () => {
   };
 
   it('lets new players join', () => {
-    expect(addPlayer(results(), player('new', 'New')).ok).toBe(true);
+    expect(join(results(), player('new', 'New')).ok).toBe(true);
   });
 
   it('"one more round" starts a new round right from the results', () => {
     const result = startRound(results(), 'p0', testCatalog, NOW, seeded());
     expect(result.ok && phaseOf(result.room)).toBe('playing');
-    expect(result.ok && result.room.result).toBeNull();
-    expect(result.ok && result.room.roundNumber).toBe(2);
+    expect(result.ok && resultOf(result.room)).toBeNull();
+    expect(result.ok && result.room.game.memory.roundNumber).toBe(2);
   });
 
   it('the host can go back to the lobby', () => {
@@ -340,7 +347,7 @@ describe('after the results', () => {
 });
 
 describe("startRound with a host's own pack", () => {
-  function withOwnPack(roles: string[], only = true): Room {
+  function withOwnPack(roles: string[], only = true): SpyRoom {
     const added = addCustomSet(lobbyWith(5), 'p0', {
       type: 'locations',
       set: {
@@ -363,7 +370,7 @@ describe("startRound with a host's own pack", () => {
     for (let seed = 1; seed <= 20; seed++) {
       const result = startRound(withOwnPack(['Призрак', 'Кот']), 'p0', testCatalog, NOW, seeded(seed));
       if (!result.ok) throw new Error(result.error);
-      const round = result.room.round!;
+      const round = roundOf(result.room)!;
       expect(['Чердак', 'A1']).toContain(round.location);
       // 4 civilians, 2 roles: each role twice.
       expect(Object.values(round.roles).sort()).toEqual(['Кот', 'Кот', 'Призрак', 'Призрак']);
@@ -374,7 +381,7 @@ describe("startRound with a host's own pack", () => {
   it("lists a name shared with a built-in location once in the spy's list", () => {
     const result = startRound(withOwnPack(['Призрак'], false), 'p0', testCatalog, NOW, seeded());
     if (!result.ok) throw new Error(result.error);
-    const card = toRoomView(result.room, result.room.round!.spyId).card!;
+    const card = toRoomView(result.room, roundOf(result.room)!.spyId).card!;
     const names = (card.isSpy && card.choices) || [];
     expect(names.filter((n) => n === 'A1')).toHaveLength(1);
     expect(names).toEqual(['Чердак', 'A1', 'A2', 'B1', 'G1']);
@@ -389,7 +396,7 @@ describe('words mode', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const result = startRound(words(), 'p0', testCatalog, NOW, seeded(seed));
       if (!result.ok) throw new Error(result.error);
-      const round = result.room.round!;
+      const round = roundOf(result.room)!;
       const word = testCatalog.wordSets.flatMap((set) => set.words).find((w) => w.text === round.location)!;
       expect(round).toMatchObject({
         mode: 'words',
@@ -403,45 +410,41 @@ describe('words mode', () => {
   it('picks the word only from the chosen word sets, whatever the location sets are', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const result = startRound(words(['tools']), 'p0', testCatalog, NOW, seeded(seed));
-      expect(result.ok && result.room.round?.location).toBe('Молоток');
+      expect(result.ok && roundOf(result.room)?.location).toBe('Молоток');
     }
   });
 
   /** p1 is the spy; the word is "Ёлочная груша". */
-  function playingWords(): Room {
-    return {
-      ...words(),
-      roundNumber: 1,
-      round: {
-        startedAt: NOW,
-        names: {},
-        packs: [{ id: 'fruit', title: 'Фрукты' }],
-        endsAt: NOW + 480_000,
-        durationMs: 480_000,
-        firstAskerId: 'p0',
-        askerId: 'p0',
-        askedById: null,
-        turns: [],
-        online: false,
-        feed: [],
-        waitingForId: null,
-        lastMessageAt: {},
-        mode: 'words',
-        difficulty: 'normal',
-        location: 'Ёлочная груша',
-        category: 'Фрукты',
-        spyId: 'p1',
-        roles: {},
-        choices: ['Слива', 'Яблоко', 'Ёлочная груша'],
-        votes: {},
-      },
-    };
+  function playingWords(): SpyRoom {
+    return inRound(words(), {
+      startedAt: NOW,
+      names: {},
+      packs: [{ id: 'fruit', title: 'Фрукты' }],
+      endsAt: NOW + 480_000,
+      durationMs: 480_000,
+      firstAskerId: 'p0',
+      askerId: 'p0',
+      askedById: null,
+      turns: [],
+      online: false,
+      feed: [],
+      waitingForId: null,
+      lastMessageAt: {},
+      mode: 'words',
+      difficulty: 'normal',
+      location: 'Ёлочная груша',
+      category: 'Фрукты',
+      spyId: 'p1',
+      roles: {},
+      choices: ['Слива', 'Яблоко', 'Ёлочная груша'],
+      votes: {},
+    });
   }
 
   it('takes a typed guess regardless of case, extra spaces and ё/е', () => {
     const result = guessSecret(playingWords(), 'p1', '  елочная   ГРУША ');
     if (!result.ok) throw new Error(result.error);
-    expect(result.room.result).toMatchObject({
+    expect(resultOf(result.room)).toMatchObject({
       winner: 'spy',
       mode: 'words',
       location: 'Ёлочная груша',
@@ -451,8 +454,8 @@ describe('words mode', () => {
 
   it('lets civilians win when the spy types another word', () => {
     const result = guessSecret(playingWords(), 'p1', 'Груша');
-    expect(result.ok && result.room.result?.winner).toBe('civilians');
-    expect(result.ok && result.room.result?.outcome).toEqual({ kind: 'spy-missed', guess: 'Груша' });
+    expect(result.ok && resultOf(result.room)?.winner).toBe('civilians');
+    expect(result.ok && resultOf(result.room)?.outcome).toEqual({ kind: 'spy-missed', guess: 'Груша' });
   });
 
   it('refuses an empty or too long guess without ending the round', () => {
@@ -473,7 +476,7 @@ describe('difficulty: the spy card and the guess, for all 6 combinations', () =>
     ['words', 'hard', { category: false, list: false }],
   ] as const;
 
-  function started(mode: SpyMode, difficulty: SpyDifficulty): Room {
+  function started(mode: SpyMode, difficulty: SpyDifficulty): SpyRoom {
     const settings = { ...defaultSettings(testCatalog), mode, difficulty, locationSetIds: ['alpha'], wordSetIds: ['fruit'] };
     const result = startRound(lobbyWith(4, settings), 'p0', testCatalog, NOW, seeded(3));
     if (!result.ok) throw new Error(result.error);
@@ -482,7 +485,7 @@ describe('difficulty: the spy card and the guess, for all 6 combinations', () =>
 
   it.each(combos)('%s on %s', (mode, difficulty, hint) => {
     const room = started(mode, difficulty);
-    const round = room.round!;
+    const round = roundOf(room)!;
     const card = cardFor(room, round.spyId);
     if (!card?.isSpy) throw new Error('the spy should get a spy card');
 
@@ -499,11 +502,11 @@ describe('difficulty: the spy card and the guess, for all 6 combinations', () =>
     if (hint.list) {
       expect(guessSecret(room, round.spyId, typed)).toEqual({ ok: false, error: 'INVALID_GUESS' });
       const result = guessSecret(room, round.spyId, round.location);
-      expect(result.ok && result.room.result?.winner).toBe('spy');
+      expect(result.ok && resultOf(result.room)?.winner).toBe('spy');
     } else {
       const result = guessSecret(room, round.spyId, typed);
-      expect(result.ok && result.room.result?.winner).toBe('spy');
-      expect(result.ok && result.room.result?.outcome.kind).toBe('spy-guessed');
+      expect(result.ok && resultOf(result.room)?.winner).toBe('spy');
+      expect(result.ok && resultOf(result.room)?.outcome.kind).toBe('spy-guessed');
     }
   });
 
@@ -516,7 +519,7 @@ describe('difficulty: the spy card and the guess, for all 6 combinations', () =>
     ] as const) {
       const result = startRound(lobbyWith(3, settings), 'p0', testCatalog, NOW, () => random);
       if (!result.ok) throw new Error(result.error);
-      expect(result.room.round).toMatchObject({ location, category });
+      expect(roundOf(result.room)).toMatchObject({ location, category });
     }
   });
 
@@ -526,20 +529,20 @@ describe('difficulty: the spy card and the guess, for all 6 combinations', () =>
       error: 'INVALID_SETTINGS',
     });
     const hard = updateSettings(lobbyWith(3), 'p0', { difficulty: 'hard' }, testCatalog);
-    expect(hard.ok && hard.room.settings.difficulty).toBe('hard');
+    expect(hard.ok && hard.room.game.settings.difficulty).toBe('hard');
   });
 });
 
 describe('passTurn ("Чей ход")', () => {
   // playing(): 4 players p0..p3, p0 asks first, p1 is the spy.
   it('starts with the first asker and nobody to avoid', () => {
-    expect(playing().round).toMatchObject({ askerId: 'p0', askedById: null, turns: [] });
+    expect(roundOf(playing())).toMatchObject({ askerId: 'p0', askedById: null, turns: [] });
   });
 
   it('passes the turn to whoever was asked and writes the turn down', () => {
     const first = passTurn(playing(), 'p0', 'p2', NOW + 1000);
     if (!first.ok) throw new Error(first.error);
-    expect(first.room.round).toMatchObject({
+    expect(roundOf(first.room)).toMatchObject({
       askerId: 'p2',
       askedById: 'p0',
       turns: [{ askerId: 'p0', targetId: 'p2', at: NOW + 1000 }],
@@ -547,11 +550,11 @@ describe('passTurn ("Чей ход")', () => {
 
     const second = passTurn(first.room, 'p2', 'p1', NOW + 5000);
     if (!second.ok) throw new Error(second.error);
-    expect(second.room.round?.turns).toEqual([
+    expect(roundOf(second.room)?.turns).toEqual([
       { askerId: 'p0', targetId: 'p2', at: NOW + 1000 },
       { askerId: 'p2', targetId: 'p1', at: NOW + 5000 },
     ]);
-    expect(second.room.round).toMatchObject({ askerId: 'p1', askedById: 'p2' });
+    expect(roundOf(second.room)).toMatchObject({ askerId: 'p1', askedById: 'p2' });
   });
 
   it('does not let you ask right back whoever just asked you, but later you may', () => {
@@ -575,15 +578,15 @@ describe('passTurn ("Чей ход")', () => {
   it('does not change the original room', () => {
     const room = playing();
     passTurn(room, 'p0', 'p2', NOW);
-    expect(room.round).toMatchObject({ askerId: 'p0', turns: [] });
+    expect(roundOf(room)).toMatchObject({ askerId: 'p0', turns: [] });
   });
 });
 
 describe('online mode: questions and answers', () => {
   // p0..p3, p0 asks first, p1 is the spy.
-  const online = (): Room => ({ ...playing(), round: { ...playing().round!, online: true } });
+  const online = (): SpyRoom => withRound(playing(), { ...roundOf(playing())!, online: true });
 
-  function asked(text = 'Где ты сейчас?'): Room {
+  function asked(text = 'Где ты сейчас?'): SpyRoom {
     const result = askQuestion(online(), 'p0', 'p2', text, NOW);
     if (!result.ok) throw new Error(result.error);
     return result.room;
@@ -592,12 +595,12 @@ describe('online mode: questions and answers', () => {
   it('copies the setting into the round when it starts', () => {
     const settings = { ...defaultSettings(testCatalog), online: true };
     const result = startRound(lobbyWith(3, settings), 'p0', testCatalog, NOW, seeded());
-    expect(result.ok && result.room.round).toMatchObject({ online: true, feed: [], waitingForId: null });
+    expect(result.ok && roundOf(result.room)).toMatchObject({ online: true, feed: [], waitingForId: null });
   });
 
   it('writes the question to the feed and waits for that player to answer', () => {
     const room = asked('  Где   ты\nсейчас? ');
-    expect(room.round).toMatchObject({
+    expect(roundOf(room)).toMatchObject({
       askerId: 'p0', // the turn passes only with the answer
       waitingForId: 'p2',
       feed: [{ askerId: 'p0', askerName: 'P0', targetId: 'p2', targetName: 'P2', question: 'Где ты сейчас?', answer: null }],
@@ -608,7 +611,7 @@ describe('online mode: questions and answers', () => {
   it('passes the turn with the answer and writes the turn down', () => {
     const result = answerQuestion(asked(), 'p2', 'Дома', NOW + 5000);
     if (!result.ok) throw new Error(result.error);
-    expect(result.room.round).toMatchObject({
+    expect(roundOf(result.room)).toMatchObject({
       askerId: 'p2',
       askedById: 'p0',
       waitingForId: null,
@@ -652,7 +655,7 @@ describe('online mode: questions and answers', () => {
   it(`stops at ${MAX_FEED_ENTRIES} questions a round`, () => {
     const room = online();
     const entry = { askerId: 'p3', askerName: 'P3', targetId: 'p0', targetName: 'P0', question: '?', answer: '!' };
-    const full: Room = { ...room, round: { ...room.round!, feed: Array.from({ length: MAX_FEED_ENTRIES }, () => entry) } };
+    const full: SpyRoom = withRound(room, { ...roundOf(room)!, feed: Array.from({ length: MAX_FEED_ENTRIES }, () => entry) });
     expect(askQuestion(full, 'p0', 'p2', 'Вопрос', NOW)).toEqual({ ok: false, error: 'FEED_FULL' });
   });
 
@@ -667,7 +670,7 @@ describe('online mode: questions and answers', () => {
     if (!answered.ok) throw new Error(answered.error);
     const ended = endRound(answered.room, 'p0');
     if (!ended.ok) throw new Error(ended.error);
-    expect(ended.room.round).toBeNull();
+    expect(roundOf(ended.room)).toBeNull();
     const kept = JSON.stringify(ended.room);
     expect(kept).not.toContain('Секретный');
   });

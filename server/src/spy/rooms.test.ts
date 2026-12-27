@@ -1,23 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_COMPANY_NAME_LENGTH, MAX_PLAYERS } from '@party/shared';
 import {
-  addPlayer,
   createRoom,
+  findSession,
   generateRoomCode,
   isValidRoomCode,
   normalizeCompanyName,
   normalizeName,
   normalizeRoomCode,
   pinRoom,
-  unpinRoom,
-  findSession,
-  removePlayer,
   setConnected,
-  toRoomView,
+  unpinRoom,
   type Player,
-  type Room,
-} from './rooms.js';
-import { player, testCatalog } from './catalog.fixture.js';
+} from '../core/rooms.js';
+import { newSpySlot, roundOf, toRoomView, withRound, type SpyRoom } from './rooms.js';
+import { inRound, join, leave, player, testCatalog } from './catalog.fixture.js';
 import { defaultSettings } from './settings.js';
 
 const settings = defaultSettings(testCatalog);
@@ -26,11 +23,11 @@ const alice = player('a', 'Alice');
 const bob = player('b', 'Bob');
 const carol = player('c', 'Carol');
 
-function roomWith(...players: Player[]): Room {
+function roomWith(...players: Player[]): SpyRoom {
   const [host, ...rest] = players;
-  let room = createRoom('ABCD', host!, settings);
+  let room = createRoom('ABCD', host!, newSpySlot(settings));
   for (const p of rest) {
-    const result = addPlayer(room, p);
+    const result = join(room, p);
     if (!result.ok) throw new Error(result.error);
     room = result.room;
   }
@@ -82,13 +79,13 @@ describe('addPlayer', () => {
   });
 
   it('does not change the original room', () => {
-    const room = createRoom('ABCD', alice, settings);
-    addPlayer(room, bob);
+    const room = createRoom('ABCD', alice, newSpySlot(settings));
+    join(room, bob);
     expect(room.players).toHaveLength(1);
   });
 
   it('rejects a taken name, ignoring case', () => {
-    expect(addPlayer(roomWith(alice), player('x', 'alice'))).toEqual({
+    expect(join(roomWith(alice), player('x', 'alice'))).toEqual({
       ok: false,
       error: 'NAME_TAKEN',
     });
@@ -96,7 +93,7 @@ describe('addPlayer', () => {
 
   it('rejects the player when the room is full', () => {
     const players = Array.from({ length: MAX_PLAYERS }, (_, i) => (player(`${i}`, `P${i}`)));
-    expect(addPlayer(roomWith(...players), player('x', 'Extra'))).toEqual({
+    expect(join(roomWith(...players), player('x', 'Extra'))).toEqual({
       ok: false,
       error: 'ROOM_FULL',
     });
@@ -105,18 +102,18 @@ describe('addPlayer', () => {
 
 describe('removePlayer', () => {
   it('removes a regular player and keeps the host', () => {
-    const room = removePlayer(roomWith(alice, bob, carol), bob.id);
+    const room = leave(roomWith(alice, bob, carol), bob.id);
     expect(room?.players.map((p) => p.id)).toEqual(['a', 'c']);
     expect(room?.hostId).toBe('a');
   });
 
   it('passes the host role to the next player', () => {
-    const room = removePlayer(roomWith(alice, bob, carol), alice.id);
+    const room = leave(roomWith(alice, bob, carol), alice.id);
     expect(room?.hostId).toBe('b');
   });
 
   it('returns null when the last player leaves', () => {
-    expect(removePlayer(roomWith(alice), alice.id)).toBeNull();
+    expect(leave(roomWith(alice), alice.id)).toBeNull();
   });
 });
 
@@ -145,51 +142,51 @@ describe('during a round', () => {
     votes: { a: 'c', c: 'd', d: 'c' },
   };
   const dave = player('d', 'Dave');
-  const playing = (): Room => ({ ...roomWith(alice, bob, carol, dave), round, roundNumber: 1 });
+  const playing = (): SpyRoom => inRound(roomWith(alice, bob, carol, dave), round);
 
   it('does not let new players join', () => {
-    expect(addPlayer(playing(), player('x', 'Late'))).toEqual({ ok: false, error: 'GAME_IN_PROGRESS' });
+    expect(join(playing(), player('x', 'Late'))).toEqual({ ok: false, error: 'GAME_IN_PROGRESS' });
   });
 
   it('goes on without a civilian who left', () => {
-    const room = removePlayer(playing(), 'c');
-    expect(room?.round?.roles).toEqual({ a: 'R1', d: 'R3' });
+    const room = leave(playing(), 'c');
+    expect(roundOf(room!)?.roles).toEqual({ a: 'R1', d: 'R3' });
   });
 
   it("drops the leaver's vote and the votes against them", () => {
-    expect(removePlayer(playing(), 'c')?.round?.votes).toEqual({});
-    expect(removePlayer(playing(), 'd')?.round?.votes).toEqual({ a: 'c' });
+    expect(roundOf(leave(playing(), 'c')!)?.votes).toEqual({});
+    expect(roundOf(leave(playing(), 'd')!)?.votes).toEqual({ a: 'c' });
   });
 
   it('ends when the spy leaves', () => {
-    expect(removePlayer(playing(), 'b')?.round).toBeNull();
+    expect(roundOf(leave(playing(), 'b')!)).toBeNull();
   });
 
   it('online: a question to a player who left stays unanswered, and the asker asks again', () => {
     const entry = { askerId: 'c', askerName: 'Carol', targetId: 'd', targetName: 'Dave', question: 'Где?', answer: null };
-    const waiting = (): Room => ({ ...playing(), round: { ...round, online: true, feed: [entry], waitingForId: 'd' } });
-    expect(removePlayer(waiting(), 'd')?.round).toMatchObject({ askerId: 'c', waitingForId: null, feed: [entry] });
+    const waiting = (): SpyRoom => withRound(playing(), { ...round, online: true, feed: [entry], waitingForId: 'd' });
+    expect(roundOf(leave(waiting(), 'd')!)).toMatchObject({ askerId: 'c', waitingForId: null, feed: [entry] });
     // The asker left: the next player asks, nobody waits.
-    expect(removePlayer(waiting(), 'c')?.round).toMatchObject({ askerId: 'd', waitingForId: null });
+    expect(roundOf(leave(waiting(), 'c')!)).toMatchObject({ askerId: 'd', waitingForId: null });
     // Someone else left: still waiting.
-    expect(removePlayer(waiting(), 'a')?.round?.waitingForId).toBe('d');
+    expect(roundOf(leave(waiting(), 'a')!)?.waitingForId).toBe('d');
   });
 
   it('passes the turn on when the asker leaves, and forgets a leaver who just asked', () => {
     // Carol asks; she leaves: the next player in join order (Dave) asks.
-    expect(removePlayer(playing(), 'c')?.round).toMatchObject({ askerId: 'd', askedById: null });
+    expect(roundOf(leave(playing(), 'c')!)).toMatchObject({ askerId: 'd', askedById: null });
     // Dave asks (Alice asked him); he is the last in the list: the turn wraps around to Alice.
-    const daveAsks = (): Room => ({ ...playing(), round: { ...round, askerId: 'd', askedById: 'a' } });
-    expect(removePlayer(daveAsks(), 'd')?.round).toMatchObject({ askerId: 'a', askedById: null });
+    const daveAsks = (): SpyRoom => withRound(playing(), { ...round, askerId: 'd', askedById: 'a' });
+    expect(roundOf(leave(daveAsks(), 'd')!)).toMatchObject({ askerId: 'a', askedById: null });
     // Alice, who just asked Dave, leaves: Dave may ask anyone now.
-    expect(removePlayer(daveAsks(), 'a')?.round).toMatchObject({ askerId: 'd', askedById: null });
+    expect(roundOf(leave(daveAsks(), 'a')!)).toMatchObject({ askerId: 'd', askedById: null });
     // Someone else leaves: the turn stays.
-    expect(removePlayer(daveAsks(), 'c')?.round).toMatchObject({ askerId: 'd', askedById: 'a' });
+    expect(roundOf(leave(daveAsks(), 'c')!)).toMatchObject({ askerId: 'd', askedById: 'a' });
   });
 
   it('ends when fewer than 3 players are left', () => {
-    const room = removePlayer(removePlayer(playing(), 'c')!, 'd');
-    expect(room?.round).toBeNull();
+    const room = leave(leave(playing(), 'c')!, 'd');
+    expect(roundOf(room!)).toBeNull();
   });
 
   it("shows a civilian only their own role and the location", () => {
@@ -260,7 +257,7 @@ describe('toRoomView', () => {
 
 describe('companies', () => {
   const OWNER = 'owner-token-hash';
-  const pinned = (room: Room, by = room.hostId) => {
+  const pinned = (room: SpyRoom, by = room.hostId) => {
     const result = pinRoom(room, by, '  Пятничные  ', OWNER);
     if (!result.ok) throw new Error(result.error);
     return result.room;
@@ -292,26 +289,26 @@ describe('companies', () => {
   });
 
   it('the owner coming in becomes the host', () => {
-    const room = createRoom('ABCD', bob, settings, { name: 'Пятничные', ownerTokenHash: OWNER });
+    const room = createRoom('ABCD', bob, newSpySlot(settings), { name: 'Пятничные', ownerTokenHash: OWNER });
     expect(room.hostId).toBe('b'); // the first one in, while the owner is away
     expect(room.ownerId).toBeNull();
-    const joined = addPlayer(room, alice, true);
+    const joined = join(room, alice, true);
     if (!joined.ok) throw new Error(joined.error);
     expect(joined.room.hostId).toBe('a');
     expect(joined.room.ownerId).toBe('a');
   });
 
   it('the owner opening the room is its host and owner', () => {
-    const room = createRoom('ABCD', alice, settings, { name: 'Пятничные', ownerTokenHash: OWNER }, true);
+    const room = createRoom('ABCD', alice, newSpySlot(settings), { name: 'Пятничные', ownerTokenHash: OWNER }, true);
     expect(room.hostId).toBe('a');
     expect(room.ownerId).toBe('a');
   });
 
   it('when the owner leaves, the longest-staying player is the host until they come back', () => {
-    const room = removePlayer(pinned(roomWith(alice, bob, carol)), 'a')!;
+    const room = leave(pinned(roomWith(alice, bob, carol)), 'a')!;
     expect(room.hostId).toBe('b');
     expect(room.ownerId).toBeNull();
-    const back = addPlayer(room, alice, true);
+    const back = join(room, alice, true);
     if (!back.ok) throw new Error(back.error);
     expect(back.room.hostId).toBe('a');
   });
@@ -321,7 +318,7 @@ describe('companies', () => {
     expect(unpinRoom(room, 'b')).toEqual({ ok: false, error: 'NOT_OWNER' });
     expect(unpinRoom(roomWith(alice), 'a')).toEqual({ ok: false, error: 'NOT_PINNED' });
     // The host who is not the owner (the owner is away) can't delete it either.
-    const ownerAway = createRoom('ABCD', bob, settings, { name: 'Пятничные', ownerTokenHash: OWNER });
+    const ownerAway = createRoom('ABCD', bob, newSpySlot(settings), { name: 'Пятничные', ownerTokenHash: OWNER });
     expect(unpinRoom(ownerAway, 'b')).toEqual({ ok: false, error: 'NOT_OWNER' });
 
     const result = unpinRoom(room, 'a');
@@ -333,7 +330,7 @@ describe('companies', () => {
   });
 
   it('"owner" means nothing in a room that is not a company', () => {
-    const joined = addPlayer(roomWith(alice), bob, true);
+    const joined = join(roomWith(alice), bob, true);
     if (!joined.ok) throw new Error(joined.error);
     expect(joined.room.hostId).toBe('a');
     expect(joined.room.ownerId).toBeNull();

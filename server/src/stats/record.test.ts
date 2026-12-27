@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { player, testCatalog } from '../spy/catalog.fixture.js';
+import { createRoom } from '../core/rooms.js';
+import { join, leave, player, testCatalog } from '../spy/catalog.fixture.js';
 import { castVote, guessSecret, passTurn, startRound } from '../spy/game.js';
-import { addPlayer, createRoom, removePlayer, type Room } from '../spy/rooms.js';
+import { newSpySlot, roundOf, withRound, type SpyRoom } from '../spy/rooms.js';
 import { defaultSettings } from '../spy/settings.js';
 import { roundRecord } from './record.js';
 
@@ -9,29 +10,29 @@ const START = Date.UTC(2026, 11, 22, 20, 0, 0);
 const COMPANY = { name: 'Пятничные', ownerTokenHash: 'hash' };
 
 /** Миша (host), Аня, Олег, Вера in a room; the company's unless `company` is false. */
-function lobby(company = true): Room {
+function lobby(company = true): SpyRoom {
   const settings = { ...defaultSettings(testCatalog), locationSetIds: ['alpha', 'beta'] };
-  let room = createRoom('ABCD', player('m', 'Миша'), settings, company ? COMPANY : null, company);
+  let room = createRoom('ABCD', player('m', 'Миша'), newSpySlot(settings), company ? COMPANY : null, company);
   for (const p of [player('a', 'Аня'), player('o', 'Олег'), player('v', 'Вера')]) {
-    const joined = addPlayer(room, p);
+    const joined = join(room, p);
     if (!joined.ok) throw new Error(joined.error);
     room = joined.room;
   }
   return room;
 }
 
-function ok(result: { ok: true; room: Room } | { ok: false; error: string }): Room {
+function ok(result: { ok: true; room: SpyRoom } | { ok: false; error: string }): SpyRoom {
   if (!result.ok) throw new Error(result.error);
   return result.room;
 }
 
 /** A round where Олег is the spy (the dealing random is fixed below). */
-function playing(company = true): Room {
+function playing(company = true): SpyRoom {
   const room = ok(startRound(lobby(company), 'm', testCatalog, START, () => 0.5));
   // Make the spy and the first asker known, whatever the random picked.
-  const round = room.round!;
+  const round = roundOf(room)!;
   const roles = { m: 'Роль 1', a: 'Роль 2', v: 'Роль 3' };
-  return { ...room, round: { ...round, spyId: 'o', roles, askerId: 'm', askedById: null, firstAskerId: 'm' } };
+  return withRound(room, { ...round, spyId: 'o', roles, askerId: 'm', askedById: null, firstAskerId: 'm' });
 }
 
 describe('roundRecord: what a finished round of a company leaves', () => {
@@ -50,8 +51,8 @@ describe('roundRecord: what a finished round of a company leaves', () => {
       mode: 'locations',
       difficulty: 'normal',
       online: false,
-      item: before.round!.location,
-      category: before.round!.category,
+      item: roundOf(before)!.location,
+      category: roundOf(before)!.category,
       spyName: 'Олег',
       startedAt: '2026-12-22T20:00:00.000Z',
       endedAt: '2026-12-22T20:06:30.000Z',
@@ -84,7 +85,7 @@ describe('roundRecord: what a finished round of a company leaves', () => {
 
   it("keeps the spy's guess", () => {
     const before = playing();
-    const wrong = before.round!.choices.find((c) => c !== before.round!.location)!;
+    const wrong = roundOf(before)!.choices.find((c) => c !== roundOf(before)!.location)!;
     const record = roundRecord(before, ok(guessSecret(before, 'o', wrong)), START + 60_000);
     expect(record).toMatchObject({ winner: 'civilians', outcome: 'spy-missed', spyGuess: wrong });
   });
@@ -92,8 +93,8 @@ describe('roundRecord: what a finished round of a company leaves', () => {
   it('a player who asked and then left still has a name in the turns', () => {
     let room = playing();
     room = ok(passTurn(room, 'm', 'v', START + 10_000));
-    room = removePlayer(room, 'v')!; // Вера leaves; 3 players are enough to go on
-    const after = ok(guessSecret(room, 'o', room.round!.location));
+    room = leave(room, 'v')!; // Вера leaves; 3 players are enough to go on
+    const after = ok(guessSecret(room, 'o', roundOf(room)!.location));
     const record = roundRecord(room, after, START + 20_000)!;
     expect(record.turns).toEqual([{ askerName: 'Миша', targetName: 'Вера', atMs: 10_000 }]);
     expect(record.players.map((p) => p.name)).toEqual(['Миша', 'Аня', 'Олег']);
@@ -103,7 +104,7 @@ describe('roundRecord: what a finished round of a company leaves', () => {
   it('nothing for an aborted round, an ordinary room, or anything but the end of a round', () => {
     const room = playing();
     // The spy leaves: the round is aborted, back to the lobby without results.
-    expect(roundRecord(room, removePlayer(room, 'o')!, START + 1000)).toBeNull();
+    expect(roundRecord(room, leave(room, 'o')!, START + 1000)).toBeNull();
     // An ordinary room's round ends: not a company, not recorded.
     const ordinary = playing(false);
     expect(roundRecord(ordinary, ok(guessSecret(ordinary, 'o', 'A1')), START + 1000)).toBeNull();

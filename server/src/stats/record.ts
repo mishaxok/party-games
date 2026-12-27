@@ -2,7 +2,7 @@
 // a plain object built from two states of the room. No database here, so it is easy to test.
 import type { RoundOutcome, SpyDifficulty, SpyMode, Winner } from '@party/shared';
 import { canonical, type LocalText } from '../localText.js';
-import { phaseOf, type Room } from '../spy/rooms.js';
+import { resultOf, roundOf, type SpyRoom } from '../spy/rooms.js';
 
 /** One round, by player names (a company's player is a name: stats/players.ts). */
 export interface RoundRecord {
@@ -36,10 +36,10 @@ export interface RoundRecord {
  * `after`). The record to save if `before` → `after` is a company's round coming to its results; null for
  * everything else: no round ended, an aborted round (back to the lobby, no results), an ordinary room.
  */
-export function roundRecord(before: Room, after: Room, endedAt: number): RoundRecord | null {
-  const { round } = before;
-  if (!round || !after.company || phaseOf(after) !== 'results' || !after.result) return null;
-  const { result } = after;
+export function roundRecord(before: SpyRoom, after: SpyRoom, endedAt: number): RoundRecord | null {
+  const round = roundOf(before);
+  const result = resultOf(after);
+  if (!round || !after.company || !result) return null;
   // Everyone dealt in has a name here, even if they left before the end.
   const nameOf = (id: string) => round.names[id] ?? '?';
   const guess = result.outcome.kind === 'spy-guessed' || result.outcome.kind === 'spy-missed' ? canonical(result.outcome.guess) : null;

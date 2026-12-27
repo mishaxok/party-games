@@ -1,5 +1,5 @@
 // Socket.IO glue for the "Spy" game: turns events into calls of the pure
-// functions from rooms.ts / settings.ts / game.ts and keeps the rooms in memory.
+// functions from core/rooms.ts and settings.ts / game.ts here, and keeps the rooms in memory.
 //
 // A player is not the same thing as a connection. A phone that gets locked
 // loses its connection, then comes back on a new one with 'room:resume'.
@@ -24,15 +24,12 @@ import {
   newPlayer,
   normalizeName,
   normalizeRoomCode,
-  phaseOf,
   pinRoom,
   removePlayer,
   unpinRoom,
   setConnected,
   setLang,
-  toRoomView,
-  type Room,
-} from './rooms.js';
+} from '../core/rooms.js';
 import type { CompanyStore } from '../companies/store.js';
 import { parseLang } from '../localText.js';
 import { addressOf, type Guard } from '../guard.js';
@@ -51,9 +48,10 @@ import {
   endRound,
   guessSecret,
   passTurn,
-  resolveVotes,
+  playerLeft,
   startRound,
 } from './game.js';
+import { newSpySlot, phaseOf, resultOf, roundOf, spyEntry, toRoomView, type SpyRoom } from './rooms.js';
 import { addCustomSet, defaultSettings, restoreSettings, toCustomSet, updateSettings } from './settings.js';
 
 /** What the server remembers about each connection. */
@@ -116,7 +114,7 @@ export function registerSpy(
   const graceMs = options.reconnectGraceMs ?? RECONNECT_GRACE_MS;
   const log = (options.log ?? silentLogger).child({ game: 'spy' });
   const guard = options.guard;
-  const rooms = new Map<string, Room>();
+  const rooms = new Map<string, SpyRoom>();
   /** player id -> the connection that currently plays for them. */
   const activeSocket = new Map<string, SpySocket>();
   /** player id -> pending removal of a player who went offline. */
@@ -126,14 +124,14 @@ export function registerSpy(
    * Sends the room to everyone in it. Each player gets a personal copy with
    * only their own card, in their language, so secrets never reach the wrong phone.
    */
-  function broadcast(room: Room): void {
+  function broadcast(room: SpyRoom): void {
     for (const player of room.players) {
       const socket = activeSocket.get(player.id);
       if (socket?.data.roomCode === room.code) socket.emit('room:state', toRoomView(room, player.id));
     }
   }
 
-  function save(room: Room): void {
+  function save(room: SpyRoom): void {
     const before = rooms.get(room.code);
     reportChange(before, room);
     if (before) record(before, room);
@@ -143,7 +141,7 @@ export function registerSpy(
   }
 
   /** A company's round has just finished: its statistics go to the database. */
-  function record(before: Room, after: Room): void {
+  function record(before: SpyRoom, after: SpyRoom): void {
     const finished = options.stats && roundRecord(before, after, Date.now());
     if (!finished) return;
     try {
@@ -160,11 +158,11 @@ export function registerSpy(
    * A company's room: its settings go to the database whenever they change, and when the room
    * is pinned or opens again, so that it opens with them next time (restoreSettings).
    */
-  function rememberSettings(before: Room | undefined, after: Room): void {
+  function rememberSettings(before: SpyRoom | undefined, after: SpyRoom): void {
     if (!after.company) return;
-    if (before?.company && before.settings === after.settings) return;
+    if (before?.company && before.game.settings === after.game.settings) return;
     try {
-      companies.saveSettings(after.code, after.settings);
+      companies.saveSettings(after.code, after.game.settings);
     } catch (error) {
       // The game goes on: the room just opens with older settings next time.
       log.error({ err: error, room: after.code }, 'settings not saved');
@@ -177,7 +175,7 @@ export function registerSpy(
    * code, counts and outcome kinds: names, tokens, the location and guesses stay out of
    * the logs. The metrics get no room code either, only the mode and the winner.
    */
-  function reportChange(before: Room | undefined, after: Room): void {
+  function reportChange(before: SpyRoom | undefined, after: SpyRoom): void {
     const room = after.code;
     if (!before) {
       log.info({ room, company: after.company !== null }, 'room created');
@@ -186,17 +184,19 @@ export function registerSpy(
     const from = phaseOf(before);
     const to = phaseOf(after);
     if (from === to) return;
+    const result = resultOf(after);
     if (to === 'playing') {
+      const { settings, memory } = after.game;
       log.info(
-        { room, round: after.roundNumber, players: after.players.length, mode: after.settings.mode, difficulty: after.settings.difficulty },
+        { room, round: memory.roundNumber, players: after.players.length, mode: settings.mode, difficulty: settings.difficulty },
         'round started',
       );
-      options.metrics?.roundStarted(after.settings.mode);
-    } else if (to === 'results' && after.result) {
-      const { winner, outcome } = after.result;
-      const turns = before.round?.turns.length ?? 0;
-      log.info({ room, round: after.result.roundNumber, winner, outcome: outcome.kind, turns }, 'round finished');
-      options.metrics?.roundFinished(after.result.mode, winner);
+      options.metrics?.roundStarted(settings.mode);
+    } else if (result) {
+      const { winner, outcome } = result;
+      const turns = roundOf(before)?.turns.length ?? 0;
+      log.info({ room, round: result.roundNumber, winner, outcome: outcome.kind, turns }, 'round finished');
+      options.metrics?.roundFinished(result.mode, winner);
     } else if (from === 'playing') {
       log.info({ room, players: after.players.length }, 'round aborted');
     }
@@ -239,9 +239,8 @@ export function registerSpy(
     activeSocket.delete(playerId);
     const room = rooms.get(roomCode);
     if (!room) return;
-    // Fewer players means fewer votes needed: the votes may now decide the round.
     const removed = removePlayer(room, playerId);
-    const next = removed && resolveVotes(removed);
+    const next = removed && playerLeft(removed, playerId);
     if (next) save(next);
     else {
       rooms.delete(roomCode);
@@ -260,7 +259,7 @@ export function registerSpy(
     return { locationSets: toLocationSetInfo(catalog.sets, lang), wordSets: toWordSetInfo(catalog.wordSets, lang) };
   }
 
-  function entered(room: Room, playerId: string): EnterRoomResult {
+  function entered(room: SpyRoom, playerId: string): EnterRoomResult {
     const player = room.players.find((p) => p.id === playerId)!;
     return {
       ok: true,
@@ -291,23 +290,19 @@ export function registerSpy(
       if (!company) return { ok: false, error: 'ROOM_NOT_FOUND' };
       const ownerPacks = options.packs?.listOwnedByHash(company.ownerTokenHash).map(toCustomSet) ?? [];
       const { settings, customSets, customWordSets } = restoreSettings(company.settings, catalog, ownerPacks);
-      const opened: Room = {
-        ...createRoom(
-          code,
-          player,
-          settings,
-          { name: company.name, ownerTokenHash: company.ownerTokenHash },
-          isOwner(company, ownerToken),
-        ),
-        customSets,
-        customWordSets,
-      };
+      const opened = createRoom(
+        code,
+        player,
+        newSpySlot(settings, customSets, customWordSets),
+        { name: company.name, ownerTokenHash: company.ownerTokenHash },
+        isOwner(company, ownerToken),
+      );
       attach(socket, code, player.id);
       save(opened);
       return entered(opened, player.id);
     }
 
-    const result = addPlayer(room, player, isOwner(room.company, ownerToken));
+    const result = addPlayer(room, player, spyEntry(room), isOwner(room.company, ownerToken));
     if (!result.ok) return result;
     attach(socket, code, player.id);
     save(result.room);
@@ -317,7 +312,7 @@ export function registerSpy(
   /** Runs a room change for the sender; on success stores it and tells everyone. */
   function applyToRoom<E extends string>(
     socket: SpySocket,
-    change: (room: Room, playerId: string) => { ok: true; room: Room } | { ok: false; error: E },
+    change: (room: SpyRoom, playerId: string) => { ok: true; room: SpyRoom } | { ok: false; error: E },
   ): { ok: true } | { ok: false; error: E | 'NOT_IN_ROOM' } {
     const { roomCode, playerId } = socket.data;
     const room = roomCode ? rooms.get(roomCode) : undefined;
@@ -356,7 +351,7 @@ export function registerSpy(
       const host = newPlayer(randomUUID(), name, randomUUID(), parseLang(payload?.lang));
       // A company's code stays theirs even while its room is closed.
       const code = generateRoomCode((c) => rooms.has(c) || companies.get(c) !== undefined);
-      const room = createRoom(code, host, defaultSettings(catalog));
+      const room = createRoom(code, host, newSpySlot(defaultSettings(catalog)));
       attach(socket, code, host.id);
       save(room);
       ack(entered(room, host.id));
