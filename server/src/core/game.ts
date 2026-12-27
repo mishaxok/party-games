@@ -6,7 +6,6 @@ import type {
   PackLang,
   RoomActionErrorCode,
   RoomPhase,
-  RoomViewBase,
   SettingsErrorCode,
 } from '@party/shared';
 import type { Logger } from '../logger.js';
@@ -70,6 +69,8 @@ export interface GameDefinition<
   canStart(slot: Slot, ctx: GameContext): { ok: true } | { ok: false; error: RoomActionErrorCode };
   /** Only after `canStart` agreed. */
   start(slot: Slot, ctx: GameContext): Slot;
+  /** What the phone sent as a move (anything with a `type`, maybe); null: this game has no such move. */
+  parseMove(data: Record<string, unknown>): Move | null;
   /** `state: null` in the answer: the game is over without results, back to the lobby. */
   reduce(slot: Slot, action: GameAction<Move>, ctx: GameContext): SlotResult<Slot, MoveError>;
   /**
@@ -79,7 +80,7 @@ export interface GameDefinition<
   deadline(slot: Slot, ctx: GameContext): number | null;
   phase(state: NonNullable<Slot['state']>): Exclude<RoomPhase, 'lobby'>;
   /** What is seen in every phase: the settings, the packs. */
-  lobbyView(slot: Slot, viewer: Viewer, ctx: GameContext): LobbyView & Pick<RoomViewBase, 'roundNumber'>;
+  lobbyView(slot: Slot, viewer: Viewer, ctx: GameContext): LobbyView;
   /** The game being played or its results, as the viewer may see them: no secrets of others. */
   view(slot: Slot, viewer: Viewer, ctx: GameContext): View;
   /**
@@ -99,6 +100,9 @@ export interface Moment<Slot> {
   players: readonly Pick<GamePlayer, 'id' | 'name'>[];
   game: Slot;
 }
+
+/** A game among others: the core never looks inside its slot. */
+export type AnyGame = GameDefinition<any, any, string, object, object, object>;
 
 type RoomChange<Slot extends AnyGameSlot, E extends string> = { ok: true; room: Room<Slot> } | { ok: false; error: E };
 
@@ -208,7 +212,7 @@ export function leaveRoom<Slot extends AnyGameSlot, Move, E extends string>(
 
 /** The room as this player (or a spectator: null) may see it, in their language. */
 export function viewOf<Slot extends AnyGameSlot, LobbyView extends object, View extends object>(
-  game: Pick<GameDefinition<Slot, never, never, object, LobbyView, View>, 'phase' | 'lobbyView' | 'view'>,
+  game: Pick<GameDefinition<Slot, never, never, object, LobbyView, View>, 'info' | 'phase' | 'lobbyView' | 'view'>,
   room: Room<Slot>,
   playerId: string | null,
   now: number,
@@ -218,7 +222,6 @@ export function viewOf<Slot extends AnyGameSlot, LobbyView extends object, View 
   return {
     ...commonView(room, playerId),
     phase: phaseOf(game, room),
-    ...game.lobbyView(room.game, viewer, ctx),
-    ...game.view(room.game, viewer, ctx),
+    game: { id: game.info.id, ...game.lobbyView(room.game, viewer, ctx), ...game.view(room.game, viewer, ctx) },
   };
 }

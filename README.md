@@ -41,7 +41,7 @@ same for everyone, the spy included.
 | Part | What |
 |---|---|
 | Language | TypeScript (strict) everywhere, npm workspaces monorepo |
-| Server | Node.js 26, Socket.IO (one namespace per game); also serves the built site |
+| Server | Node.js 26, Socket.IO (one namespace for all games); also serves the built site |
 | Database | SQLite through the built-in `node:sqlite`, numbered migrations |
 | Site | React 19 + Vite, mobile-first, no UI framework |
 | Shared | `shared/`: events, types and the pack schema (zod), used by both sides |

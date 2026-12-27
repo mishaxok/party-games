@@ -285,6 +285,7 @@ export const uk: Texts = {
       SESSION_NOT_FOUND: 'Тебе вже немає в цій кімнаті — увійди знову',
       TOO_MANY_TRIES: 'Забагато спроб — зачекай 10 хвилин',
       SERVER_FULL: 'Сервер переповнений — спробуй трохи пізніше',
+      UNKNOWN_GAME: 'Такої гри на сервері немає — онови сторінку',
       NO_RESPONSE,
     },
     pin: {
@@ -324,6 +325,7 @@ export const uk: Texts = {
       NOT_YOUR_TURN: 'Зараз запитує інший гравець',
       INVALID_TARGET: 'Цього гравця зараз запитати не можна',
       NOT_IN_THIS_MODE: 'У цьому режимі так не можна',
+      INVALID_ACTION: 'Не вийшло — онови сторінку і спробуй ще раз',
       INVALID_TEXT: `Напиши щось — до ${MAX_MESSAGE_LENGTH} символів`,
       AWAITING_ANSWER: 'Спершу дочекайся відповіді на своє запитання',
       NOT_ASKED: 'Тебе зараз ніхто не запитував',

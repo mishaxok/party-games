@@ -293,6 +293,7 @@ export const ru = {
       SESSION_NOT_FOUND: 'Тебя уже нет в этой комнате — войди заново',
       TOO_MANY_TRIES: 'Слишком много попыток — подожди 10 минут',
       SERVER_FULL: 'Сервер переполнен — попробуй чуть позже',
+      UNKNOWN_GAME: 'Такой игры на сервере нет — обнови страницу',
       NO_RESPONSE,
     } satisfies Record<RoomErrorCode | 'NO_RESPONSE', string>,
     pin: {
@@ -332,6 +333,7 @@ export const ru = {
       NOT_YOUR_TURN: 'Сейчас спрашивает другой игрок',
       INVALID_TARGET: 'Этого игрока сейчас спросить нельзя',
       NOT_IN_THIS_MODE: 'В этом режиме так нельзя',
+      INVALID_ACTION: 'Не получилось — обнови страницу и попробуй ещё раз',
       INVALID_TEXT: `Напиши что-нибудь — до ${MAX_MESSAGE_LENGTH} символов`,
       AWAITING_ANSWER: 'Сначала дождись ответа на свой вопрос',
       NOT_ASKED: 'Тебя сейчас никто не спрашивал',

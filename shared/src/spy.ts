@@ -7,11 +7,9 @@ import type {
   RoomClientToServerEvents,
   RoomServerToClientEvents,
   RoomViewBase,
+  RoomViewOf,
   SetLangResultOf,
 } from './room.js';
-
-/** Socket.IO namespace of the game (same as its URL path). */
-export const SPY_NAMESPACE = SPY.path;
 
 /** URL path of a room: the invite link and the QR code lead here. */
 export function spyRoomPath(code: string): string {
@@ -72,7 +70,7 @@ export interface RoomSettings {
   difficulty: SpyDifficulty;
   /**
    * false: "Вживую", questions are asked aloud and the asker taps whom they asked.
-   * true: "Онлайн", questions and answers are written in the game (game:question / game:answer).
+   * true: "Онлайн", questions and answers are written in the game (the moves `question` and `answer`).
    */
   online: boolean;
   roundMinutes: RoundMinutes;
@@ -192,11 +190,14 @@ export interface RoundResult {
 }
 
 /**
- * Room state as one player sees it. The server sends every player their own
+ * The game as one player sees it. The server sends every player their own
  * copy: identical except for `card` and the language of the built-in locations and words.
  */
-export interface RoomView extends RoomViewBase {
+export interface SpyGameView {
+  id: typeof SPY.id;
   settings: RoomSettings;
+  /** Rounds started in this room so far (1 for the first round). */
+  roundNumber: number;
   /** Only while playing. */
   round: RoundInfo | null;
   /** Only on the results screen. */
@@ -205,7 +206,7 @@ export interface RoomView extends RoomViewBase {
   card: Card | null;
   /**
    * The host's own packs brought into this room (names and sizes only, never the contents).
-   * The built-in sets come once, in EnterRoomResult.locationSets and wordSets.
+   * The built-in sets come once, on entering (SpyCatalogInfo).
    */
   customSets: LocationSetInfo[];
   customWordSets: WordSetInfo[];
@@ -217,10 +218,26 @@ export interface SpyCatalogInfo {
   wordSets: WordSetInfo[];
 }
 
-export type EnterRoomResult = EnterResult<RoomView, SpyCatalogInfo>;
+/** The room as it is sent. */
+export type SpyRoomView = RoomViewOf<SpyGameView>;
+export type SpyEnterResult = EnterResult<SpyRoomView, SpyCatalogInfo>;
 
-/** The built-in sets again, named in the new language. The room itself comes with 'room:state'. */
-export type SetLangResult = SetLangResultOf<SpyCatalogInfo>;
+/** The room as the screens read it: everything side by side. */
+export type RoomView = RoomViewBase & Omit<SpyGameView, 'id'>;
+export type EnterRoomResult =
+  | ({ ok: true; playerId: string; sessionToken: string; room: RoomView } & SpyCatalogInfo)
+  | Extract<SpyEnterResult, { ok: false }>;
+
+export function spyRoom({ game, ...common }: SpyRoomView): RoomView {
+  const { id: _, ...spy } = game;
+  return { ...common, ...spy };
+}
+
+export function spyEntered(result: SpyEnterResult): EnterRoomResult {
+  if (!result.ok) return result;
+  const { room, catalog, ...session } = result;
+  return { ...session, room: spyRoom(room), ...catalog };
+}
 
 /** Why a move is refused: the reasons of every game, and the Spy's own. */
 export type GameErrorCode =
@@ -232,7 +249,7 @@ export type GameErrorCode =
   | 'NOT_YOUR_TURN'
   /** Not a player of the room, yourself, or the one who just asked you. */
   | 'INVALID_TARGET'
-  /** game:ask in an online room, or game:question / game:answer in a live one. */
+  /** `ask` in an online room, or `question` / `answer` in a live one. */
   | 'NOT_IN_THIS_MODE'
   /** An empty or too long question or answer. */
   | 'INVALID_TEXT'
@@ -247,30 +264,37 @@ export type GameErrorCode =
 
 export type GameActionResult = { ok: true } | { ok: false; error: GameErrorCode };
 
-/** Events the client sends to the server: those of every room, and the moves of the Spy. */
-export interface SpyClientToServerEvents extends RoomClientToServerEvents<RoomView, SpyCatalogInfo, RoomSettings, GameErrorCode> {
+/** What a player may do in "Spy" (the event game:action). */
+export type SpyAction =
   /**
    * The asker says whom they asked: the turn passes to that player. Not to yourself, and not
    * right back to whoever just asked you.
    */
-  'game:ask': (payload: { targetId: string }, ack: (result: GameActionResult) => void) => void;
-  /** Online mode, the asker: write a question to a player (the same rules as game:ask). */
-  'game:question': (
-    payload: { targetId: string; text: string },
-    ack: (result: GameActionResult) => void,
-  ) => void;
+  | { type: 'ask'; targetId: string }
+  /** Online mode, the asker: write a question to a player (the same rules as `ask`). */
+  | { type: 'question'; targetId: string; text: string }
   /** Online mode, the player asked: answer. Then it's their turn to ask. */
-  'game:answer': (payload: { text: string }, ack: (result: GameActionResult) => void) => void;
+  | { type: 'answer'; text: string }
   /** Vote that `suspectId` is the spy; null withdraws the vote. */
-  'game:vote': (payload: { suspectId: string | null }, ack: (result: GameActionResult) => void) => void;
+  | { type: 'vote'; suspectId: string | null }
   /**
    * Spy only: name the location or word, one from the card's `choices` or typed if there are none.
    * Ends the round either way.
    */
-  'game:guess': (payload: { guess: string }, ack: (result: GameActionResult) => void) => void;
+  | { type: 'guess'; guess: string }
   /** Host only: end the round without a majority (the spy wins). */
-  'game:end': (ack: (result: GameActionResult) => void) => void;
-}
+  | { type: 'end' }
+  /** Host only: from the results back to the lobby (to change settings). */
+  | { type: 'toLobby' };
+
+/** Events the client sends to the server. */
+export type SpyClientToServerEvents = RoomClientToServerEvents<
+  SpyRoomView,
+  SpyCatalogInfo,
+  RoomSettings,
+  SpyAction,
+  GameErrorCode
+>;
 
 /** Events the server sends to the client. */
-export type SpyServerToClientEvents = RoomServerToClientEvents<RoomView>;
+export type SpyServerToClientEvents = RoomServerToClientEvents<SpyRoomView>;

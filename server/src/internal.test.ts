@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
-import { SPY_NAMESPACE } from '@party/shared';
+import { ROOMS_NAMESPACE } from '@party/shared';
 import { createApp } from './app.js';
 import { openDatabase } from './db/database.js';
 import { createInternalServer } from './internal.js';
@@ -20,7 +20,7 @@ describe('internal server', () => {
   };
   const status = async () => (await fetch(`${internalUrl}/status`)).json();
   const player = () => {
-    const client = connect(`${baseUrl}${SPY_NAMESPACE}`, { transports: ['websocket'] });
+    const client = connect(`${baseUrl}${ROOMS_NAMESPACE}`, { transports: ['websocket'] });
     clients.push(client);
     return client;
   };
@@ -28,7 +28,7 @@ describe('internal server', () => {
   beforeEach(async () => {
     app = createApp({ db: openDatabase(':memory:'), spyCatalog: testCatalog });
     baseUrl = await listen(app.httpServer);
-    internal = createInternalServer(app.spy, app.metrics);
+    internal = createInternalServer(app.rooms, app.metrics);
     internalUrl = await listen(internal);
   });
 
@@ -44,11 +44,11 @@ describe('internal server', () => {
 
   it('GET /status counts rooms, rounds being played and connected players', async () => {
     const host = player();
-    const created = await host.emitWithAck('room:create', { name: 'Аня' });
+    const created = await host.emitWithAck('room:create', { name: 'Аня', game: 'spy' });
     if (!created.ok) throw new Error(created.error);
     const code = created.room.code;
     for (const name of ['Борис', 'Вера']) await player().emitWithAck('room:join', { code, name });
-    await player().emitWithAck('room:create', { name: 'Гриша' }); // a second room, still in the lobby
+    await player().emitWithAck('room:create', { name: 'Гриша', game: 'spy' }); // a second room, still in the lobby
     expect(await status()).toEqual({ rooms: 2, roundsInProgress: 0, playersOnline: 4 });
 
     const started = await host.emitWithAck('game:start');
@@ -71,13 +71,13 @@ describe('internal server', () => {
     /** Creates a room of three, plays one round and the host ends it (the spy wins). */
     async function playRound() {
       const host = player();
-      const created = await host.emitWithAck('room:create', { name: 'Аня' });
+      const created = await host.emitWithAck('room:create', { name: 'Аня', game: 'spy' });
       if (!created.ok) throw new Error(created.error);
       const code = created.room.code;
       for (const name of ['Борис', 'Вера']) await player().emitWithAck('room:join', { code, name });
       expect(await host.emitWithAck('game:start')).toEqual({ ok: true });
       const playing = await metrics();
-      expect(await host.emitWithAck('game:end')).toEqual({ ok: true });
+      expect(await host.emitWithAck('game:action', { type: 'end' })).toEqual({ ok: true });
       return { code, playing };
     }
 

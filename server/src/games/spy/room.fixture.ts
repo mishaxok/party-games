@@ -1,11 +1,12 @@
 // Tests play in a whole room, through the core and the module (definition.ts), as the socket does.
-import type { RoomView } from '@party/shared';
+import { spyRoom, type RoomView, type SpyRoomView } from '@party/shared';
 import * as core from '../../core/game.js';
 import { addPlayer, type Player } from '../../core/rooms.js';
 import { testCatalog } from './catalog.fixture.js';
 import type { SpyCatalog } from './content.js';
-import { spyGame, type SpyMove } from './definition.js';
+import { spyGame } from './definition.js';
 import * as rules from './game.js';
+import type { SpyMove } from './moves.js';
 import { addCustomSet as addSet, type CustomSet } from './settings.js';
 import * as state from './state.js';
 import type { Round, SpyRoom } from './state.js';
@@ -45,7 +46,8 @@ export const phaseOf = (room: SpyRoom) => core.phaseOf(spy, room);
 export const roundOf = (room: SpyRoom) => state.roundOf(room.game);
 export const resultOf = (room: SpyRoom) => state.resultOf(room.game);
 /** What this player's phone gets; null: a spectator. */
-export const toRoomView = (room: SpyRoom, playerId: string | null): RoomView => core.viewOf(spy, room, playerId, 0);
+export const toRoomView = (room: SpyRoom, playerId: string | null): RoomView =>
+  spyRoom(core.viewOf(spy, room, playerId, 0) as SpyRoomView);
 export const cardFor = (room: SpyRoom, playerId: string) => toRoomView(room, playerId).card;
 
 export const withRound = (room: SpyRoom, round: Round): SpyRoom => ({ ...room, game: state.withRound(room.game, round) });

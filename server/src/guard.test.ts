@@ -54,7 +54,7 @@ describe('the server under abuse', () => {
   }
   /** A phone behind this address; null if the server did not let it in. */
   async function phone(address = '1.1.1.1'): Promise<Socket | null> {
-    const socket = io(`${url}/spy`, { forceNew: true, reconnection: false, extraHeaders: { 'cf-connecting-ip': address } });
+    const socket = io(`${url}/rooms`, { forceNew: true, reconnection: false, extraHeaders: { 'cf-connecting-ip': address } });
     sockets.push(socket);
     return new Promise((resolve) => {
       socket.on('connect', () => resolve(socket));
@@ -71,7 +71,7 @@ describe('the server under abuse', () => {
   it('wrong codes: joining, resuming and the statistics share one limit; then right codes are refused too', async () => {
     await start({ wrongCodes: 3 });
     const host = (await phone('9.9.9.9'))!;
-    const { room } = await host.emitWithAck('room:create', { name: 'Host' });
+    const { room } = await host.emitWithAck('room:create', { name: 'Host', game: 'spy' });
     const wrong = room.code === 'AAAA' ? 'BBBB' : 'AAAA';
     const guest = (await phone())!;
 
@@ -92,7 +92,7 @@ describe('the server under abuse', () => {
   it('a player who is really in the room comes back even when their address is blocked', async () => {
     await start({ wrongCodes: 1 });
     const player = (await phone())!;
-    const { room, playerId, sessionToken } = await player.emitWithAck('room:create', { name: 'Host' });
+    const { room, playerId, sessionToken } = await player.emitWithAck('room:create', { name: 'Host', game: 'spy' });
     const other = (await phone())!;
     await other.emitWithAck('room:join', { name: 'G', code: room.code === 'AAAA' ? 'BBBB' : 'AAAA' });
     const back = (await phone())!;
@@ -101,7 +101,7 @@ describe('the server under abuse', () => {
 
   it('new rooms: a limit per address and one for the whole server', async () => {
     await start({ newRooms: 2, rooms: 3 });
-    const create = async (address: string) => (await phone(address))!.emitWithAck('room:create', { name: 'W' });
+    const create = async (address: string) => (await phone(address))!.emitWithAck('room:create', { name: 'W', game: 'spy' });
     expect((await create('1.1.1.1')).ok).toBe(true);
     expect((await create('1.1.1.1')).ok).toBe(true);
     expect((await create('1.1.1.1')).error).toBe('TOO_MANY_TRIES');
@@ -113,7 +113,7 @@ describe('the server under abuse', () => {
     await start({ newCompanies: 1 });
     const pin = async () => {
       const host = (await phone())!;
-      await host.emitWithAck('room:create', { name: 'W' });
+      await host.emitWithAck('room:create', { name: 'W', game: 'spy' });
       return host.emitWithAck('room:pin', { name: 'Us' });
     };
     expect((await pin()).ok).toBe(true);

@@ -1,13 +1,13 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { io as connect, type Socket } from 'socket.io-client';
-import type { RoomSettings, RoomView, SpyClientToServerEvents, SpyServerToClientEvents } from '@party/shared';
+import type { RoomSettings, RoomView } from '@party/shared';
 import { createApp } from '../../app.js';
 import { openDatabase } from '../../db/database.js';
 import { createPackStore, type PackStore } from '../../packs/store.js';
 import { testCatalog } from './catalog.fixture.js';
+import { connectPhone, type SpyPhone } from './phone.fixture.js';
 
-type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;
+type Client = SpyPhone;
 
 /** Short grace period so tests don't wait 5 minutes. */
 const GRACE_MS = 200;
@@ -25,7 +25,7 @@ describe('spy rooms over Socket.IO', () => {
     app = createApp({ db, packs, spyCatalog: testCatalog, reconnectGraceMs: GRACE_MS });
     await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
     const { port } = app.httpServer.address() as AddressInfo;
-    url = `http://localhost:${port}/spy`;
+    url = `http://localhost:${port}`;
   });
 
   afterEach(async () => {
@@ -34,7 +34,7 @@ describe('spy rooms over Socket.IO', () => {
   });
 
   function newClient(): Client {
-    const client: Client = connect(url, { transports: ['websocket'], forceNew: true });
+    const client: Client = connectPhone(url);
     clients.push(client);
     return client;
   }
@@ -57,7 +57,7 @@ describe('spy rooms over Socket.IO', () => {
 
   it('creates a room and lets a second player join by code', async () => {
     const host = newClient();
-    const created = await host.emitWithAck('room:create', { name: 'Alice' });
+    const created = await host.emitWithAck('room:create', { name: 'Alice', game: 'spy' });
     if (!created.ok) throw new Error(created.error);
     expect(created.room.code).toMatch(/^[A-Z]{4}$/);
 
@@ -85,10 +85,10 @@ describe('spy rooms over Socket.IO', () => {
     };
     const other = createApp({ db: openDatabase(':memory:'), spyCatalog: translated });
     await new Promise<void>((resolve) => other.httpServer.listen(0, resolve));
-    url = `http://localhost:${(other.httpServer.address() as AddressInfo).port}/spy`;
+    url = `http://localhost:${(other.httpServer.address() as AddressInfo).port}`;
     try {
       const host = newClient();
-      const created = await host.emitWithAck('room:create', { name: 'Ann', lang: 'en' });
+      const created = await host.emitWithAck('room:create', { name: 'Ann', game: 'spy', lang: 'en' });
       if (!created.ok) throw new Error(created.error);
       expect([created.locationSets[0]!.name, created.wordSets[0]!.name]).toEqual(['Sea', 'Food']);
 
@@ -119,13 +119,13 @@ describe('spy rooms over Socket.IO', () => {
   });
 
   it('rejects an empty name', async () => {
-    const result = await newClient().emitWithAck('room:create', { name: '  ' });
+    const result = await newClient().emitWithAck('room:create', { name: '  ', game: 'spy' });
     expect(result).toEqual({ ok: false, error: 'INVALID_NAME' });
   });
 
   it('gives the host role to the next player when the host leaves', async () => {
     const host = newClient();
-    const created = await host.emitWithAck('room:create', { name: 'Alice' });
+    const created = await host.emitWithAck('room:create', { name: 'Alice', game: 'spy' });
     if (!created.ok) throw new Error(created.error);
     const guest = newClient();
     await guest.emitWithAck('room:join', { code: created.room.code, name: 'Bob' });
@@ -138,7 +138,7 @@ describe('spy rooms over Socket.IO', () => {
   });
 
   it('sends the location and word sets on entering a room', async () => {
-    const created = await newClient().emitWithAck('room:create', { name: 'Alice' });
+    const created = await newClient().emitWithAck('room:create', { name: 'Alice', game: 'spy' });
     if (!created.ok) throw new Error(created.error);
     expect(created.locationSets.map((set) => set.id)).toEqual(['alpha', 'beta', 'gamma']);
     expect(created.wordSets).toEqual([
@@ -157,7 +157,7 @@ describe('spy rooms over Socket.IO', () => {
 
   it('broadcasts settings changed by the host and refuses other players', async () => {
     const host = newClient();
-    const created = await host.emitWithAck('room:create', { name: 'Alice' });
+    const created = await host.emitWithAck('room:create', { name: 'Alice', game: 'spy' });
     if (!created.ok) throw new Error(created.error);
     const guest = newClient();
     await guest.emitWithAck('room:join', { code: created.room.code, name: 'Bob' });
@@ -182,7 +182,7 @@ describe('spy rooms over Socket.IO', () => {
 
   async function roomOfThree(): Promise<{ host: Client; guests: Client[]; code: string }> {
     const host = newClient();
-    const created = await host.emitWithAck('room:create', { name: 'Alice' });
+    const created = await host.emitWithAck('room:create', { name: 'Alice', game: 'spy' });
     if (!created.ok) throw new Error(created.error);
     const guests = [newClient(), newClient()];
     for (const [i, guest] of guests.entries()) {
@@ -228,13 +228,13 @@ describe('spy rooms over Socket.IO', () => {
     await started;
 
     const guestSees = stateWhere(guests[0]!, (room) => room.phase === 'results');
-    expect(await host.emitWithAck('game:end')).toEqual({ ok: true });
+    expect(await host.emitWithAck('game:action', { type: 'end' })).toEqual({ ok: true });
     const view = await guestSees;
     expect(view).toMatchObject({ card: null, round: null, roundNumber: 1 });
     expect(view.result).toMatchObject({ winner: 'spy', outcome: { kind: 'no-decision' } });
 
     const lobby = stateWhere(guests[0]!, (room) => room.phase === 'lobby');
-    expect(await host.emitWithAck('game:toLobby')).toEqual({ ok: true });
+    expect(await host.emitWithAck('game:action', { type: 'toLobby' })).toEqual({ ok: true });
     expect((await lobby).result).toBeNull();
   });
 
@@ -283,18 +283,18 @@ describe('spy rooms over Socket.IO', () => {
     const asker = everyone[askerIndex]!;
     const target = everyone[targetIndex]!;
 
-    expect(await target.emitWithAck('game:ask', { targetId: playerIds[askerIndex]! })).toEqual({
+    expect(await target.emitWithAck('game:action', { type: 'ask', targetId: playerIds[askerIndex]! })).toEqual({
       ok: false,
       error: 'NOT_YOUR_TURN',
     });
 
     const seen = everyone.map((c) => stateWhere(c, (room) => room.round?.turnCount === 1));
-    expect(await asker.emitWithAck('game:ask', { targetId: playerIds[targetIndex]! })).toEqual({ ok: true });
+    expect(await asker.emitWithAck('game:action', { type: 'ask', targetId: playerIds[targetIndex]! })).toEqual({ ok: true });
     for (const view of await Promise.all(seen)) {
       expect(view.round).toMatchObject({ askerId: playerIds[targetIndex], askedById: playerIds[askerIndex] });
     }
     // No asking right back.
-    expect(await target.emitWithAck('game:ask', { targetId: playerIds[askerIndex]! })).toEqual({
+    expect(await target.emitWithAck('game:action', { type: 'ask', targetId: playerIds[askerIndex]! })).toEqual({
       ok: false,
       error: 'INVALID_TARGET',
     });
@@ -314,14 +314,14 @@ describe('spy rooms over Socket.IO', () => {
     const [asker, target, other] = [everyone[askerIndex]!, everyone[targetIndex]!, everyone[otherIndex]!];
 
     // Live taps don't work online.
-    expect(await asker.emitWithAck('game:ask', { targetId: playerIds[targetIndex]! })).toEqual({
+    expect(await asker.emitWithAck('game:action', { type: 'ask', targetId: playerIds[targetIndex]! })).toEqual({
       ok: false,
       error: 'NOT_IN_THIS_MODE',
     });
 
     const asked = everyone.map((c) => stateWhere(c, (room) => room.round?.feed.length === 1));
     const question = { targetId: playerIds[targetIndex]!, text: 'Что у тебя под ногами?' };
-    expect(await asker.emitWithAck('game:question', question)).toEqual({ ok: true });
+    expect(await asker.emitWithAck('game:action', { type: 'question', ...question })).toEqual({ ok: true });
     for (const view of await Promise.all(asked)) {
       expect(view.round).toMatchObject({
         waitingForId: playerIds[targetIndex],
@@ -329,9 +329,9 @@ describe('spy rooms over Socket.IO', () => {
       });
     }
 
-    expect(await other.emitWithAck('game:answer', { text: 'Песок' })).toEqual({ ok: false, error: 'NOT_ASKED' });
+    expect(await other.emitWithAck('game:action', { type: 'answer', text: 'Песок' })).toEqual({ ok: false, error: 'NOT_ASKED' });
     const answered = everyone.map((c) => stateWhere(c, (room) => room.round?.turnCount === 1));
-    expect(await target.emitWithAck('game:answer', { text: 'Песок' })).toEqual({ ok: true });
+    expect(await target.emitWithAck('game:action', { type: 'answer', text: 'Песок' })).toEqual({ ok: true });
     for (const view of await Promise.all(answered)) {
       expect(view.round).toMatchObject({
         askerId: playerIds[targetIndex],
@@ -342,7 +342,7 @@ describe('spy rooms over Socket.IO', () => {
 
     // The round ends: the texts are gone.
     const results = stateWhere(host, (room) => room.phase === 'results');
-    await host.emitWithAck('game:end');
+    await host.emitWithAck('game:action', { type: 'end' });
     expect(JSON.stringify(await results)).not.toContain('Песок');
   });
 
@@ -353,7 +353,7 @@ describe('spy rooms over Socket.IO', () => {
 
     const results = stateWhere(everyone[0]!, (room) => room.phase === 'results');
     for (const voter of voters) {
-      expect(await voter.emitWithAck('game:vote', { suspectId: spyId })).toEqual({ ok: true });
+      expect(await voter.emitWithAck('game:action', { type: 'vote', suspectId: spyId })).toEqual({ ok: true });
     }
     expect((await results).result).toMatchObject({ winner: 'civilians', outcome: { kind: 'spy-caught' } });
   });
@@ -368,13 +368,13 @@ describe('spy rooms over Socket.IO', () => {
       throw new Error('unexpected cards');
     }
 
-    expect(await civilian.emitWithAck('game:guess', { guess: card.choices![0]! })).toEqual({
+    expect(await civilian.emitWithAck('game:action', { type: 'guess', guess: card.choices![0]! })).toEqual({
       ok: false,
       error: 'NOT_SPY',
     });
 
     const results = stateWhere(civilian, (room) => room.phase === 'results');
-    expect(await everyone[spyIndex]!.emitWithAck('game:guess', { guess: card.choices![0]! })).toEqual({
+    expect(await everyone[spyIndex]!.emitWithAck('game:action', { type: 'guess', guess: card.choices![0]! })).toEqual({
       ok: true,
     });
     const { result } = await results;
@@ -385,7 +385,7 @@ describe('spy rooms over Socket.IO', () => {
   describe('reconnecting', () => {
     async function hostAndGuest() {
       const host = newClient();
-      const created = await host.emitWithAck('room:create', { name: 'Alice' });
+      const created = await host.emitWithAck('room:create', { name: 'Alice', game: 'spy' });
       if (!created.ok) throw new Error(created.error);
       const guest = newClient();
       const joined = await guest.emitWithAck('room:join', { code: created.room.code, name: 'Bob' });
@@ -486,7 +486,7 @@ describe('spy rooms over Socket.IO', () => {
       expect(resumed.ok).toBe(true);
       expect(await ended).toBe('replaced');
       // The old tab can no longer act for the player.
-      expect(await guest.emitWithAck('game:vote', { suspectId: null })).toEqual({ ok: false, error: 'NOT_IN_ROOM' });
+      expect(await guest.emitWithAck('game:action', { type: 'vote', suspectId: null })).toEqual({ ok: false, error: 'NOT_IN_ROOM' });
     });
 
     it('frees the place at once when the player leaves on purpose', async () => {
@@ -500,7 +500,7 @@ describe('spy rooms over Socket.IO', () => {
 
   it('warns every connected phone before the server stops', async () => {
     const host = newClient();
-    const created = await host.emitWithAck('room:create', { name: 'Аня' });
+    const created = await host.emitWithAck('room:create', { name: 'Аня', game: 'spy' });
     if (!created.ok) throw new Error(created.error);
     const lobbyGuest = newClient();
     const onHome = newClient(); // not in a room yet: still told
@@ -510,7 +510,7 @@ describe('spy rooms over Socket.IO', () => {
     const warned = [host, lobbyGuest, onHome].map(
       (c) => new Promise<void>((resolve) => c.once('server:restarting', () => resolve())),
     );
-    app.spy.announceRestart();
+    app.rooms.announceRestart();
     await Promise.all(warned);
   });
 
@@ -606,7 +606,7 @@ describe('spy rooms over Socket.IO', () => {
       // The spy types it in their own way: other case, extra spaces.
       const typed = `  ${word.toUpperCase()} `;
       const results = stateWhere(host, (room) => room.phase === 'results');
-      expect(await everyone[spyIndex]!.emitWithAck('game:guess', { guess: typed })).toEqual({ ok: true });
+      expect(await everyone[spyIndex]!.emitWithAck('game:action', { type: 'guess', guess: typed })).toEqual({ ok: true });
       const { result } = await results;
       expect(result).toMatchObject({
         winner: 'spy',

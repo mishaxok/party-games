@@ -15,19 +15,10 @@ import {
   startRound,
 } from './game.js';
 import { spyJournal, type SpyServices } from './journal.js';
+import { parseSpyMove, type SpyMove } from './moves.js';
 import { addCustomSet, defaultSettings, restoreSettings, toCustomSet, updateSettings } from './settings.js';
 import { newSpySlot, type SpySlot } from './state.js';
 import { spyLobbyView, spyView, type SpyLobbyView, type SpyView } from './view.js';
-
-/** What a player may do. The fields come from the phone: the rules check them. */
-export type SpyMove =
-  | { type: 'ask'; targetId: unknown }
-  | { type: 'question'; targetId: unknown; text: unknown }
-  | { type: 'answer'; text: unknown }
-  | { type: 'vote'; suspectId: unknown }
-  | { type: 'guess'; guess: unknown }
-  | { type: 'end' }
-  | { type: 'toLobby' };
 
 type Definition = GameDefinition<SpySlot, SpyMove, GameErrorCode, SpyCatalogInfo, SpyLobbyView, SpyView>;
 export type SpyDefinition = Definition & Required<Pick<Definition, 'addPack' | 'onChange'>>;
@@ -49,6 +40,7 @@ export function spyGame(catalog: SpyCatalog, services: SpyServices = {}): SpyDef
     }),
     canStart,
     start: (slot, ctx) => startRound(slot, ctx, catalog),
+    parseMove: parseSpyMove,
     reduce(slot, action, ctx) {
       if (action.type === 'playerLeft') return { ok: true, slot: playerLeft(slot, ctx, action.playerId) };
       // Someone offline keeps their turn and their vote: the round waits for them.

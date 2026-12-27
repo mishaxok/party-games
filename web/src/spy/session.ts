@@ -1,6 +1,6 @@
 // The phone remembers which room it plays in, to come back after the screen
 // was locked, the tab reloaded or the network dropped.
-import type { EnterRoomResult, SavedSession } from '@party/shared';
+import type { EnterResult, RoomViewBase, SavedSession } from '@party/shared';
 
 const KEY = 'spy:session';
 
@@ -22,7 +22,7 @@ export function parseSavedSession(raw: string | null): SavedSession | null {
 }
 
 /** What to remember after coming into a room: the place, and the name to come back by. */
-export function sessionToSave(result: Extract<EnterRoomResult, { ok: true }>): SavedSession {
+export function sessionToSave(result: Pick<Extract<EnterResult<RoomViewBase, unknown>, { ok: true }>, 'room' | 'playerId' | 'sessionToken'>): SavedSession {
   const name = result.room.players.find((p) => p.id === result.playerId)?.name;
   const session: SavedSession = { code: result.room.code, playerId: result.playerId, sessionToken: result.sessionToken };
   return name ? { ...session, name } : session;

@@ -15,6 +15,11 @@ export const SPY = { id: 'spy', path: '/spy', minPlayers: 3, maxPlayers: 10 } as
 export const GAMES = [SPY] as const satisfies readonly GameInfo[];
 export type GameId = (typeof GAMES)[number]['id'];
 
+/** The game a room says it plays; undefined: this version of the site doesn't know it. */
+export function gameById(id: string): (typeof GAMES)[number] | undefined {
+  return GAMES.find((game) => game.id === id);
+}
+
 /** URL path of a room: the invite link and the QR code lead here. */
 export function gameRoomPath(game: GameInfo, code: string): string {
   return `${game.path}/${code}`;

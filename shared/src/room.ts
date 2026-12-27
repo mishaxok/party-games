@@ -2,6 +2,9 @@
 // Knows nothing about any game (server/src/sharedBoundaries.test.ts checks it).
 import type { PackLang } from './packLimits.js';
 
+/** The one Socket.IO namespace: a room is found by its code alone, whatever game it plays. */
+export const ROOMS_NAMESPACE = '/rooms';
+
 export const ROOM_CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 20;
 
@@ -30,16 +33,19 @@ export interface CompanyView {
   isOwner: boolean;
 }
 
-/** The part of a room's state that is the same for every game; each game adds its own to it. */
+/** The part of a room's state that is the same for every game. */
 export interface RoomViewBase {
   code: string;
   /** In join order. */
   players: PlayerView[];
   phase: RoomPhase;
-  /** Rounds started in this room so far (1 for the first round). */
-  roundNumber: number;
   /** Set when the room is pinned as a company: its code is permanent. */
   company: CompanyView | null;
+}
+
+/** A room as it is sent: what is common, and in `game` which game it is and what it shows this player. */
+export interface RoomViewOf<Game extends { id: string }> extends RoomViewBase {
+  game: Game;
 }
 
 export type RoomErrorCode =
@@ -54,17 +60,20 @@ export type RoomErrorCode =
   /** Too many wrong codes or new rooms from this address (server/src/guard.ts). */
   | 'TOO_MANY_TRIES'
   /** The server has as many rooms as it can hold. */
-  | 'SERVER_FULL';
+  | 'SERVER_FULL'
+  /** room:create with a game this server doesn't have. */
+  | 'UNKNOWN_GAME';
 
 /** `Room`: the game's view of a room. `Catalog`: what the game sends once, in the player's language. */
 export type EnterResult<Room, Catalog> =
-  | ({
+  | {
       ok: true;
       playerId: string;
       /** Secret proof that this phone is this player. Keep it; never shown to others. */
       sessionToken: string;
       room: Room;
-    } & Catalog)
+      catalog: Catalog;
+    }
   | { ok: false; error: RoomErrorCode };
 
 /** What the phone remembers (localStorage) to come back after a lost connection. */
@@ -97,7 +106,9 @@ export type RoomActionErrorCode =
   | 'NOT_ENOUGH_PLAYERS'
   | 'GAME_IN_PROGRESS'
   | 'NO_GAME'
-  | 'NO_RESULTS';
+  | 'NO_RESULTS'
+  /** Not a move of the room's game. */
+  | 'INVALID_ACTION';
 
 export type PinErrorCode =
   | 'NOT_IN_ROOM'
@@ -115,14 +126,18 @@ export type DeleteCompanyResult = { ok: true } | { ok: false; error: DeleteCompa
 /** On success: the owner token to keep (the one sent, or a new one if none was sent). */
 export type PinRoomResult = { ok: true; ownerToken: string } | { ok: false; error: PinErrorCode };
 
-export type SetLangResultOf<Catalog> = ({ ok: true } & Catalog) | { ok: false; error: 'NOT_IN_ROOM' };
+export type SetLangResultOf<Catalog> = { ok: true; catalog: Catalog } | { ok: false; error: 'NOT_IN_ROOM' };
 
 /**
  * Events the client sends to the server in every game. `lang` on entering is the language this player
  * reads: the built-in content comes in it (no language: Russian).
  */
-export interface RoomClientToServerEvents<Room, Catalog, Settings, ActionError extends string> {
-  'room:create': (payload: { name: string; lang?: PackLang }, ack: (result: EnterResult<Room, Catalog>) => void) => void;
+export interface RoomClientToServerEvents<Room, Catalog, Settings, Action, ActionError extends string> {
+  /** `game`: the id of the game to play (games.ts). */
+  'room:create': (
+    payload: { name: string; game: string; lang?: PackLang },
+    ack: (result: EnterResult<Room, Catalog>) => void,
+  ) => void;
   /**
    * A company's code always works: with nobody in it, the room opens again. `ownerToken` (the
    * browser's owner token, if it has one) makes the company's owner its host.
@@ -166,8 +181,8 @@ export interface RoomClientToServerEvents<Room, Catalog, Settings, ActionError e
   'company:delete': (ack: (result: DeleteCompanyResult) => void) => void;
   /** Host only: deal the cards and start a round. */
   'game:start': (ack: (result: { ok: true } | { ok: false; error: ActionError }) => void) => void;
-  /** Host only: from the results back to the lobby (to change settings). */
-  'game:toLobby': (ack: (result: { ok: true } | { ok: false; error: ActionError }) => void) => void;
+  /** A move in the game: `type` says which one, the rest is the game's. */
+  'game:action': (action: Action, ack: (result: { ok: true } | { ok: false; error: ActionError }) => void) => void;
   /** Asks for the server's clock (ms since epoch), to show timers in server time. */
   'clock:sync': (ack: (serverTime: number) => void) => void;
 }

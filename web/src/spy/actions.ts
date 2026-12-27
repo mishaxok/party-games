@@ -1,4 +1,4 @@
-import type { GameActionResult } from '@party/shared';
+import type { GameActionResult, SpyAction } from '@party/shared';
 import type { GameOutcome } from './errors';
 import { socket } from './socket';
 
@@ -13,18 +13,18 @@ async function call(send: () => Promise<GameActionResult>): Promise<GameOutcome>
   }
 }
 
+const act = (action: SpyAction) => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:action', action));
+
 /** Everything a player can do in a round. New state arrives via 'room:state'. */
 export const gameActions = {
   start: () => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:start')),
-  ask: (targetId: string) => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:ask', { targetId })),
-  question: (targetId: string, text: string) =>
-    call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:question', { targetId, text })),
-  answer: (text: string) => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:answer', { text })),
-  vote: (suspectId: string | null) =>
-    call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:vote', { suspectId })),
-  guess: (guess: string) => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:guess', { guess })),
-  end: () => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:end')),
-  toLobby: () => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:toLobby')),
+  ask: (targetId: string) => act({ type: 'ask', targetId }),
+  question: (targetId: string, text: string) => act({ type: 'question', targetId, text }),
+  answer: (text: string) => act({ type: 'answer', text }),
+  vote: (suspectId: string | null) => act({ type: 'vote', suspectId }),
+  guess: (guess: string) => act({ type: 'guess', guess }),
+  end: () => act({ type: 'end' }),
+  toLobby: () => act({ type: 'toLobby' }),
 };
 
 export type GameActions = typeof gameActions;

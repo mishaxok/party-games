@@ -8,7 +8,7 @@ import { createCompanyStore } from '../companies/store.js';
 import { openDatabase } from '../db/database.js';
 import type { GameAction, GameDefinition } from './game.js';
 import type { GameSlot } from './rooms.js';
-import { registerGame, type GameServer } from './socket.js';
+import { registerRooms, type RoomServer } from './socket.js';
 
 const GRACE_MS = 80;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -17,16 +17,20 @@ type Move = { type: 'deadlineIn'; ms: number | null } | { type: 'touch' } | { ty
 type Slot = GameSlot<object, object, { phase: 'playing' | 'results'; deadline: number | null }>;
 
 /** Steps end when a player says; everything the core tells the game is written down. */
-function clockGame(told: string[], options: { keepsPlaces: boolean; stuck?: boolean }) {
+function clockGame(told: string[], options: { keepsPlaces: boolean; stuck?: boolean }, id = 'clock') {
   const playing = (slot: Slot, deadline: number | null): Slot => ({ ...slot, state: { phase: 'playing', deadline } });
   return {
-    info: { id: 'clock', path: '/clock', minPlayers: 1, maxPlayers: 5 },
+    info: { id, path: `/${id}`, minPlayers: 1, maxPlayers: 5 },
     newSlot: () => ({ settings: {}, memory: {}, state: null }),
     restoreSlot: () => ({ settings: {}, memory: {}, state: null }),
     changeSettings: (slot) => ({ ok: true, slot }),
     catalog: () => ({}),
     canStart: () => ({ ok: true }),
     start: (slot) => playing(slot, null),
+    parseMove({ type, ms }) {
+      if (type === 'deadlineIn') return { type, ms: ms as number | null };
+      return type === 'touch' || type === 'finish' ? { type } : null;
+    },
     reduce(slot, action: GameAction<Move>, ctx) {
       if (action.type === 'player') {
         const { move } = action;
@@ -41,7 +45,7 @@ function clockGame(told: string[], options: { keepsPlaces: boolean; stuck?: bool
     },
     deadline: (slot) => slot.state?.deadline ?? null,
     phase: (state) => state.phase,
-    lobbyView: () => ({ roundNumber: 0 }),
+    lobbyView: () => ({ from: id }),
     view: () => ({}),
     keepsPlaces: () => options.keepsPlaces,
   } satisfies GameDefinition<Slot, Move, never, object, object, object>;
@@ -50,7 +54,7 @@ function clockGame(told: string[], options: { keepsPlaces: boolean; stuck?: bool
 describe('the core over Socket.IO', () => {
   let io: Server;
   let http: HttpServer;
-  let server: GameServer;
+  let server: RoomServer;
   let told: string[];
   const clients: Socket[] = [];
 
@@ -59,12 +63,10 @@ describe('the core over Socket.IO', () => {
     http = createServer();
     io = new Server(http);
     const game = clockGame(told, { keepsPlaces: false, ...options });
-    const moves = {
-      'game:deadlineIn': ({ ms }: Record<string, unknown>): Move => ({ type: 'deadlineIn', ms: ms as number | null }),
-      'game:touch': (): Move => ({ type: 'touch' }),
-      'game:finish': (): Move => ({ type: 'finish' }),
-    };
-    server = registerGame(io, game, moves, createCompanyStore(openDatabase(':memory:')), { reconnectGraceMs: GRACE_MS });
+    const other = clockGame([], { keepsPlaces: false }, 'other');
+    server = registerRooms(io, [game, other], 'clock', createCompanyStore(openDatabase(':memory:')), {
+      reconnectGraceMs: GRACE_MS,
+    });
     await new Promise<void>((resolve) => http.listen(0, resolve));
   }
 
@@ -81,16 +83,16 @@ describe('the core over Socket.IO', () => {
 
   function plug(): Socket {
     const { port } = http.address() as AddressInfo;
-    const socket = connect(`http://localhost:${port}/clock`, { transports: ['websocket'], forceNew: true });
+    const socket = connect(`http://localhost:${port}/rooms`, { transports: ['websocket'], forceNew: true });
     clients.push(socket);
     return socket;
   }
 
-  async function enter(name: string, code?: string): Promise<Phone> {
+  async function enter(name: string, code?: string, game = 'clock'): Promise<Phone> {
     const socket = plug();
     const phone = { socket, names: [] as string[] };
     socket.on('room:state', (room) => (phone.names = room.players.map((p: { name: string }) => p.name)));
-    const entered = await socket.emitWithAck(code ? 'room:join' : 'room:create', { name, code });
+    const entered = await socket.emitWithAck(code ? 'room:join' : 'room:create', { name, code, game });
     if (!entered.ok) throw new Error(entered.error);
     const { playerId, sessionToken, room } = entered;
     return Object.assign(phone, { session: { code: room.code, playerId, sessionToken } });
@@ -105,7 +107,7 @@ describe('the core over Socket.IO', () => {
     return { ann, bob, carl };
   }
 
-  const deadlineIn = (phone: Phone, ms: number | null) => phone.socket.emitWithAck('game:deadlineIn', { ms });
+  const deadlineIn = (phone: Phone, ms: number | null) => phone.socket.emitWithAck('game:action', { type: 'deadlineIn', ms });
 
   describe('the deadline', () => {
     it('sends one timeout, and not before the time', async () => {
@@ -138,11 +140,11 @@ describe('the core over Socket.IO', () => {
       const { ann } = await playing();
       await deadlineIn(ann, 100);
       for (let i = 0; i < 8; i++) {
-        await ann.socket.emitWithAck('game:touch');
+        await ann.socket.emitWithAck('game:action', { type: 'touch' });
         await sleep(20);
       }
       expect(told).toEqual(['timeout']);
-      await ann.socket.emitWithAck('game:touch');
+      await ann.socket.emitWithAck('game:action', { type: 'touch' });
       await sleep(50);
       expect(told).toEqual(['timeout']);
     });
@@ -195,7 +197,7 @@ describe('the core over Socket.IO', () => {
       await sleep(GRACE_MS * 2);
       expect(ann.names).toEqual(['Ann', 'Bob', 'Carl']);
       expect((await plug().emitWithAck('room:resume', bob.session)).ok).toBe(true);
-      await ann.socket.emitWithAck('game:finish');
+      await ann.socket.emitWithAck('game:action', { type: 'finish' });
       await expect.poll(() => ann.names).toEqual(['Ann', 'Bob']); // Bob is back, Carl is still away
     });
 
@@ -237,5 +239,41 @@ describe('the core over Socket.IO', () => {
       ann.socket.emit('room:leave');
       await expect.poll(() => server.rooms()).toBe(0);
     });
+  });
+
+  describe('several games', () => {
+    it('a room is found by its code alone, and says which game it plays', async () => {
+      await start();
+      const ann = await enter('Ann', undefined, 'other');
+      // Bob came by a link of another game (or none): he is in Ann's room all the same.
+      for (const [name, game] of [['Bob', 'clock'], ['Carl', undefined]]) {
+        const joined = await plug().emitWithAck('room:join', { name, code: ann.session.code, game });
+        expect(joined.room).toMatchObject({ code: ann.session.code, game: { id: 'other', from: 'other' } });
+      }
+      const clock = await enter('Dan');
+      expect(clock.session.code).not.toBe(ann.session.code);
+      expect(server.rooms()).toBe(2);
+    });
+
+    it.each(['chess', '', undefined, null, 7, '__proto__', { id: 'clock' }])('refuses a room for the game %j', async (game) => {
+      await start();
+      expect(await plug().emitWithAck('room:create', { name: 'Ann', game })).toEqual({ ok: false, error: 'UNKNOWN_GAME' });
+      expect(server.rooms()).toBe(0);
+    });
+  });
+
+  it('refuses what is not a move, and goes on', async () => {
+    await start();
+    const { ann, bob } = await playing();
+    const junk = [null, undefined, 0, 'touch', [], ['touch'], {}, { type: null }, { type: 'castle' }, { type: ['touch'] }, { type: '__proto__' }, { type: 'constructor' }];
+    for (const action of junk) {
+      expect(await bob.socket.emitWithAck('game:action', action)).toEqual({ ok: false, error: 'INVALID_ACTION' });
+    }
+    // Without the function to answer, or without anything at all: nothing happens.
+    bob.socket.emit('game:action');
+    bob.socket.emit('game:action', { type: 'finish' });
+    expect(await ann.socket.emitWithAck('game:action', { type: 'touch' })).toEqual({ ok: true });
+    expect(server.roundsInProgress()).toBe(1);
+    expect(await plug().emitWithAck('game:action', { type: 'touch' })).toEqual({ ok: false, error: 'NOT_IN_ROOM' });
   });
 });
