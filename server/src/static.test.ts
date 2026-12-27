@@ -50,7 +50,7 @@ describe('static files', () => {
     expect(res.headers.get('content-type')).toContain('text/javascript');
   });
 
-  it.each(['/assets/missing.js', '/nope', '/spyware'])('returns 404 for %s', async (route) => {
+  it.each(['/assets/missing.js', '/nope', '/spyware', '/who'])('returns 404 for %s', async (route) => {
     expect((await fetch(`${baseUrl}${route}`)).status).toBe(404);
   });
 

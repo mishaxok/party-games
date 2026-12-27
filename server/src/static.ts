@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
+import { GAMES } from '@party/shared';
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -20,7 +21,7 @@ const MIME_TYPES: Record<string, string> = {
 };
 
 /** URL prefixes rendered by the single-page app (index.html). */
-const APP_PREFIXES = ['/spy', '/packs'];
+const APP_PREFIXES = [...GAMES.map((game) => game.path), '/packs'];
 
 export function isAppRoute(pathname: string): boolean {
   return APP_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
