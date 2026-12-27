@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_CUSTOM_SETS } from '@party/shared';
-import { player, testCatalog } from './catalog.fixture.js';
+import { createRoom } from '../core/rooms.js';
+import { inRound, join, player, testCatalog } from './catalog.fixture.js';
 import type { LocationSet, WordSet } from './content.js';
-import { addPlayer, createRoom, toRoomView, type Room } from './rooms.js';
+import { newSpySlot, toRoomView, type Round, type SpyRoom } from './rooms.js';
 import {
   addCustomSet,
   defaultSettings,
@@ -12,9 +13,9 @@ import {
   type CustomSet,
 } from './settings.js';
 
-function lobby(): Room {
-  const room = createRoom('ABCD', player('host', 'Host'), defaultSettings(testCatalog));
-  const result = addPlayer(room, player('guest', 'Guest'));
+function lobby(): SpyRoom {
+  const room = createRoom('ABCD', player('host', 'Host'), newSpySlot(defaultSettings(testCatalog)));
+  const result = join(room, player('guest', 'Guest'));
   if (!result.ok) throw new Error(result.error);
   return result.room;
 }
@@ -73,7 +74,7 @@ describe('parseSettingsPatch', () => {
 describe('updateSettings', () => {
   it('lets the host change settings', () => {
     const result = updateSettings(lobby(), 'host', { roundMinutes: 10, locationSetIds: ['beta'] }, testCatalog);
-    expect(result.ok && result.room.settings).toEqual({
+    expect(result.ok && result.room.game.settings).toEqual({
       mode: 'locations',
       difficulty: 'normal',
       online: false,
@@ -85,7 +86,7 @@ describe('updateSettings', () => {
 
   it('keeps fields that are not in the patch', () => {
     const result = updateSettings(lobby(), 'host', { roundMinutes: 6 }, testCatalog);
-    expect(result.ok && result.room.settings.locationSetIds).toEqual(['alpha', 'beta', 'gamma']);
+    expect(result.ok && result.room.game.settings.locationSetIds).toEqual(['alpha', 'beta', 'gamma']);
   });
 
   it('refuses a player who is not the host', () => {
@@ -103,10 +104,7 @@ describe('updateSettings', () => {
   });
 
   it('refuses changes during a round', () => {
-    const room: Room = {
-      ...lobby(),
-      round: { startedAt: 0, names: {}, packs: [], endsAt: 1, durationMs: 1, firstAskerId: 'host', askerId: 'host', askedById: null, turns: [], online: false, feed: [], waitingForId: null, lastMessageAt: {}, mode: 'locations', difficulty: 'normal', location: 'A1', category: 'Альфа', spyId: 'guest', roles: { host: 'R1' }, choices: ['A1'], votes: {} },
-    };
+    const room = inRound(lobby(), { startedAt: 0, names: {}, packs: [], endsAt: 1, durationMs: 1, firstAskerId: 'host', askerId: 'host', askedById: null, turns: [], online: false, feed: [], waitingForId: null, lastMessageAt: {}, mode: 'locations', difficulty: 'normal', location: 'A1', category: 'Альфа', spyId: 'guest', roles: { host: 'R1' }, choices: ['A1'], votes: {} });
     expect(updateSettings(room, 'host', { roundMinutes: 6 }, testCatalog)).toEqual({
       ok: false,
       error: 'GAME_IN_PROGRESS',
@@ -116,12 +114,12 @@ describe('updateSettings', () => {
   it('does not change the original room', () => {
     const room = lobby();
     updateSettings(room, 'host', { roundMinutes: 6 }, testCatalog);
-    expect(room.settings.roundMinutes).toBe(8);
+    expect(room.game.settings.roundMinutes).toBe(8);
   });
 });
 
 describe("addCustomSet (a host's own pack in the room)", () => {
-  const addLocations = (room: Room, who: string, set: LocationSet) => addCustomSet(room, who, { type: 'locations', set });
+  const addLocations = (room: SpyRoom, who: string, set: LocationSet) => addCustomSet(room, who, { type: 'locations', set });
   const own = (id: string, name = 'Мой пак'): LocationSet => ({
     id,
     name,
@@ -131,8 +129,8 @@ describe("addCustomSet (a host's own pack in the room)", () => {
   it('copies the pack into the room and chooses it, after the built-in sets', () => {
     const result = addLocations(lobby(), 'host', own('mine'));
     if (!result.ok) throw new Error(result.error);
-    expect(result.room.customSets).toEqual([own('mine')]);
-    expect(result.room.settings.locationSetIds).toEqual(['alpha', 'beta', 'gamma', 'mine']);
+    expect(result.room.game.memory.customSets).toEqual([own('mine')]);
+    expect(result.room.game.settings.locationSetIds).toEqual(['alpha', 'beta', 'gamma', 'mine']);
   });
 
   it('shows everyone its name and size, never its locations', () => {
@@ -149,10 +147,10 @@ describe("addCustomSet (a host's own pack in the room)", () => {
     if (!added.ok) throw new Error(added.error);
     const onlyMine = updateSettings(added.room, 'host', { locationSetIds: ['mine'] }, testCatalog);
     if (!onlyMine.ok) throw new Error(onlyMine.error);
-    expect(onlyMine.room.settings.locationSetIds).toEqual(['mine']);
+    expect(onlyMine.room.game.settings.locationSetIds).toEqual(['mine']);
     const back = updateSettings(onlyMine.room, 'host', { locationSetIds: ['mine', 'beta'] }, testCatalog);
     if (!back.ok) throw new Error(back.error);
-    expect(back.room.settings.locationSetIds).toEqual(['beta', 'mine']);
+    expect(back.room.game.settings.locationSetIds).toEqual(['beta', 'mine']);
     // A pack that was never brought into this room can't be chosen.
     expect(updateSettings(lobby(), 'host', { locationSetIds: ['mine'] }, testCatalog)).toEqual({
       ok: false,
@@ -167,7 +165,7 @@ describe("addCustomSet (a host's own pack in the room)", () => {
       if (!result.ok) throw new Error(result.error);
       room = result.room;
     }
-    expect(room.customSets.map((s) => s.name)).toEqual(['А новый', 'Б']);
+    expect(room.game.memory.customSets.map((s) => s.name)).toEqual(['А новый', 'Б']);
   });
 
   it(`refuses the guest, a round in progress, and more than ${MAX_CUSTOM_SETS} packs`, () => {
@@ -182,7 +180,7 @@ describe("addCustomSet (a host's own pack in the room)", () => {
     expect(addLocations(room, 'host', own('one-more'))).toEqual({ ok: false, error: 'TOO_MANY_PACKS' });
     expect(addLocations(room, 'host', own('p0')).ok).toBe(true); // a fresh copy is not one more
 
-    const playing = { ...lobby(), round: {} as Room['round'] };
+    const playing = inRound(lobby(), {} as Round);
     expect(addLocations(playing, 'host', own('x'))).toEqual({ ok: false, error: 'GAME_IN_PROGRESS' });
   });
 });
@@ -191,10 +189,10 @@ describe('words mode settings', () => {
   it('switches the mode and keeps the choice of sets of both kinds', () => {
     const toWords = updateSettings(lobby(), 'host', { mode: 'words', wordSetIds: ['tools'] }, testCatalog);
     if (!toWords.ok) throw new Error(toWords.error);
-    expect(toWords.room.settings).toMatchObject({ mode: 'words', wordSetIds: ['tools'] });
+    expect(toWords.room.game.settings).toMatchObject({ mode: 'words', wordSetIds: ['tools'] });
     const back = updateSettings(toWords.room, 'host', { mode: 'locations' }, testCatalog);
     if (!back.ok) throw new Error(back.error);
-    expect(back.room.settings).toMatchObject({
+    expect(back.room.game.settings).toMatchObject({
       mode: 'locations',
       locationSetIds: ['alpha', 'beta', 'gamma'],
       wordSetIds: ['tools'],
@@ -206,7 +204,7 @@ describe('words mode settings', () => {
       expect(updateSettings(lobby(), 'host', patch, testCatalog)).toEqual({ ok: false, error: 'INVALID_SETTINGS' });
     }
     const noWords = { ...testCatalog, wordSets: [] };
-    const room = createRoom('ABCD', player('host', 'Host'), defaultSettings(noWords));
+    const room = createRoom('ABCD', player('host', 'Host'), newSpySlot(defaultSettings(noWords)));
     expect(updateSettings(room, 'host', { mode: 'words' }, noWords)).toEqual({ ok: false, error: 'INVALID_SETTINGS' });
   });
 
@@ -214,9 +212,9 @@ describe('words mode settings', () => {
     const set = { id: 'mine', name: 'Дача', words: [{ text: 'Чердак', category: 'Дача' }] };
     const added = addCustomSet(lobby(), 'host', { type: 'words', set });
     if (!added.ok) throw new Error(added.error);
-    expect(added.room.customWordSets).toEqual([set]);
-    expect(added.room.customSets).toEqual([]);
-    expect(added.room.settings.wordSetIds).toEqual(['fruit', 'tools', 'mine']);
+    expect(added.room.game.memory.customWordSets).toEqual([set]);
+    expect(added.room.game.memory.customSets).toEqual([]);
+    expect(added.room.game.settings.wordSetIds).toEqual(['fruit', 'tools', 'mine']);
     expect(toRoomView(added.room, 'guest').customWordSets).toEqual([{ id: 'mine', name: 'Дача', wordCount: 1 }]);
 
     let room = added.room;

@@ -71,6 +71,11 @@
   (паки, компании, статистика — этапы 5–7).
 - Общее для всех игр: shared/src/room.ts (комната, игроки, вход, компания, общие события) и games.ts (список игр: id, адрес,
   число игроков; отсюда же маршруты сервера и сайта). Они ничего не берут из файлов игр: это проверяет server/src/sharedBoundaries.test.ts.
+- Комната на сервере — server/src/core/rooms.ts: игроки, хост, связь, коды, компания. Правил игр ядро не знает и ничего не
+  берёт из их папок (проверяет core/rooms.test.ts). Всё игровое — в одном поле `room.game`: `settings` (выбор хоста, у компании
+  хранится в базе), `memory` (пока открыта комната; у «Шпиона» — номер раунда и копии своих паков), `state` (партия или её итоги,
+  null — лобби). Можно ли войти и сколько мест, ядру говорит игра (`spyEntry`). Игрок ушёл: ядро убирает его (`removePlayer`),
+  потом игра решает, что с раундом (`playerLeft` в spy/game.ts).
 - Код игры: shared/src/<игра>.ts (константы, типы и события самой игры), server/src/<игра>/ (чистая логика + socket.ts),
   web/src/<игра>/ (экраны).
 - Скрипты из корня: `npm run dev` (сервер :3000 + Vite :5173, открывать http://localhost:5173/spy),
@@ -223,7 +228,7 @@
 - Свои паки в лобби «Шпиона»: хост видит под встроенными наборами блок «Мои паки» (свои паки текущего режима из
   /api/packs, обновляется при возврате на вкладку; ссылка на /packs открывается в новой вкладке). Включение
   шлёт `room:addPack` `{ packId, ownerToken }`: сервер находит пак только по токену владельца (`listOwned`)
-  и КОПИРУЕТ его в комнату (`room.customSets` — локации, `room.customWordSets` — слова; вместе ≤
+  и КОПИРУЕТ его в комнату (`room.game.memory`: `customSets` — локации, `customWordSets` — слова; вместе ≤
   `MAX_CUSTOM_SETS` = 10) — правки/удаление пака на раунд не влияют, повторное включение берёт свежую копию.
   Выключение — обычный `room:updateSettings`. Всем игрокам в `RoomView.customSets`/`customWordSets` — только id,
   название и размер. Раздача — из `roomCatalog(room, catalog)` (встроенные + свои); у шпиона повторы названий убраны.
@@ -291,7 +296,7 @@
 
 ### Компании
 - Хост в лобби закрепляет комнату (блок «Играете часто?», web/src/spy/CompanyPanel.tsx): `room:pin { name, ownerToken? }`
-  (`pinRoom` в rooms.ts: только хост, один раз, название 1…`MAX_COMPANY_NAME_LENGTH` = 30). Код компании = код
+  (`pinRoom` в core/rooms.ts: только хост, один раз, название 1…`MAX_COMPANY_NAME_LENGTH` = 30). Код компании = код
   комнаты (ссылки не меняются). Таблица `companies` (миграция 3: code, name, хэш токена, created_at; миграция 5:
   settings — JSON настроек комнаты или NULL), `CompanyStore` (server/src/companies/store.ts: `get`, `create`,
   `remove`, `saveSettings`; ≤ `MAX_COMPANIES_PER_OWNER` = 10 на владельца).
@@ -307,7 +312,7 @@
   Комната доигрывает как обычная; все вышли — код больше не работает (может достаться новой комнате).
   Статистика удаляется каскадом: ВСЕ таблицы компании ссылаются на `companies(code)` (или на таблицу, которая
   ссылается) с `ON DELETE CASCADE` — тест «the real schema» в server/src/companies/store.test.ts это проверяет.
-- Настройки комнаты компании: `rememberSettings` в spy/socket.ts пишет `room.settings` в `companies.settings`
+- Настройки комнаты компании: `rememberSettings` в spy/socket.ts пишет `room.game.settings` в `companies.settings`
   при каждом их изменении, при закреплении и при повторном открытии (не записалось — лог `settings not saved` и
   `party_errors_total{kind="settings_not_saved"}`, игра идёт дальше). При открытии — `restoreSettings` (spy/settings.ts,
   чистая функция): сохранённое не доверяем — неверное поле → по умолчанию, исчезнувшие наборы пропускаются, не

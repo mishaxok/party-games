@@ -9,7 +9,7 @@ import type { CompanyStore } from '../companies/store.js';
 import type { Logger } from '../logger.js';
 import { parseLang } from '../localText.js';
 import type { ItemTranslator } from '../spy/content.js';
-import { isValidRoomCode } from '../spy/rooms.js';
+import { isValidRoomCode } from '../core/rooms.js';
 import type { StatsQueries } from './queries.js';
 
 const PATH = /^\/api\/companies\/([^/]*)\/stats$/;
