@@ -1,7 +1,7 @@
-import { spyRoom, type SpyCatalogInfo, type SpyRoomView } from '@party/shared';
+import { spyRoom, type GameErrorCode, type SpyCatalogInfo, type SpyRoomView } from '@party/shared';
 import type { GameScreens } from '../../room/game';
 import { roomCue } from '../../sound/cues';
-import { gameActions } from './actions';
+import { gameActions, gameError } from './actions';
 import { GameScreen } from './GameScreen';
 import { ResultsScreen } from './ResultsScreen';
 import { rulesLabel, spyRules } from './rules';
@@ -22,6 +22,8 @@ export const spyScreens: GameScreens<SpyRoomView, SpyCatalogInfo> = {
     />
   ),
   startLabel: (t, room) => (room.game.roundNumber > 0 ? t.lobby.startNew : t.lobby.start),
+  startHint: (t, _room, isHost) => ({ text: isHost ? t.lobby.ready : t.lobby.waitHost }),
+  errorText: (t, code) => gameError(t, code as GameErrorCode),
 
   Playing: ({ room, ...player }) => <GameScreen room={spyRoom(room)} actions={gameActions} {...player} />,
   Results: ({ room, ...player }) => <ResultsScreen room={spyRoom(room)} actions={gameActions} {...player} />,

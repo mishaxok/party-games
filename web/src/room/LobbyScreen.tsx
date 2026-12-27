@@ -18,7 +18,7 @@ interface Props {
   onAddPack: (packId: string, ownerToken: string) => Promise<SettingsOutcome>;
   onPin: (name: string) => Promise<PinOutcome>;
   onDeleteCompany: () => Promise<DeleteCompanyOutcome>;
-  onStart: () => Promise<MoveOutcome>;
+  onStart: () => Promise<MoveOutcome<string>>;
   onLeave: () => void;
 }
 
@@ -42,6 +42,7 @@ export function LobbyScreen({
   const link = `${window.location.origin}${gameRoomPath(game.info, room.code)}`;
   const missing = game.info.minPlayers - room.players.length;
   const isHost = room.players.some((p) => p.id === playerId && p.isHost);
+  const hint = screens.startHint(t, room, isHost);
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
@@ -60,7 +61,7 @@ export function LobbyScreen({
     setStartError('');
     const result = await onStart();
     // On success the room switches to the game screen by itself ('room:state').
-    if (!result.ok) setStartError(t.errors.game[result.error]);
+    if (!result.ok) setStartError(screens.errorText(t, result.error));
     setStarting(false);
   }
 
@@ -135,27 +136,25 @@ export function LobbyScreen({
         onAddPack={onAddPack}
       />
 
-      <CompanyPanel
-        code={room.code}
-        company={room.company}
-        isHost={isHost}
-        onPin={onPin}
-        onDelete={onDeleteCompany}
-      />
+      {game.info.companies && (
+        <CompanyPanel
+          code={room.code}
+          company={room.company}
+          isHost={isHost}
+          onPin={onPin}
+          onDelete={onDeleteCompany}
+        />
+      )}
 
       {/* Always within thumb reach: the host doesn't have to scroll past the QR and settings. */}
       <div className="action-bar">
         {isHost && (
-          <button type="button" className="primary" disabled={missing > 0 || starting} onClick={start}>
+          <button type="button" className="primary" disabled={missing > 0 || hint.blocked || starting} onClick={start}>
             {screens.startLabel(t, room)}
           </button>
         )}
         <p className="muted hint">
-          {missing > 0
-            ? t.lobby.waitPlayers(missing)
-            : isHost
-              ? t.lobby.ready
-              : t.lobby.waitHost}
+          {missing > 0 ? t.lobby.waitPlayers(missing) : hint.text}
         </p>
         {startError && <p className="error">{startError}</p>}
       </div>

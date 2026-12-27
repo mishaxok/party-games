@@ -4,18 +4,18 @@ import {
   MAX_CUSTOM_SETS,
   MAX_MESSAGE_LENGTH,
   MAX_NAME_LENGTH,
-  MAX_PLAYERS,
-  MIN_PLAYERS,
 } from '@party/shared';
 import { count } from './plural';
 import type { Texts } from './ru';
 
+const PLAYERS = ['гравець', 'гравці', 'гравців'] as const;
 const VOTES = ['голос', 'голоси', 'голосів'] as const;
 const NO_RESPONSE = 'Сервер не відповів — спробуй ще раз';
 const NOT_IN_ROOM = 'Ти вже не в кімнаті — зайди знову';
 
 export const uk: Texts = {
   spy: 'Шпигун',
+  who: 'Хто з нас?',
   cancel: 'Скасувати',
   close: 'Закрити',
   loading: 'Завантажуємо…',
@@ -281,7 +281,7 @@ export const uk: Texts = {
       INVALID_NAME: `Введи ім’я (до ${MAX_NAME_LENGTH} символів)`,
       INVALID_CODE: 'Код кімнати — 4 латинські літери',
       ROOM_NOT_FOUND: 'Кімнату не знайдено — перевір код',
-      ROOM_FULL: `У кімнаті вже ${MAX_PLAYERS} гравців`,
+      ROOM_FULL: (max) => `У кімнаті вже ${count(max, PLAYERS)}`,
       NAME_TAKEN: 'Це ім’я вже зайняте в кімнаті',
       GAME_IN_PROGRESS: 'У кімнаті вже триває раунд — зачекай, поки він закінчиться',
       SESSION_NOT_FOUND: 'Тебе вже немає в цій кімнаті — увійди знову',
@@ -293,6 +293,7 @@ export const uk: Texts = {
     pin: {
       NOT_IN_ROOM,
       NOT_HOST: 'Закріпити кімнату може лише хост',
+      NOT_IN_THIS_GAME: 'Кімнату цієї гри закріпити поки не можна',
       ALREADY_PINNED: 'Кімнату вже закріплено',
       INVALID_COMPANY_NAME: `Введи назву (до ${MAX_COMPANY_NAME_LENGTH} символів)`,
       TOO_MANY_TRIES: 'Забагато закріплених кімнат за день — спробуй завтра',
@@ -317,7 +318,7 @@ export const uk: Texts = {
     game: {
       NOT_IN_ROOM,
       NOT_HOST: 'Це може лише хост',
-      NOT_ENOUGH_PLAYERS: `Потрібно щонайменше ${count(MIN_PLAYERS, ['гравець', 'гравці', 'гравців'])}`,
+      NOT_ENOUGH_PLAYERS: (min) => `Потрібно щонайменше ${count(min, PLAYERS)}`,
       GAME_IN_PROGRESS: 'Раунд уже триває',
       NO_GAME: 'Раунд уже закінчився',
       NO_RESULTS: 'Підсумків уже немає',

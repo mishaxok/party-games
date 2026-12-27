@@ -468,6 +468,7 @@ export function registerRooms(
       const { roomCode, playerId } = socket.data;
       const room = roomCode ? rooms.get(roomCode) : undefined;
       if (!room || !playerId) return ack({ ok: false, error: 'NOT_IN_ROOM' });
+      if (gameIn(room.code) !== companyGame) return ack({ ok: false, error: 'NOT_IN_THIS_GAME' });
       // The browser's owner token, the same as for its packs; a new one if it has none yet.
       const ownerToken = isOwnerToken(payload?.ownerToken) ? payload.ownerToken : newOwnerToken();
       const pinned = pinRoom(room, playerId, asString(payload?.name), hashOwnerToken(ownerToken));

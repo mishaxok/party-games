@@ -1,10 +1,15 @@
-import type { GameErrorCode, SpyAction } from '@party/shared';
+import { SPY, type GameErrorCode, type SpyAction } from '@party/shared';
+import type { Texts } from '../../i18n';
+import { withNumber } from '../../i18n/plural';
 import type { MoveOutcome } from '../../room/outcomes';
 import { sendMove, startGame } from '../../room/socket';
 
 export type GameOutcome = MoveOutcome<GameErrorCode>;
 
 const act = (action: SpyAction): Promise<GameOutcome> => sendMove<GameErrorCode>(action);
+
+/** Why a move was refused, in words. */
+export const gameError = (t: Texts, code: GameErrorCode | 'NO_RESPONSE'): string => withNumber(t.errors.game[code], SPY.minPlayers);
 
 /** Everything a player can do in a round. New state arrives via 'room:state'. */
 export const gameActions = {

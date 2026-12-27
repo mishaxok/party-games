@@ -10,6 +10,7 @@ import {
   type GameErrorCode,
   type RoomActionErrorCode,
 } from '@party/shared';
+import { shuffle } from '../../random.js';
 import type { GameContext, SlotResult } from '../../core/game.js';
 import { allTexts, canonical, type LocalText } from '../../localText.js';
 import type { SpyCatalog } from './content.js';
@@ -24,15 +25,7 @@ export function votesNeeded(playerCount: number): number {
   return Math.floor(playerCount / 2) + 1;
 }
 
-/** Fisher–Yates shuffle: every order is equally likely. Returns a new array. */
-export function shuffle<T>(items: readonly T[], random: Random = Math.random): T[] {
-  const result = [...items];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [result[i], result[j]] = [result[j]!, result[i]!];
-  }
-  return result;
-}
+export { shuffle };
 
 function pick<T>(items: readonly T[], random: Random): T {
   const item = items[Math.floor(random() * items.length)];

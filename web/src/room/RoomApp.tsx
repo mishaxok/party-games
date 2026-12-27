@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { gameRoomPath, type SavedSession } from '@party/shared';
+import { gameRoomPath, type RoomErrorCode, type SavedSession } from '@party/shared';
 import { playCue } from '../sound/play';
 import { loadOwnerToken, saveOwnerToken } from '../owner';
-import { getT, useLang, useT } from '../i18n';
+import { getT, useLang, useT, type Texts } from '../i18n';
+import { withNumber } from '../i18n/plural';
 import type { Lang } from '../i18n/languages';
 import { getLang } from '../settings/settings';
 import { syncClock } from './clock';
@@ -58,6 +59,9 @@ export function RoomApp({ games, pageGame, codeFromUrl }: Props) {
   // The rules never open by themselves, only with the "?" button.
   const [showRules, setShowRules] = useState(false);
 
+  // Of another game's room we don't know yet how many it takes; so far all take the same.
+  const roomError = (texts: Texts, code: RoomErrorCode) => withNumber(texts.errors.room[code], pageGame.info.maxPlayers);
+
   const game: SiteGame = session ? (games[session.room.game.id] ?? { ...pageGame, screens: unknownGame }) : pageGame;
   // On the game's page they start loading at once, while the player types a name.
   const { value: screens, failed: screensFailed } = usePart(game.screens);
@@ -89,7 +93,7 @@ export function RoomApp({ games, pageGame, codeFromUrl }: Props) {
           setError(
             result.error === 'ROOM_NOT_FOUND'
               ? getT().connection.roomClosed
-              : getT().errors.room[result.error],
+              : roomError(getT(), result.error),
           );
         }
       } catch {
@@ -186,7 +190,7 @@ export function RoomApp({ games, pageGame, codeFromUrl }: Props) {
         saveSession(sessionToSave(result));
         setSession(toSession(result, lang));
       } else {
-        setError(t.errors.room[result.error]);
+        setError(roomError(t, result.error));
       }
     } catch {
       setError(t.errors.room.NO_RESPONSE);

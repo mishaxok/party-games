@@ -118,7 +118,9 @@ export type PinErrorCode =
   | 'INVALID_COMPANY_NAME'
   /** Too many companies from this address today. */
   | 'TOO_MANY_TRIES'
-  | 'TOO_MANY_COMPANIES';
+  | 'TOO_MANY_COMPANIES'
+  /** The rooms of this game can't be pinned yet. */
+  | 'NOT_IN_THIS_GAME';
 
 export type DeleteCompanyErrorCode = 'NOT_IN_ROOM' | 'NOT_PINNED' | 'NOT_OWNER';
 export type DeleteCompanyResult = { ok: true } | { ok: false; error: DeleteCompanyErrorCode };
