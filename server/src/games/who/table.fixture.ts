@@ -65,8 +65,8 @@ export class Table {
     const result = who.reduce(this.room.game, { type: 'player', playerId, move }, this.ctx);
     return this.take(result.ok ? { ok: true, room: { ...this.room, game: result.slot } } : result);
   }
-  answer(playerId: string, answer: string | number, step = this.trip.step.id): string {
-    return this.send(playerId, { type: 'answer', step, answer });
+  answer(playerId: string, answer: string | number, step = this.trip.step.id, joker?: boolean): string {
+    return this.send(playerId, { type: 'answer', step, answer, joker });
   }
   next(playerId = 'p1', step = this.trip.step.id): string {
     return this.send(playerId, { type: 'next', step });

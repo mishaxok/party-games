@@ -1,4 +1,5 @@
 // "Who of us…": everybody names a player in secret, themselves too if they like.
+import { POINTS, share } from '../scoring.js';
 import type { TripCard } from '../plan.js';
 import { without, type CardModule } from './card.js';
 
@@ -16,6 +17,13 @@ const SECONDS = 25;
 /** More names than this take longer to read. */
 const EASY_OPTIONS = 6;
 const SECONDS_PER_EXTRA = 2;
+
+/** Player id -> how many have named them. */
+function countOf(votes: VoteData['votes']): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const id of Object.values(votes)) counts[id] = (counts[id] ?? 0) + 1;
+  return counts;
+}
 
 export const vote: CardModule<VoteCard, VoteData> = {
   type: 'vote',
@@ -36,15 +44,21 @@ export const vote: CardModule<VoteCard, VoteData> = {
     votes: without(data.votes, playerId),
   }),
   leaders({ votes }) {
-    const counts = new Map<string, number>();
-    for (const id of Object.values(votes)) counts.set(id, (counts.get(id) ?? 0) + 1);
-    const most = Math.max(0, ...counts.values());
-    return [...counts].filter(([, count]) => count === most).map(([id]) => id);
+    const counts = Object.entries(countOf(votes));
+    const most = Math.max(0, ...counts.map(([, count]) => count));
+    return counts.filter(([, count]) => count === most).map(([id]) => id);
+  },
+  /** For how many of the others have named the same player. */
+  score({ votes }) {
+    const voters = Object.keys(votes).length;
+    const counts = countOf(votes);
+    return Object.fromEntries(Object.entries(votes).map(([id, named]) => [id, share(POINTS.vote, counts[named]! - 1, voters - 1)]));
   },
   view: (_card, { candidates, votes }, playerId, revealed) => ({
     type: 'vote',
     candidates: [...candidates],
     mine: (playerId !== null && votes[playerId]) || null,
+    counts: revealed ? countOf(votes) : null,
     votes: revealed ? { ...votes } : null,
   }),
 };

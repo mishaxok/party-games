@@ -1,6 +1,7 @@
 // What the game keeps in a room (`room.game`). Secret: what a player may see of it is in view.ts.
-import type { WhoSettings, WhoStepKind } from '@party/shared';
+import type { WhoSettings, WhoStepKind, WhoTableRow } from '@party/shared';
 import type { GameSlot } from '../../core/rooms.js';
+import type { Points } from './scoring.js';
 import type { TripCard, TripCardType } from './plan.js';
 
 export interface PlannedStop {
@@ -28,6 +29,10 @@ export interface CurrentCard {
   swapped: boolean;
   /** The hero gave no answer: it does not count. */
   cancelled: boolean;
+  /** Who has put a joker on it. */
+  jokers: string[];
+  /** On the reveal: what it has brought. */
+  points: Points | null;
 }
 
 /** A trip being played. */
@@ -51,6 +56,13 @@ export interface Trip {
   /** Who has asked for another question already. Never sent. */
   swappedBy: string[];
   cardsPlayed: number;
+  /** Decided at the start: whoever has voted was promised it. */
+  anonymous: boolean;
+  /** Points of the trip, and those of this stop. Whoever has left stays in them, not in the table. */
+  scores: Points;
+  stopScores: Points;
+  /** Jokers spent, by player. */
+  jokersUsed: Points;
   /** Since when fewer players are here than the game needs. */
   fewSince: number | null;
   /** The last moment the rules have looked at: a deadline is always after it. */
@@ -61,6 +73,7 @@ export interface Finished {
   early: boolean;
   stops: number;
   cards: number;
+  table: WhoTableRow[];
 }
 
 export interface WhoMemory {

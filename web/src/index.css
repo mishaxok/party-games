@@ -673,6 +673,10 @@ button:disabled {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
+.points-table {
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---- Results ---- */
 .result-banner {
   padding: 20px 16px;

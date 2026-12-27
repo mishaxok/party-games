@@ -1,4 +1,5 @@
 // "What will the hero do": the hero answers honestly, the others guess what it will be.
+import { POINTS, share } from '../scoring.js';
 import type { TripCard } from '../plan.js';
 import { without, type CardModule } from './card.js';
 
@@ -31,6 +32,14 @@ export const hero: CardModule<HeroCard, HeroData> = {
     return { ...data, waitsFor: data.waitsFor.filter((id) => id !== playerId), answers: without(data.answers, playerId) };
   },
   leaders: () => [],
+  score({ heroId, answers }) {
+    const guesses = Object.entries(without(answers, heroId));
+    const right = guesses.filter(([, guess]) => guess === answers[heroId]);
+    return {
+      ...Object.fromEntries(guesses.map(([id, guess]) => [id, guess === answers[heroId] ? POINTS.guess : 0])),
+      [heroId]: share(POINTS.hero, right.length, guesses.length),
+    };
+  },
   view({ options, optionsKind }, { heroId, answers }, playerId, revealed) {
     const answer = answers[heroId];
     return {

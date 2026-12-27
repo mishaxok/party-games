@@ -6,7 +6,7 @@ import type { WhoContent } from './content.js';
 import { allowedStops } from './plan.js';
 import { adultsOf } from './settings.js';
 import { tripOf, type CurrentCard, type Trip, type WhoSlot } from './state.js';
-import { nextForAllAt, swapUntil, WAIT_PLAYERS_MS } from './trip.js';
+import { isLastStop, jokersLeft, nextForAllAt, swapUntil, tableOf, WAIT_PLAYERS_MS } from './trip.js';
 
 export type WhoLobbyView = Pick<WhoGameView, 'settings' | 'tripNumber' | 'stopsAvailable' | 'adults'>;
 export type WhoPlayView = Pick<WhoGameView, 'trip' | 'results'>;
@@ -26,15 +26,19 @@ export function whoLobbyView(slot: WhoSlot, { playerId }: Viewer, ctx: GameConte
   };
 }
 
-function cardView(trip: Trip, current: CurrentCard, playerId: string | null): WhoCard {
+function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: string | null): WhoCard {
   const { card, data, heroId, swapped, cancelled } = current;
   const module = CARD_MODULES[card.type];
   const waitsFor = module.waitsFor(data);
   const named = (text: string) => text.replaceAll('{hero}', () => (heroId === null ? '' : trip.names[heroId]!));
-  const own = module.view(card, data, playerId, trip.step.kind === 'reveal');
+  const revealed = trip.step.kind === 'reveal';
+  const own = module.view(card, data, playerId, revealed);
+  // Points and jokers would tell who voted how: they wait for the table.
+  const hidden = trip.anonymous && own.type === 'vote';
+  const left = jokersLeft(trip, slot.settings, playerId);
   return {
     // The name may be in an option as well as in the question.
-    ...(own.type === 'hero' ? { ...own, options: own.options.map(named) } : own),
+    ...(own.type === 'hero' ? { ...own, options: own.options.map(named) } : { ...own, votes: hidden ? null : own.votes }),
     number: trip.position.card + 1,
     total: trip.plan[trip.position.stop]!.cards.length,
     text: named(card.text),
@@ -42,20 +46,25 @@ function cardView(trip: Trip, current: CurrentCard, playerId: string | null): Wh
     swapUntil: swapUntil(trip, playerId),
     answered: { count: waitsFor.filter((id) => module.hasAnswered(data, id)).length, total: waitsFor.length },
     cancelled,
+    joker: left === null || playerId === null ? null : { left, mine: current.jokers.includes(playerId) },
+    points: revealed && !hidden && current.points ? { ...current.points } : null,
+    jokers: revealed && !hidden && current.points ? [...current.jokers] : null,
   };
 }
 
-export function whoView(slot: WhoSlot, { playerId }: Viewer, content: WhoContent): WhoPlayView {
+export function whoView(slot: WhoSlot, { playerId }: Viewer, ctx: GameContext, content: WhoContent): WhoPlayView {
   const trip = tripOf(slot);
   const results = slot.state?.phase === 'results' ? { ...slot.state.finished } : null;
-  return { trip: trip && tripView(trip, playerId, content), results };
+  return { trip: trip && tripView(slot, trip, playerId, ctx, content), results };
 }
 
-function tripView(trip: Trip, playerId: string | null, content: WhoContent): WhoTrip {
+function tripView(slot: WhoSlot, trip: Trip, playerId: string | null, ctx: GameContext, content: WhoContent): WhoTrip {
   const { step, plan, position, current, fewSince } = trip;
   const stop = content.stops.find(({ id }) => id === plan[position.stop]!.id)!;
   return {
-    stop: { number: position.stop + 1, total: plan.length, title: stop.title },
+    stop: { number: position.stop + 1, total: plan.length, title: stop.title, double: isLastStop(trip) },
+    anonymous: trip.anonymous,
+    table: step.kind === 'table' ? tableOf(trip, ctx) : null,
     step: {
       id: step.id,
       kind: step.kind,
@@ -64,7 +73,7 @@ function tripView(trip: Trip, playerId: string | null, content: WhoContent): Who
       nextForAllAt: step.kind === 'choice' ? null : nextForAllAt(trip),
     },
     intro: step.kind === 'intro' ? trip.intro : null,
-    card: current && cardView(trip, current, playerId),
+    card: current && cardView(slot, trip, current, playerId),
     names: { ...trip.names },
     endsWithoutPlayersAt: fewSince === null ? null : fewSince + WAIT_PLAYERS_MS,
   };

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   HEROES_PER_STOP,
+  MIN_ANONYMOUS_PLAYERS,
   WHO_LENGTHS,
   WHO_LEVELS,
   WHO_PACES,
@@ -70,6 +71,10 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
   const toggle = (id: WhoTheme) =>
     void update({ themes: settings.themes.includes(id) ? settings.themes.filter((theme) => theme !== id) : [...settings.themes, id] });
 
+  const votes = settings.anonymous ? 'anonymous' : 'open';
+  // With three players the points tell who voted how anyway.
+  const canBeAnonymous = room.players.length >= MIN_ANONYMOUS_PLAYERS;
+
   const language = lang !== 'ru' && <p className="muted hint-left">{texts.questionsLanguage}</p>;
   const adultPanel = adults && <AdultPanel key={settings.level} adults={adults} />;
 
@@ -89,6 +94,13 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
           <p>
             {text.pace}: <b>{text.paces[settings.pace]}</b>
           </p>
+          {canBeAnonymous && (
+            <p>
+              {text.votes}: <b>{text.votesNames[votes]}</b>
+              <br />
+              <span className="muted hint-left">{text.votesHint[votes]}</span>
+            </p>
+          )}
           <p>
             {text.themes}: <b>{chosenThemes.map((theme) => text.themeNames[theme.id]).join(', ') || '—'}</b>
           </p>
@@ -129,6 +141,16 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
           onChoose={(pace) => void update({ pace })}
           hint={text.paceHint}
         />
+        {canBeAnonymous && (
+          <Choice
+            label={text.votes}
+            options={['open', 'anonymous'] as const}
+            names={text.votesNames}
+            chosen={votes}
+            onChoose={(option) => void update({ anonymous: option === 'anonymous' })}
+            hint={text.votesHint[votes]}
+          />
+        )}
         <div className="setting">
           <span>
             {text.themes} <span className="muted">· {text.stops(stopsAvailable)}</span>

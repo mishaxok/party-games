@@ -112,3 +112,65 @@ test('a link of "Spy" with the code of this game leads to the room, and its addr
   await expect(guest.page).toHaveURL(new RegExp(`/who/${code}$`));
   await expect(guest.page).toHaveTitle(`Кто из нас? · ${code}`);
 });
+
+test('points: a joker doubles them, the table adds them up', async ({ browser }) => {
+  const phones = await gather(browser);
+  const [host, guest] = phones;
+  await host!.page.getByRole('radio', { name: 'Короткая' }).click();
+  await start(host!.page).click();
+  await next(host!.page).click();
+
+  const joker = (page: Page) => page.getByRole('button', { name: /Джокер ×2/ });
+  await joker(guest!.page).click();
+  await expect(guest!.page.getByText('Теперь выбери ответ')).toBeVisible();
+  for (const { page } of [guest!, host!, phones[2]!]) await page.getByRole('button', { name: 'Олег' }).click();
+  // The joker survives a reload, and nobody else can see it.
+  await expect(host!.page.getByText('Ответили: 3 из 4')).toBeVisible();
+  await guest!.page.reload();
+  await expect(joker(guest!.page)).toHaveAttribute('aria-pressed', 'true');
+  expect(phones[3]!.frames.join('')).not.toMatch(/"jokers":\[|"mine":true/);
+  await phones[3]!.page.getByRole('button', { name: 'Олег' }).click();
+
+  await expect(guest!.page.getByText('Твои очки: +2000')).toBeVisible();
+  await expect(host!.page.getByText('Твои очки: +1000')).toBeVisible();
+  await expect(host!.page.getByText('Аня 🃏')).toBeVisible();
+  await next(host!.page).click();
+  await expect(joker(guest!.page)).toContainText('осталось 1');
+
+  for (let card = 2; card <= 5; card++) {
+    await onAll(phones, (page) => expect(page.getByText(`Вопрос ${card} из 5`)).toBeVisible());
+    await Promise.all(phones.map(({ page }) => choice(page).first().click()));
+    await expect(next(host!.page)).toBeVisible();
+    await next(host!.page).click();
+  }
+  const rows = host!.page.getByRole('list', { name: 'Таблица' }).getByRole('listitem');
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first()).toContainText('🥇 Аня');
+  await expect(rows.first()).toContainText('6000');
+  await expect(rows.nth(1)).toContainText('5000');
+  await next(host!.page).click();
+  await expect(guest!.page.getByText('Последняя остановка: очки ×2')).toBeVisible();
+  await next(host!.page).click();
+  await expect(choice(guest!.page).first()).toBeVisible();
+  await expect(joker(guest!.page)).toHaveCount(0);
+});
+
+test('anonymous votes: how many, not who; no such setting for three', async ({ browser }) => {
+  const phones = await gather(browser);
+  const [host, guest] = phones;
+  await host!.page.getByRole('radio', { name: 'Анонимные' }).click();
+  await expect(guest!.page.getByText('Голоса: Анонимные')).toBeVisible();
+  await start(host!.page).click();
+  await next(host!.page).click();
+  for (const { page } of phones) await page.getByRole('button', { name: 'Олег' }).click();
+  await expect(guest!.page.getByText('4 голоса')).toBeVisible();
+  await expect(guest!.page.getByText('Голоса анонимные: очки покажем в таблице')).toBeVisible();
+  await expect(guest!.page.locator('.players')).not.toContainText('←');
+  expect(guest!.frames.join('')).not.toContain('"votes":{');
+
+  await host!.page.getByRole('button', { name: 'Выйти из комнаты' }).click();
+  await gather(browser, NAMES.slice(0, 3)).then(async ([other]) => {
+    await expect(other!.page.getByRole('radio', { name: 'Быстро' })).toBeVisible();
+    await expect(other!.page.getByRole('radio', { name: 'Анонимные' })).toHaveCount(0);
+  });
+});
