@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { MIN_PLAYERS, SPY, type RoomView, type RoundOutcome, type SpyMode } from '@party/shared';
 import type { GameActions, GameOutcome } from './actions';
-import { useT, type Texts } from '../i18n';
-import { StatsLink } from '../room/StatsLink';
+import { useT, type Texts } from '../../i18n';
+import { StatsLink } from '../../room/StatsLink';
 
 interface Props {
   room: RoomView;

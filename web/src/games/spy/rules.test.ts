@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { en } from '../i18n/en';
-import { ru } from '../i18n/ru';
-import { uk } from '../i18n/uk';
+import { en } from '../../i18n/en';
+import { ru } from '../../i18n/ru';
+import { uk } from '../../i18n/uk';
 import * as rules from './rules';
 
 type Rest<F> = F extends (t: never, ...rest: infer R) => unknown ? R : never;

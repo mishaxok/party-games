@@ -18,6 +18,8 @@ export const en: Texts = {
   cancel: 'Cancel',
   close: 'Close',
   loading: 'Loading…',
+  loadFailed: "Couldn't load the page",
+  reload: 'Reload',
   you: '(you)',
   host: 'Host',
   offlinePlace: 'Offline — their place is kept',

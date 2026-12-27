@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { gameById, gameRoomPath, type SavedSession } from '@party/shared';
+import { gameRoomPath, type SavedSession } from '@party/shared';
 import { playCue } from '../sound/play';
 import { loadOwnerToken, saveOwnerToken } from '../owner';
 import { getT, useLang, useT } from '../i18n';
 import type { Lang } from '../i18n/languages';
 import { getLang } from '../settings/settings';
 import { syncClock } from './clock';
-import type { AnyGameScreens, AnyRoom } from './game';
+import { part, usePart } from '../part';
+import { PartStatus } from '../PartStatus';
+import type { AnyRoom, SiteGame } from './game';
 import { HomeScreen } from './HomeScreen';
 import { HowToPlay } from './HowToPlay';
 import { LobbyScreen } from './LobbyScreen';
@@ -31,8 +33,19 @@ const toSession = ({ playerId, room, catalog }: Extract<AnyEnterResult, { ok: tr
   lang,
 });
 
-/** From the game's page into a room and back: the same for every game, `game` brings its own screens. */
-export function RoomApp({ game, codeFromUrl }: { game: AnyGameScreens; codeFromUrl: string }) {
+/** A game this version of the site has never heard of: a newer one has, so reloading brings it. */
+const unknownGame: SiteGame['screens'] = part('unknown-game', () => Promise.reject(new Error('unknown game')));
+
+interface Props {
+  /** Every game of the site by its id. */
+  games: Readonly<Record<string, SiteGame>>;
+  /** The game whose page this is. In a room, the room says what is played. */
+  pageGame: SiteGame;
+  codeFromUrl: string;
+}
+
+/** From the game's page into a room and back: the same for every game, each brings its own screens. */
+export function RoomApp({ games, pageGame, codeFromUrl }: Props) {
   const t = useT();
   const lang = useLang();
   const [connected, setConnected] = useState(socket.connected);
@@ -44,6 +57,10 @@ export function RoomApp({ game, codeFromUrl }: { game: AnyGameScreens; codeFromU
   const [busy, setBusy] = useState(false);
   // The rules never open by themselves, only with the "?" button.
   const [showRules, setShowRules] = useState(false);
+
+  const game: SiteGame = session ? (games[session.room.game.id] ?? { ...pageGame, screens: unknownGame }) : pageGame;
+  // On the game's page they start loading at once, while the player types a name.
+  const { value: screens, failed: screensFailed } = usePart(game.screens);
 
   // Socket handlers are set up once, so they read fresh values through refs.
   /** The invite in the address bar matters only for the first connection. */
@@ -139,10 +156,10 @@ export function RoomApp({ game, codeFromUrl }: { game: AnyGameScreens; codeFromU
   const room = session?.room ?? null;
   const playerId = session?.playerId ?? '';
   useEffect(() => {
-    const cue = game.cue(heardRoom.current, room, playerId);
+    const cue = screens?.cue(heardRoom.current, room, playerId);
     heardRoom.current = room;
     if (cue) playCue(cue);
-  }, [game, room, playerId]);
+  }, [screens, room, playerId]);
 
   // In a room, the screen stays on (a locked phone loses its connection).
   useWakeLock(session !== null);
@@ -155,7 +172,7 @@ export function RoomApp({ game, codeFromUrl }: { game: AnyGameScreens; codeFromU
   // Keep the address bar in sync, so the lobby URL is the invite link.
   useEffect(() => {
     if (resumingCode) return;
-    const path = session ? gameRoomPath(gameById(session.room.game.id) ?? game.info, session.room.code) : game.info.path;
+    const path = session ? gameRoomPath(game.info, session.room.code) : game.info.path;
     if (window.location.pathname !== path) window.history.replaceState(null, '', path);
   }, [game, session, resumingCode]);
 
@@ -206,14 +223,17 @@ export function RoomApp({ game, codeFromUrl }: { game: AnyGameScreens; codeFromU
   let screen;
   if (resumingCode && !session) {
     screen = <p className="muted hint">{t.connection.returning(resumingCode)} ⏳</p>;
-  } else if (session?.room.phase === 'playing') {
-    screen = <game.Playing room={session.room} playerId={session.playerId} onLeave={leave} />;
-  } else if (session?.room.phase === 'results') {
-    screen = <game.Results room={session.room} playerId={session.playerId} onLeave={leave} />;
-  } else if (session) {
+  } else if (screensFailed || (session && !screens)) {
+    screen = <PartStatus failed={screensFailed} />;
+  } else if (session && screens && session.room.phase === 'playing') {
+    screen = <screens.Playing room={session.room} playerId={session.playerId} onLeave={leave} />;
+  } else if (session && screens && session.room.phase === 'results') {
+    screen = <screens.Results room={session.room} playerId={session.playerId} onLeave={leave} />;
+  } else if (session && screens) {
     screen = (
       <LobbyScreen
         game={game}
+        screens={screens}
         room={session.room}
         playerId={session.playerId}
         catalog={session.catalog}
@@ -262,9 +282,7 @@ export function RoomApp({ game, codeFromUrl }: { game: AnyGameScreens; codeFromU
       <button type="button" className="corner-btn" aria-label={t.rules.title} onClick={() => setShowRules(true)}>
         ?
       </button>
-      {showRules && (
-        <HowToPlay {...game.rules(t, room)} onClose={() => setShowRules(false)} />
-      )}
+      {showRules && screens && <HowToPlay {...screens.rules(t, room)} onClose={() => setShowRules(false)} />}
     </main>
   );
 }

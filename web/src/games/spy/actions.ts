@@ -1,6 +1,6 @@
 import type { GameErrorCode, SpyAction } from '@party/shared';
-import type { MoveOutcome } from '../room/outcomes';
-import { sendMove, startGame } from '../room/socket';
+import type { MoveOutcome } from '../../room/outcomes';
+import { sendMove, startGame } from '../../room/socket';
 
 export type GameOutcome = MoveOutcome<GameErrorCode>;
 

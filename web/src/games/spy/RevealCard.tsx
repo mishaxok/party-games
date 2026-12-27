@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { useT } from '../i18n';
+import { useT } from '../../i18n';
 
 interface Props {
   /** Rendered only while the card is held, so it never sits in the page otherwise. */

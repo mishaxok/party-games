@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { gameRoomPath } from '@party/shared';
 import { CompanyPanel } from './CompanyPanel';
-import type { AnyGameScreens, AnyRoom } from './game';
+import type { AnyGameScreens, AnyRoom, SiteGame } from './game';
 import type { DeleteCompanyOutcome, MoveOutcome, PinOutcome, SettingsOutcome } from './outcomes';
 import { useT } from '../i18n';
 import { StatsLink } from './StatsLink';
 
 interface Props {
-  game: AnyGameScreens;
+  game: SiteGame;
+  screens: AnyGameScreens;
   room: AnyRoom;
   playerId: string;
   /** The game's built-in content, for its settings. */
@@ -26,6 +27,7 @@ type ShareStatus = 'idle' | 'copied' | 'failed';
 /** The lobby of any game: the invite, the players, the company. The settings in the middle are the game's. */
 export function LobbyScreen({
   game,
+  screens,
   room,
   playerId,
   catalog,
@@ -125,7 +127,7 @@ export function LobbyScreen({
         ))}
       </ul>
 
-      <game.LobbySettings
+      <screens.LobbySettings
         room={room}
         catalog={catalog}
         isHost={isHost}
@@ -145,7 +147,7 @@ export function LobbyScreen({
       <div className="action-bar">
         {isHost && (
           <button type="button" className="primary" disabled={missing > 0 || starting} onClick={start}>
-            {game.startLabel(t, room)}
+            {screens.startLabel(t, room)}
           </button>
         )}
         <p className="muted hint">

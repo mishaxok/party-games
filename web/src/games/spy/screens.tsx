@@ -1,6 +1,6 @@
-import { SPY, spyRoom, type SpyCatalogInfo, type SpyRoomView } from '@party/shared';
-import type { GameScreens } from '../room/game';
-import { roomCue } from '../sound/cues';
+import { spyRoom, type SpyCatalogInfo, type SpyRoomView } from '@party/shared';
+import type { GameScreens } from '../../room/game';
+import { roomCue } from '../../sound/cues';
 import { gameActions } from './actions';
 import { GameScreen } from './GameScreen';
 import { ResultsScreen } from './ResultsScreen';
@@ -9,9 +9,6 @@ import { SettingsPanel } from './SettingsPanel';
 
 /** "Spy" for the common screens. The game's own screens read the room side by side (spyRoom). */
 export const spyScreens: GameScreens<SpyRoomView, SpyCatalogInfo> = {
-  info: SPY,
-  name: (t) => t.spy,
-
   LobbySettings: ({ room: { game }, catalog, isHost, onUpdate, onAddPack }) => (
     <SettingsPanel
       settings={game.settings}
