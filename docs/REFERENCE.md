@@ -77,7 +77,8 @@
   собранный сервер на :3200, четыре игрока в отдельных контекстах браузера проходят раунд и проверяют,
   что чужие карточки не приходят в браузер (spy-round), раунд в «Словах» (words-mode), хардкор (hardcore), «Чей ход» (turns), онлайн-раунд с лентой (online), компания (company), статистика компании (stats), на своём паке (lobby-packs),
   паки (packs), рестарт сервера (restart: поднимает СВОЙ сервер на :3210 с базой во временном файле, гасит его
-  SIGTERM и поднимает снова). Локально — установленный Google Chrome, в CI — Chromium Playwright.
+  SIGTERM и поднимает снова), перезагрузка, обрыв связи и вторая вкладка посреди раунда (reconnect), уход хоста, обвинение мирного,
+  «Ещё раунд» и «В лобби» (round-flow). Обрыв связи — `unreliableNetwork` в phones.ts: одного `setOffline` мало, открытый WebSocket он не рвёт. Локально — установленный Google Chrome, в CI — Chromium Playwright.
 
 ## CI
 - .github/workflows/ci.yml — на каждый PR в main и push в main: `npm ci`, `npm audit --audit-level=high`, typecheck, тесты, сборка,
