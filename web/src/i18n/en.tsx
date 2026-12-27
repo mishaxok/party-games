@@ -290,6 +290,7 @@ export const en: Texts = {
       SESSION_NOT_FOUND: 'You are no longer in this room — join again',
       TOO_MANY_TRIES: 'Too many tries — wait 10 minutes',
       SERVER_FULL: 'The server is full — try again a little later',
+      UNKNOWN_GAME: 'The server doesn’t have this game — refresh the page',
       NO_RESPONSE,
     },
     pin: {
@@ -329,6 +330,7 @@ export const en: Texts = {
       NOT_YOUR_TURN: 'Another player is asking now',
       INVALID_TARGET: 'You can’t ask this player now',
       NOT_IN_THIS_MODE: 'That doesn’t work in this mode',
+      INVALID_ACTION: 'That didn’t work — refresh the page and try again',
       INVALID_TEXT: `Write something — up to ${MAX_MESSAGE_LENGTH} characters`,
       AWAITING_ANSWER: 'Wait for the answer to your question first',
       NOT_ASKED: 'Nobody is asking you now',

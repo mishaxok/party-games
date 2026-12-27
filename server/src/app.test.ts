@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { io as connect } from 'socket.io-client';
-import { SPY_NAMESPACE } from '@party/shared';
+import { ROOMS_NAMESPACE } from '@party/shared';
 import { createApp } from './app.js';
 import { openDatabase } from './db/database.js';
 import { testCatalog } from './games/spy/catalog.fixture.js';
@@ -81,9 +81,9 @@ describe('server app', () => {
   });
 
   it('GET /health is public: it says nothing about rooms, even when there are some', async () => {
-    const client = connect(`${baseUrl}${SPY_NAMESPACE}`, { transports: ['websocket'] });
+    const client = connect(`${baseUrl}${ROOMS_NAMESPACE}`, { transports: ['websocket'] });
     try {
-      await client.emitWithAck('room:create', { name: 'Host' });
+      await client.emitWithAck('room:create', { name: 'Host', game: 'spy' });
       const res = await fetch(`${baseUrl}/health`);
       expect(await res.json()).toEqual({ ok: true, db: true });
     } finally {

@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   SPY,
-  spyRoomPath,
-  type EnterRoomResult,
+  gameById,
+  gameRoomPath,
+  spyRoom,
   type LocationSetInfo,
   type WordSetInfo,
   type RoomSettings,
   type RoomView,
   type SavedSession,
+  type SpyEnterResult,
+  type SpyRoomView,
 } from '@party/shared';
 import { roomCue } from '../sound/cues';
 import { playCue } from '../sound/play';
@@ -30,6 +33,8 @@ import { useWakeLock } from './useWakeLock';
 
 interface Session {
   playerId: string;
+  /** Which game the room plays: the address follows it. */
+  gameId: string;
   room: RoomView;
   locationSets: LocationSetInfo[];
   wordSets: WordSetInfo[];
@@ -37,11 +42,11 @@ interface Session {
   lang: Lang;
 }
 
-const toSession = (result: Extract<EnterRoomResult, { ok: true }>, lang: Lang): Session => ({
-  playerId: result.playerId,
-  room: result.room,
-  locationSets: result.locationSets,
-  wordSets: result.wordSets,
+const toSession = ({ playerId, room, catalog }: Extract<SpyEnterResult, { ok: true }>, lang: Lang): Session => ({
+  playerId,
+  gameId: room.game.id,
+  room: spyRoom(room),
+  ...catalog,
   lang,
 });
 
@@ -70,7 +75,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
       const lang = getLang();
       try {
         // The owner token too: after a restart a company's room is entered again, and the owner leads it.
-        const result: EnterRoomResult = await socket
+        const result: SpyEnterResult = await socket
           .timeout(5000)
           .emitWithAck('room:resume', { ...saved, lang, ownerToken: loadOwnerToken() ?? undefined });
         if (result.ok) {
@@ -109,8 +114,10 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     };
     // Lost connection: keep the screen, the server keeps our place for a while.
     const onDisconnect = () => setConnected(false);
-    const onState = (room: RoomView) =>
-      setSession((current) => (current && current.room.code === room.code ? { ...current, room } : current));
+    const onState = (room: SpyRoomView) =>
+      setSession((current) =>
+        current && current.room.code === room.code ? { ...current, gameId: room.game.id, room: spyRoom(room) } : current,
+      );
     const onRestarting = () => setRestarting(true);
     const onEnded = () => {
       replaced.current = true;
@@ -142,8 +149,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
       .emitWithAck('player:setLang', { lang })
       .then((result) => {
         if (!result.ok) return;
-        const { locationSets, wordSets } = result;
-        setSession((current) => current && { ...current, locationSets, wordSets, lang });
+        setSession((current) => current && { ...current, ...result.catalog, lang });
       })
       .catch(() => undefined); // no answer: coming back to the room brings the language too
   }, [connected, serverLang, lang]);
@@ -169,11 +175,11 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
   // Keep the address bar in sync, so the lobby URL is the invite link.
   useEffect(() => {
     if (resumingCode) return;
-    const path = session ? spyRoomPath(session.room.code) : SPY.path;
+    const path = session ? gameRoomPath(gameById(session.gameId) ?? SPY, session.room.code) : SPY.path;
     if (window.location.pathname !== path) window.history.replaceState(null, '', path);
   }, [session, resumingCode]);
 
-  async function enter(request: Promise<EnterRoomResult>) {
+  async function enter(request: Promise<SpyEnterResult>) {
     setBusy(true);
     setError('');
     try {
@@ -262,7 +268,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
         initialCode={codeFromUrl}
         busy={busy || !connected}
         error={error}
-        onCreate={(name) => enter(socket.timeout(5000).emitWithAck('room:create', { name, lang }))}
+        onCreate={(name) => enter(socket.timeout(5000).emitWithAck('room:create', { name, game: SPY.id, lang }))}
         onJoin={(code, name) =>
           // The owner token makes the company's owner its host (it goes to our server only).
           enter(socket.timeout(5000).emitWithAck('room:join', { code, name, lang, ownerToken: loadOwnerToken() ?? undefined }))

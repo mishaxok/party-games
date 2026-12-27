@@ -1,12 +1,12 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { io as connect, type Socket } from 'socket.io-client';
-import type { RoomView, SpyClientToServerEvents, SpyServerToClientEvents } from '@party/shared';
+import type { RoomView } from '@party/shared';
 import { createApp } from '../app.js';
 import { openDatabase, type Database } from '../db/database.js';
 import { testCatalog } from '../games/spy/catalog.fixture.js';
+import { connectPhone, type SpyPhone } from '../games/spy/phone.fixture.js';
 
-type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;
+type Client = SpyPhone;
 const TABLES = ['company_players', 'rounds', 'round_packs', 'round_players', 'votes', 'turns'];
 
 describe('rounds of companies go to the database', () => {
@@ -26,8 +26,8 @@ describe('rounds of companies go to the database', () => {
   }
 
   function newClient(): Client {
-    const url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}/spy`;
-    const client: Client = connect(url, { transports: ['websocket'], forceNew: true });
+    const url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}`;
+    const client: Client = connectPhone(url);
     clients.push(client);
     return client;
   }
@@ -46,7 +46,7 @@ describe('rounds of companies go to the database', () => {
   /** Three players in a room (pinned as a company if asked), a round started; everyone's view. */
   async function roundOn({ pin, online = false }: { pin: boolean; online?: boolean }) {
     const phones = [newClient(), newClient(), newClient()];
-    const created = await phones[0]!.emitWithAck('room:create', { name: 'Миша' });
+    const created = await phones[0]!.emitWithAck('room:create', { name: 'Миша', game: 'spy' });
     if (!created.ok) throw new Error(created.error);
     for (const [i, name] of ['Аня', 'Олег'].entries()) {
       const joined = await phones[i + 1]!.emitWithAck('room:join', { code: created.room.code, name });
@@ -73,8 +73,8 @@ describe('rounds of companies go to the database', () => {
     const question = 'Секретный вопрос про вокзал?';
     const answer = 'Секретный ответ про поезда';
     const answered = stateWhere(phones[0]!, (r) => r.round?.feed[0]?.answer != null);
-    expect(await phones[asker]!.emitWithAck('game:question', { targetId: ids[target]!, text: question })).toEqual({ ok: true });
-    expect(await phones[target]!.emitWithAck('game:answer', { text: answer })).toEqual({ ok: true });
+    expect(await phones[asker]!.emitWithAck('game:action', { type: 'question', targetId: ids[target]!, text: question })).toEqual({ ok: true });
+    expect(await phones[target]!.emitWithAck('game:action', { type: 'answer', text: answer })).toEqual({ ok: true });
     await answered;
 
     // The spy guesses wrong: the round is over.
@@ -84,7 +84,7 @@ describe('rounds of companies go to the database', () => {
     if (!location || location.isSpy || location.mode !== 'locations') throw new Error('no location');
     const wrong = card.choices.find((c) => c !== location.location)!;
     const results = stateWhere(phones[0]!, (r) => r.phase === 'results');
-    await phones[spy]!.emitWithAck('game:guess', { guess: wrong });
+    await phones[spy]!.emitWithAck('game:action', { type: 'guess', guess: wrong });
     await results;
 
     // 3 players, 1 round, its 3 packs (all test location sets are on by default), 3 in it, no votes, 1 turn.
@@ -103,7 +103,7 @@ describe('rounds of companies go to the database', () => {
     await start();
     const { phones } = await roundOn({ pin: false });
     const results = stateWhere(phones[0]!, (r) => r.phase === 'results');
-    await phones[0]!.emitWithAck('game:end'); // the host ends it: the spy wins
+    await phones[0]!.emitWithAck('game:action', { type: 'end' }); // the host ends it: the spy wins
     await results;
     expect(counts()).toEqual([0, 0, 0, 0, 0, 0]);
   });
@@ -123,7 +123,7 @@ describe('rounds of companies go to the database', () => {
     const { phones } = await roundOn({ pin: true });
     for (let round = 1; round <= 2; round++) {
       const results = stateWhere(phones[0]!, (r) => r.phase === 'results');
-      await phones[0]!.emitWithAck('game:end');
+      await phones[0]!.emitWithAck('game:action', { type: 'end' });
       await results;
       if (round === 1) {
         const playing = stateWhere(phones[0]!, (r) => r.phase === 'playing');

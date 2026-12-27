@@ -1,13 +1,13 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { io as connect, type Socket } from 'socket.io-client';
-import type { RoomView, SpyClientToServerEvents, SpyServerToClientEvents } from '@party/shared';
+import type { RoomView } from '@party/shared';
 import { createApp } from './app.js';
 import { openDatabase } from './db/database.js';
 import { createLogger, formatLine } from './logger.js';
 import { testCatalog } from './games/spy/catalog.fixture.js';
+import { connectPhone, type SpyPhone } from './games/spy/phone.fixture.js';
 
-type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;
+type Client = SpyPhone;
 
 /** A logger that keeps its JSON lines in memory. */
 function capturedLogger() {
@@ -58,9 +58,9 @@ describe('what a game writes to the log', () => {
     const { log, lines, entries } = capturedLogger();
     app = createApp({ db: openDatabase(':memory:'), spyCatalog: testCatalog, log });
     await new Promise<void>((resolve) => app!.httpServer.listen(0, resolve));
-    const url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}/spy`;
+    const url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}`;
     const newClient = () => {
-      const client: Client = connect(url, { transports: ['websocket'], forceNew: true });
+      const client: Client = connectPhone(url);
       clients.push(client);
       return client;
     };
@@ -80,7 +80,7 @@ describe('what a game writes to the log', () => {
     secrets.push(...names);
 
     const host = newClient();
-    const created = await host.emitWithAck('room:create', { name: names[0]! });
+    const created = await host.emitWithAck('room:create', { name: names[0]!, game: 'spy' });
     if (!created.ok) throw new Error(created.error);
     const code = created.room.code;
     secrets.push(created.sessionToken, created.playerId);
@@ -113,9 +113,9 @@ describe('what a game writes to the log', () => {
     secrets.push(question, answer, 'Тайный-вопрос', 'Тайный-ответ');
     const answered = stateWhere(host, (room) => room.round?.feed[0]?.answer !== null && room.round?.feed.length === 1);
     expect(
-      await everyone[askerIndex]!.emitWithAck('game:question', { targetId: playerIds[targetIndex]!, text: question }),
+      await everyone[askerIndex]!.emitWithAck('game:action', { type: 'question', targetId: playerIds[targetIndex]!, text: question }),
     ).toEqual({ ok: true });
-    expect(await everyone[targetIndex]!.emitWithAck('game:answer', { text: answer })).toEqual({ ok: true });
+    expect(await everyone[targetIndex]!.emitWithAck('game:action', { type: 'answer', text: answer })).toEqual({ ok: true });
     await answered;
     const spyIndex = views.findIndex((v) => v.card?.isSpy);
     const spyCard = views[spyIndex]!.card;
@@ -127,7 +127,7 @@ describe('what a game writes to the log', () => {
     const guess = spyCard.choices!.find((l) => l !== civilianCard.location)!;
     secrets.push(guess);
     const results = stateWhere(host, (room) => room.phase === 'results');
-    await everyone[spyIndex]!.emitWithAck('game:guess', { guess });
+    await everyone[spyIndex]!.emitWithAck('game:action', { type: 'guess', guess });
     await results;
 
     // Everybody leaves: the room closes.

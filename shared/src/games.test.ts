@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gameRoomPath, GAMES, gameStatsPath, parseGamePath, SPY } from './games.js';
+import { gameRoomPath, GAMES, gameStatsPath, parseGamePath, SPY, gameById } from './games.js';
 
 describe('the addresses of the games', () => {
   it('stay as they are: links, QR codes and home screen icons lead there', () => {
@@ -27,5 +27,10 @@ describe('the addresses of the games', () => {
   it('are different, and so are the ids', () => {
     expect(new Set(GAMES.map((game) => game.path)).size).toBe(GAMES.length);
     expect(new Set(GAMES.map((game) => game.id)).size).toBe(GAMES.length);
+  });
+
+  it('are found by the id a room sends; an unknown one is not a game', () => {
+    for (const game of GAMES) expect(gameById(game.id)).toBe(game);
+    expect(gameById('chess')).toBeUndefined();
   });
 });

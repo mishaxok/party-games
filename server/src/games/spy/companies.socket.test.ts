@@ -1,12 +1,9 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { io as connect, type Socket } from 'socket.io-client';
 import type {
   EnterRoomResult,
   RoomSettings,
   RoomView,
-  SpyClientToServerEvents,
-  SpyServerToClientEvents,
 } from '@party/shared';
 import { createApp } from '../../app.js';
 import { createCompanyStore, type CompanyStore } from '../../companies/store.js';
@@ -14,8 +11,9 @@ import { openDatabase, type Database } from '../../db/database.js';
 import { createPackStore, type PackStore } from '../../packs/store.js';
 import type { StatsStore } from '../../stats/store.js';
 import { testCatalog } from './catalog.fixture.js';
+import { connectPhone, type SpyPhone } from './phone.fixture.js';
 
-type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;
+type Client = SpyPhone;
 
 describe('companies over Socket.IO', () => {
   let app: ReturnType<typeof createApp>;
@@ -31,7 +29,7 @@ describe('companies over Socket.IO', () => {
     packs = createPackStore(db, []);
     app = createApp({ db, companies, packs, spyCatalog: testCatalog, stats });
     await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
-    url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}/spy`;
+    url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}`;
   }
 
   /** A deploy: the server stops (every room in memory is gone), a new one starts on the same database. */
@@ -40,7 +38,7 @@ describe('companies over Socket.IO', () => {
     await app.io.close();
     app = createApp({ db, companies, packs, spyCatalog: testCatalog });
     await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
-    url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}/spy`;
+    url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}`;
   }
 
   afterEach(async () => {
@@ -49,7 +47,7 @@ describe('companies over Socket.IO', () => {
   });
 
   function newClient(): Client {
-    const client: Client = connect(url, { transports: ['websocket'], forceNew: true });
+    const client: Client = connectPhone(url);
     clients.push(client);
     return client;
   }
@@ -75,7 +73,7 @@ describe('companies over Socket.IO', () => {
   /** Alice creates a room, Bob joins, Alice pins it. */
   async function pinnedRoom() {
     const alice = newClient();
-    const { room } = entered(await alice.emitWithAck('room:create', { name: 'Alice' }));
+    const { room } = entered(await alice.emitWithAck('room:create', { name: 'Alice', game: 'spy' }));
     const bob = newClient();
     entered(await bob.emitWithAck('room:join', { code: room.code, name: 'Bob' }));
     const bobSees = stateWhere(bob, (r) => r.company !== null);
@@ -97,7 +95,7 @@ describe('companies over Socket.IO', () => {
   it('keeps the owner token the browser already has (the one of its packs)', async () => {
     await start();
     const alice = newClient();
-    entered(await alice.emitWithAck('room:create', { name: 'Alice' }));
+    entered(await alice.emitWithAck('room:create', { name: 'Alice', game: 'spy' }));
     const token = 'x'.repeat(43);
     expect(await alice.emitWithAck('room:pin', { name: 'Пятничные', ownerToken: token })).toEqual({
       ok: true,
@@ -113,7 +111,7 @@ describe('companies over Socket.IO', () => {
     await start();
     const alice = newClient();
     expect(await alice.emitWithAck('room:pin', { name: 'Пятничные' })).toEqual({ ok: false, error: 'NOT_IN_ROOM' });
-    entered(await alice.emitWithAck('room:create', { name: 'Alice' }));
+    entered(await alice.emitWithAck('room:create', { name: 'Alice', game: 'spy' }));
     expect(await alice.emitWithAck('room:pin', { name: '  ' })).toEqual({ ok: false, error: 'INVALID_COMPANY_NAME' });
   });
 
@@ -123,7 +121,7 @@ describe('companies over Socket.IO', () => {
     alice.emit('room:leave');
     bob.emit('room:leave');
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(app.spy.rooms()).toBe(0);
+    expect(app.rooms.rooms()).toBe(0);
 
     // Carol comes first: the room opens again with its name, and she is the host for now.
     const carol = newClient();
@@ -176,7 +174,7 @@ describe('companies over Socket.IO', () => {
   it('only the owner is told they own it', async () => {
     await start();
     const alice = newClient();
-    const { room } = entered(await alice.emitWithAck('room:create', { name: 'Alice' }));
+    const { room } = entered(await alice.emitWithAck('room:create', { name: 'Alice', game: 'spy' }));
     const bob = newClient();
     entered(await bob.emitWithAck('room:join', { code: room.code, name: 'Bob' }));
     const aliceSees = stateWhere(alice, (r) => r.company !== null);
@@ -196,7 +194,7 @@ describe('companies over Socket.IO', () => {
       saveSettings: () => {},
     });
     for (let i = 0; i < 5; i++) {
-      const { room } = entered(await newClient().emitWithAck('room:create', { name: 'Alice' }));
+      const { room } = entered(await newClient().emitWithAck('room:create', { name: 'Alice', game: 'spy' }));
       expect(room.code).toMatch(/^Z/);
       expect(room.company).toBeNull();
     }
@@ -212,7 +210,7 @@ describe('companies over Socket.IO', () => {
     entered(await newClient().emitWithAck('room:join', { code, name: 'Carol' }));
     expect(await alice.emitWithAck('game:start')).toEqual({ ok: true });
     const results = stateWhere(alice, (room) => room.phase === 'results');
-    expect(await alice.emitWithAck('game:end')).toEqual({ ok: true });
+    expect(await alice.emitWithAck('game:action', { type: 'end' })).toEqual({ ok: true });
     expect((await results).result?.winner).toBe('spy');
 
     const text = app.metrics.render({ rooms: 0, playersOnline: 0, roundsInProgress: 0 });
@@ -224,7 +222,7 @@ describe('companies over Socket.IO', () => {
     /** Everyone leaves; the room is gone from memory, only the company is left. */
     async function everyoneLeaves(...clients: Client[]) {
       for (const client of clients) client.emit('room:leave');
-      await expect.poll(() => app.spy.rooms()).toBe(0);
+      await expect.poll(() => app.rooms.rooms()).toBe(0);
     }
 
     const ownPack = (title: string) => ({
@@ -254,7 +252,7 @@ describe('companies over Socket.IO', () => {
     it('settings chosen before pinning are kept too', async () => {
       await start();
       const alice = newClient();
-      const { room } = entered(await alice.emitWithAck('room:create', { name: 'Alice' }));
+      const { room } = entered(await alice.emitWithAck('room:create', { name: 'Alice', game: 'spy' }));
       await alice.emitWithAck('room:updateSettings', { roundMinutes: 10 });
       expect((await alice.emitWithAck('room:pin', { name: 'Пятничные' })).ok).toBe(true);
       await everyoneLeaves(alice);
@@ -329,7 +327,7 @@ describe('companies over Socket.IO', () => {
     /** Alice creates and pins a room, Bob joins; both keep their sessions. */
     async function companyBeforeRestart() {
       const alice = newClient();
-      const aliceIn = await alice.emitWithAck('room:create', { name: 'Alice' });
+      const aliceIn = await alice.emitWithAck('room:create', { name: 'Alice', game: 'spy' });
       const code = entered(aliceIn).room.code;
       const bobIn = await newClient().emitWithAck('room:join', { code, name: 'Bob' });
       const pinned = await alice.emitWithAck('room:pin', { name: 'Пятничные' });
@@ -342,7 +340,7 @@ describe('companies over Socket.IO', () => {
       await start();
       const before = await companyBeforeRestart();
       await restart();
-      expect(app.spy.rooms()).toBe(0);
+      expect(app.rooms.rooms()).toBe(0);
 
       // Bob's phone reconnects first: the room opens again, with its settings, and Bob is the host for now.
       const bob = newClient();
@@ -371,7 +369,7 @@ describe('companies over Socket.IO', () => {
     it('an ordinary room is over, and an old session without a name cannot come back by it', async () => {
       await start();
       const before = await companyBeforeRestart();
-      const plain = await newClient().emitWithAck('room:create', { name: 'Carol' });
+      const plain = await newClient().emitWithAck('room:create', { name: 'Carol', game: 'spy' });
       await restart();
 
       expect(await newClient().emitWithAck('room:resume', savedOf(plain, 'Carol'))).toEqual({
@@ -380,7 +378,7 @@ describe('companies over Socket.IO', () => {
       });
       const { name: _, ...withoutName } = before.bob;
       expect(await newClient().emitWithAck('room:resume', withoutName)).toEqual({ ok: false, error: 'ROOM_NOT_FOUND' });
-      expect(app.spy.rooms()).toBe(0);
+      expect(app.rooms.rooms()).toBe(0);
     });
 
     it('the name is taken by now: the phone is told so', async () => {

@@ -52,7 +52,7 @@ const builtinPacks = loadBuiltinPacks(`${CONTENT_DIR}/packs`);
 const packs = createPackStore(db, builtinPacks.map((pack) => pack.ru));
 log.info({ builtIn: builtinPacks.length }, 'packs ready');
 
-const { httpServer, io, spy, metrics } = createApp({
+const { httpServer, io, rooms, metrics } = createApp({
   db,
   packs,
   spyCatalog: spyCatalog(builtinPacks),
@@ -65,7 +65,7 @@ httpServer.listen(PORT, () => {
   log.info({ port: PORT }, 'server listening (all interfaces)');
 });
 
-const internalServer = createInternalServer(spy, metrics);
+const internalServer = createInternalServer(rooms, metrics);
 internalServer.listen(INTERNAL_PORT, () => {
   log.info({ port: INTERNAL_PORT }, 'internal status and metrics listening');
 });
@@ -77,9 +77,9 @@ const SHUTDOWN_NOTICE_MS = Number(process.env.SHUTDOWN_NOTICE_MS ?? 2000);
 // give the message a moment to arrive, then close everything and exit.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
-    const online = spy.playersOnline();
-    log.info({ signal, playersOnline: online, rooms: spy.rooms() }, 'shutting down');
-    spy.announceRestart();
+    const online = rooms.playersOnline();
+    log.info({ signal, playersOnline: online, rooms: rooms.rooms() }, 'shutting down');
+    rooms.announceRestart();
     internalServer.close();
     // Nobody to warn (e.g. `npm run dev` reloading): don't wait.
     setTimeout(

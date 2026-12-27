@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { Server } from 'socket.io';
 import { GAMES } from '@party/shared';
 import { createCompanyStore, type CompanyStore } from './companies/store.js';
-import { registerGame } from './core/socket.js';
+import { registerRooms } from './core/socket.js';
 import { isDatabaseOk, type Database } from './db/database.js';
 import { addressOf, createGuard, type Guard, type Limits } from './guard.js';
 import { silentLogger, type Logger } from './logger.js';
@@ -12,7 +12,6 @@ import { createPackStore, type PackStore } from './packs/store.js';
 import { setSecurityHeaders } from './securityHeaders.js';
 import { itemTranslator, type SpyCatalog } from './games/spy/content.js';
 import { spyGame } from './games/spy/definition.js';
-import { spyMoves } from './games/spy/socket.js';
 import { createStatsApi, type StatsApi } from './stats/http.js';
 import { createStatsQueries } from './stats/queries.js';
 import { createStatsStore, type StatsStore } from './stats/store.js';
@@ -104,7 +103,7 @@ export function createApp(options: AppOptions) {
     });
   });
 
-  // One Socket.IO server for the whole platform; every game gets its own namespace.
+  // One Socket.IO server for the whole platform; all games play in one namespace.
   const io = new Server(httpServer, {
     // The longest real message is a room's settings, about 2 KB; the default would be 1 MB.
     maxHttpBufferSize: 32 * 1024,
@@ -116,8 +115,8 @@ export function createApp(options: AppOptions) {
     guard.connected(address);
     connection.once('close', () => guard.disconnected(address));
   });
-  const spyDefinition = spyGame(options.spyCatalog, { stats: options.stats ?? createStatsStore(options.db), metrics });
-  const spy = registerGame(io, spyDefinition, spyMoves, companies, {
+  const spy = spyGame(options.spyCatalog, { stats: options.stats ?? createStatsStore(options.db), metrics });
+  const rooms = registerRooms(io, [spy], spy.info.id, companies, {
     reconnectGraceMs: options.reconnectGraceMs,
     log,
     packs,
@@ -125,6 +124,6 @@ export function createApp(options: AppOptions) {
     guard,
   });
 
-  // `spy` and `metrics`: numbers for the internal port (internal.ts).
-  return { httpServer, io, spy, metrics };
+  // `rooms` and `metrics`: numbers for the internal port (internal.ts).
+  return { httpServer, io, rooms, metrics };
 }

@@ -7,7 +7,7 @@
 - TypeScript strict везде.
 - Node.js 26 LTS (через nvm, версия в .nvmrc).
 - server: Node.js + Socket.IO; он же отдаёт собранный фронтенд (web/dist). Порт 3000.
-  Один Socket.IO-сервер на платформу, у каждой игры свой namespace (у «Шпиона» — /spy).
+  Один Socket.IO-сервер на платформу и один namespace на все игры — `/rooms`: комнату определяет только код.
   `GET /health` — для healthcheck Docker и Uptime Kuma: `{"ok","db"}`, 503 если база не отвечает.
   Внутренний порт 9300 (`INTERNAL_PORT`, server/src/internal.ts, не публикуется через Cloudflare):
   `GET /status` → `{"rooms","roundsInProgress","playersOnline"}` для скриптов деплоя, `GET /metrics` — для
@@ -17,7 +17,7 @@
   Пишем старт/остановку, комнаты и раунды (код комнаты, числа, исход), ошибки. Никогда — имена, токены,
   локации, догадки, тексты игроков: logger.test.ts проводит раунд и проверяет это; ключи `name`, `token`,
   `sessionToken`, `ownerToken`, `text`, `question`, `answer` и др. ещё и скрываются (`[hidden]`).
-  Логгер передаётся в createApp/registerGame (`log`), в тестах по умолчанию молчит. console.* в server не используем.
+  Логгер передаётся в createApp/registerRooms (`log`), в тестах по умолчанию молчит. console.* в server не используем.
 - web: Vite + React, mobile-first (играют с телефонов).
 - Телефон: в комнате экран не гаснет (Screen Wake Lock), есть манифест для «На экран Домой».
 - «Как играть»: 5 карточек правил (web/src/spy/rules.ts `spyRules(mode, difficulty, online)`, экран HowToPlay.tsx):
@@ -81,8 +81,11 @@
   (`entryOf`: во время партии входа нет), убирает ушедшего и спрашивает игру, что дальше (`leaveRoom`), собирает копию для
   телефона (`viewOf`). «Шпион» — games/spy/definition.ts; правила — game.ts и settings.ts, состояние — state.ts, что видно
   игроку — view.ts. Тесты правил ходят через модуль (room.fixture.ts), как сокет.
-- Соединения, рассылка и таймер — server/src/core/socket.ts (`registerGame`), общие для всех игр. События самой игры — таблица
-  «событие → ход» (games/spy/socket.ts). Статистика, логи и метрики раундов — `onChange` игры (games/spy/journal.ts).
+- Соединения, рассылка и таймер — server/src/core/socket.ts (`registerRooms`), общие для всех игр. Статистика, логи и метрики раундов — `onChange` игры (games/spy/journal.ts).
+  - Протокол: ход в любой игре — `game:action { type, … }`, разбирает его `parseMove` игры (у «Шпиона» — games/spy/moves.ts);
+    не ход — `INVALID_ACTION`. `room:create` получает id игры (`UNKNOWN_GAME`, если такой нет). Состояние — общее сверху, игра с её
+    `id` в `room.game`; экраны «Шпиона» читают его развёрнутым (`spyRoom` в shared/src/spy.ts, до задачи 8).
+  - Комнаты компаний открываются одной игрой («Шпион»): база хранит настройки одной игры (до задачи 29).
   - Таймер: после каждого изменения ядро берёт `deadline` игры, на комнату — один таймер. На один дедлайн приходит один `timeout`;
     сменился или исчез — старый таймер отменяется. У «Шпиона» дедлайна нет.
   - Связь: игра получает `playerOffline`, `playerReturned`, `playerLeft`, а в `GameContext` — `offlineSince` каждого игрока.
@@ -266,17 +269,17 @@
   У локаций и слов `category` = `## категория` или название пака. Раунд хранит всё (`category`, `choices` —
   все локации/слова выбранных наборов по алфавиту), а `cardFor` кладёт в карточку шпиона только разрешённое
   (`category`/`choices` или `null`). Есть список — догадка только из него; нет — шпион вписывает ответ
-  (`game:guess { guess }`, ≤ `MAX_GUESS_LENGTH` = 60), сравнение через `textKey` (регистр, пробелы, ё/е).
+  (`game:action { type: 'guess', guess }`, ≤ `MAX_GUESS_LENGTH` = 60), сравнение через `textKey` (регистр, пробелы, ё/е).
   Попытка одна. Текст «что видит шпион» для лобби и правил — `spyHintText` (web/src/spy/rules.ts).
 - «Чей ход» (всегда включён): в раунде `askerId` (кто спрашивает), `askedById` (кто спросил его) и `turns`
   [{ askerId, targetId, at }] — для статистики (этап 7; клиентам уходит только `turnCount`). Первым спрашивает
-  `firstAskerId`. Спрашивающий шлёт `game:ask { targetId }` (`passTurn` в game.ts): только он
+  `firstAskerId`. Спрашивающий шлёт `game:action { type: 'ask', targetId }` (`passTurn` в game.ts): только он
   (`NOT_YOUR_TURN`), не себе и не сразу в ответ (`INVALID_TARGET`). Ушёл спрашивающий — ход у следующего по
   списку; ушёл тот, кто спросил, — запрет снимается. Экран — web/src/spy/TurnPanel.tsx, E2E — e2e/turns.spec.ts.
 - «Онлайн» (`settings.online`, по умолчанию false; в лобби — «Как играем: Вживую / Онлайн»). Спрашивающий шлёт
-  `game:question { targetId, text }` (правила хода те же, что у `game:ask`; пока нет ответа — `AWAITING_ANSWER`),
-  спрошенный — `game:answer { text }` (иначе `NOT_ASKED`); с ответом ход переходит к нему и пишется в `turns`.
-  `game:ask` в онлайне и вопросы вживую → `NOT_IN_THIS_MODE`. Текст: 1…`MAX_MESSAGE_LENGTH` = 200 символов в одну
+  ход `question { targetId, text }` (правила хода те же, что у `ask`; пока нет ответа — `AWAITING_ANSWER`),
+  спрошенный — `answer { text }` (иначе `NOT_ASKED`); с ответом ход переходит к нему и пишется в `turns`.
+  `ask` в онлайне и вопросы вживую → `NOT_IN_THIS_MODE`. Текст: 1…`MAX_MESSAGE_LENGTH` = 200 символов в одну
   строку (`cleanMessage`), не чаще раза в `MESSAGE_INTERVAL_MS` = 2 с от игрока (`TOO_FAST`), ≤ `MAX_FEED_ENTRIES`
   = 300 вопросов за раунд. Лента `round.feed` (кто, кого, вопрос, ответ; имена скопированы) уходит всем в
   `RoundInfo.feed` и `waitingForId`; живёт только в раунде — не в итогах, базе и логах (logger.test.ts проводит

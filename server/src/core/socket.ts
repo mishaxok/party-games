@@ -1,4 +1,4 @@
-// Socket.IO for a game: turns events into calls of the pure functions (rooms.ts, game.ts), keeps
+// Socket.IO for the rooms of every game: turns events into calls of the pure functions (rooms.ts, game.ts), keeps
 // the rooms in memory, sends everybody their own copy and minds the time.
 //
 // A player is not the same thing as a connection. A phone that gets locked
@@ -9,10 +9,11 @@ import { randomUUID } from 'node:crypto';
 import type { Namespace, Server, Socket } from 'socket.io';
 import {
   RECONNECT_GRACE_MS,
+  ROOMS_NAMESPACE,
   type EnterResult,
   type RoomClientToServerEvents,
   type RoomServerToClientEvents,
-  type RoomViewBase,
+  type RoomViewOf,
 } from '@party/shared';
 import type { CompanyStore } from '../companies/store.js';
 import { addressOf, type Guard } from '../guard.js';
@@ -32,7 +33,7 @@ import {
   startGame,
   tellGame,
   viewOf,
-  type GameDefinition,
+  type AnyGame,
 } from './game.js';
 import {
   addPlayer,
@@ -47,7 +48,7 @@ import {
   setConnected,
   setLang,
   unpinRoom,
-  type AnyGameSlot,
+  type GameSlot,
   type Room,
 } from './rooms.js';
 
@@ -58,15 +59,17 @@ interface SocketData {
 }
 
 // What exactly a game sends is checked where the game is defined (GameDefinition); here any will do.
-type Events = RoomClientToServerEvents<RoomViewBase, object, object, string>;
-type GameNamespace = Namespace<Events, RoomServerToClientEvents<RoomViewBase>, object, SocketData>;
-type GameSocket = Socket<Events, RoomServerToClientEvents<RoomViewBase>, object, SocketData>;
-type EnterRoomResult = EnterResult<RoomViewBase, object>;
+type AnyRoomView = RoomViewOf<{ id: string }>;
+type Events = RoomClientToServerEvents<AnyRoomView, object, object, unknown, string>;
+type RoomsNamespace = Namespace<Events, RoomServerToClientEvents<AnyRoomView>, object, SocketData>;
+type PlayerSocket = Socket<Events, RoomServerToClientEvents<AnyRoomView>, object, SocketData>;
+type EnterRoomResult = EnterResult<AnyRoomView, object>;
 
-/** A game's own events: what the phone sent (anything) becomes a move. */
-export type MoveEvents<Move> = Record<string, (payload: Record<string, unknown>) => Move>;
+// Every game has its own slot, and only the game itself looks into it.
+// (A room and its game always come from the same place: gameIn.)
+type GameRoom = Room<GameSlot<any, any, any>>;
 
-export interface GameServerOptions {
+export interface RoomServerOptions {
   /** Override for tests; defaults to RECONNECT_GRACE_MS. */
   reconnectGraceMs?: number;
   /** Room events (codes and counts only, never names). Silent by default. */
@@ -99,7 +102,7 @@ export interface RoomStats {
   playersOnline: () => number;
 }
 
-export interface GameServer extends RoomStats {
+export interface RoomServer extends RoomStats {
   /** Tells every connected phone that the server is about to stop (SIGTERM, a deploy). */
   announceRestart: () => void;
 }
@@ -107,25 +110,34 @@ export interface GameServer extends RoomStats {
 /** setTimeout can't wait longer (about 24 days). */
 const LONGEST_WAIT_MS = 2 ** 31 - 1;
 
-export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends string, Catalog extends object>(
+export function registerRooms(
   io: Server,
-  game: GameDefinition<Slot, Move, MoveError, Catalog, object, object>,
-  moveEvents: MoveEvents<Move>,
+  games: readonly AnyGame[],
+  /** The game of the companies' rooms: the database keeps the settings of one game (its id). */
+  companyGameId: string,
   /** Pinned rooms (room:pin); their codes are never given to new rooms. */
   companies: CompanyStore,
-  options: GameServerOptions = {},
-): GameServer {
-  type GameRoom = Room<Slot>;
-  const nsp = io.of(game.info.path) as unknown as GameNamespace;
+  options: RoomServerOptions = {},
+): RoomServer {
+  const byId = new Map(games.map((game) => [game.info.id, game]));
+  const found = byId.get(companyGameId);
+  if (!found) throw new Error(`No game "${companyGameId}"`);
+  const companyGame: AnyGame = found;
+  const nsp = io.of(ROOMS_NAMESPACE) as unknown as RoomsNamespace;
   const graceMs = options.reconnectGraceMs ?? RECONNECT_GRACE_MS;
-  const log = (options.log ?? silentLogger).child({ game: game.info.id });
+  const log = options.log ?? silentLogger;
+  const logs = new Map(games.map((game) => [game.info.id, log.child({ game: game.info.id })]));
   const guard = options.guard;
-  const view = (room: GameRoom, playerId: string) => viewOf(game, room, playerId, Date.now());
   const rooms = new Map<string, GameRoom>();
+  /** room code -> the game it plays. */
+  const roomGames = new Map<string, AnyGame>();
+  const gameIn = (code: string) => roomGames.get(code)!;
+  const logOf = (code: string) => logs.get(gameIn(code).info.id)!;
+  const view = (room: GameRoom, playerId: string) => viewOf(gameIn(room.code), room, playerId, Date.now());
   /** room code -> the deadline its game waits for (or has already been told about). */
   const clocks = new Map<string, { deadline: number; timer?: ReturnType<typeof setTimeout> }>();
   /** player id -> the connection that currently plays for them. */
-  const activeSocket = new Map<string, GameSocket>();
+  const activeSocket = new Map<string, PlayerSocket>();
   /** player id -> pending removal of a player who went offline. */
   const dropTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /** Players offline for longer than that, whose places the game still keeps (keepsPlaces). */
@@ -142,9 +154,16 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
     }
   }
 
+  /** A new room, or a company's room that opens again. */
+  function open(game: AnyGame, room: GameRoom): void {
+    roomGames.set(room.code, game);
+    save(room);
+  }
+
   function save(room: GameRoom): void {
     const before = rooms.get(room.code);
-    if (before) game.onChange?.(momentOf(before), momentOf(room), { log, now: Date.now() });
+    const log = logOf(room.code);
+    if (before) gameIn(room.code).onChange?.(momentOf(before), momentOf(room), { log, now: Date.now() });
     else log.info({ room: room.code, company: room.company !== null }, 'room created');
     rememberSettings(before, room);
     rooms.set(room.code, room);
@@ -157,12 +176,13 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
     rooms.delete(code);
     clearTimeout(clocks.get(code)?.timer);
     clocks.delete(code);
-    log.info({ room: code }, 'room closed');
+    logOf(code).info({ room: code }, 'room closed');
+    roomGames.delete(code);
   }
 
   /** Sets the room's one timer to the game's deadline, if it has changed. */
   function watchDeadline(room: GameRoom): void {
-    const deadline = game.deadline(room.game, contextOf(room, Date.now()));
+    const deadline = gameIn(room.code).deadline(room.game, contextOf(room, Date.now()));
     const clock = clocks.get(room.code);
     if (clock?.deadline === deadline) return; // already waiting for it, or the game has been told
     clearTimeout(clock?.timer);
@@ -175,6 +195,7 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
     const timer = setTimeout(() => {
       const room = rooms.get(code);
       if (!room) return;
+      const game = gameIn(code);
       const now = Date.now();
       if (now < deadline) return waitFor(code, deadline); // a timer may be a little early
       if (game.deadline(room.game, contextOf(room, now)) !== deadline) return watchDeadline(room);
@@ -196,7 +217,7 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
       companies.saveSettings(after.code, after.game.settings as object);
     } catch (error) {
       // The game goes on: the room just opens with older settings next time.
-      log.error({ err: error, room: after.code }, 'settings not saved');
+      logOf(after.code).error({ err: error, room: after.code }, 'settings not saved');
       options.metrics?.error('settings_not_saved');
     }
   }
@@ -208,7 +229,7 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
   }
 
   /** Makes `socket` the one connection that plays for `playerId`. */
-  function attach(socket: GameSocket, roomCode: string, playerId: string): void {
+  function attach(socket: PlayerSocket, roomCode: string, playerId: string): void {
     const previous = activeSocket.get(playerId);
     if (previous && previous !== socket) {
       // Same player, newer connection (another tab, or a half-dead one after a phone lock).
@@ -223,7 +244,7 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
   }
 
   /** Forgets the socket's player, if the socket still plays for them. Returns who it was. */
-  function detach(socket: GameSocket): { roomCode: string; playerId: string } | null {
+  function detach(socket: PlayerSocket): { roomCode: string; playerId: string } | null {
     const { roomCode, playerId } = socket.data;
     socket.data = {};
     if (!roomCode || !playerId) return null;
@@ -239,7 +260,7 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
     activeSocket.delete(playerId);
     const room = rooms.get(roomCode);
     if (!room) return;
-    const next = leaveRoom(game, room, playerId, Date.now());
+    const next = leaveRoom(gameIn(roomCode), room, playerId, Date.now());
     if (next) save(next);
     else closeRoom(roomCode);
   }
@@ -252,6 +273,7 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
     const room = rooms.get(roomCode);
     const gone = room?.players.find((p) => overdue.has(p.id));
     if (!room || !gone) return;
+    const game = gameIn(roomCode);
     const kept =
       game.keepsPlaces?.(room.game) && phaseOf(game, room) === 'playing' && room.players.some((p) => !overdue.has(p.id));
     if (kept) return;
@@ -260,7 +282,7 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
   }
 
   /** The socket leaves its room on purpose (button, or entering another room). */
-  function leave(socket: GameSocket): void {
+  function leave(socket: PlayerSocket): void {
     const left = detach(socket);
     if (left) removeFromRoom(left.roomCode, left.playerId);
   }
@@ -272,7 +294,7 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
       playerId,
       sessionToken: player.token,
       room: view(room, playerId),
-      ...game.catalog(player.lang),
+      catalog: gameIn(room.code).catalog(player.lang),
     };
   }
 
@@ -283,7 +305,7 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
    * The name and code are already checked; the language and the owner token are whatever the client sent.
    */
   function enterRoom(
-    socket: GameSocket,
+    socket: PlayerSocket,
     code: string,
     name: string,
     { lang, ownerToken }: { lang?: unknown; ownerToken?: unknown },
@@ -298,16 +320,16 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
       const opened = createRoom(
         code,
         player,
-        game.restoreSlot(company.settings, ownerPacks),
+        companyGame.restoreSlot(company.settings, ownerPacks),
         { name: company.name, ownerTokenHash: company.ownerTokenHash },
         isOwner(company, ownerToken),
       );
       attach(socket, code, player.id);
-      save(opened);
+      open(companyGame, opened);
       return entered(opened, player.id);
     }
 
-    const result = addPlayer(room, player, entryOf(game, room), isOwner(room.company, ownerToken));
+    const result = addPlayer(room, player, entryOf(gameIn(code), room), isOwner(room.company, ownerToken));
     if (!result.ok) return result;
     attach(socket, code, player.id);
     save(result.room);
@@ -316,14 +338,14 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
 
   /** Runs a room change for the sender; on success stores it and tells everyone. */
   function applyToRoom<E extends string>(
-    socket: GameSocket,
-    change: (room: GameRoom, playerId: string) => { ok: true; room: GameRoom } | { ok: false; error: E },
+    socket: PlayerSocket,
+    change: (room: GameRoom, playerId: string, game: AnyGame) => { ok: true; room: GameRoom } | { ok: false; error: E },
   ): { ok: true } | { ok: false; error: E | 'NOT_IN_ROOM' } {
     const { roomCode, playerId } = socket.data;
     const room = roomCode ? rooms.get(roomCode) : undefined;
     if (!room || !playerId) return { ok: false, error: 'NOT_IN_ROOM' };
 
-    const result = change(room, playerId);
+    const result = change(room, playerId, gameIn(room.code));
     if (!result.ok) return result;
     save(result.room);
     return { ok: true };
@@ -348,6 +370,8 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
       if (typeof ack !== 'function') return;
       const name = normalizeName(asString(payload?.name));
       if (!name) return ack({ ok: false, error: 'INVALID_NAME' });
+      const game = byId.get(asString(payload?.game));
+      if (!game) return ack({ ok: false, error: 'UNKNOWN_GAME' });
 
       if (guard && !guard.mayCreateRoom(address)) return ack({ ok: false, error: 'TOO_MANY_TRIES' });
       if (guard && rooms.size >= guard.limits.rooms) return ack({ ok: false, error: 'SERVER_FULL' });
@@ -358,7 +382,7 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
       const code = generateRoomCode((c) => rooms.has(c) || companies.get(c) !== undefined);
       const room = createRoom(code, host, game.newSlot());
       attach(socket, code, host.id);
-      save(room);
+      open(game, room);
       ack(entered(room, host.id));
     });
 
@@ -388,7 +412,7 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
         const name = normalizeName(asString(payload?.name));
         if (name && isValidRoomCode(code) && companies.get(code)) {
           const result = enterRoom(socket, code, name, payload);
-          if (result.ok) log.info({ room: code }, 'came back into a company room as a new player');
+          if (result.ok) logOf(code).info({ room: code }, 'came back into a company room as a new player');
           return ack(result);
         }
         guard?.wrongCode(address);
@@ -400,7 +424,7 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
       const here = setLang(setConnected(room, player.id, true, Date.now()), player.id, parseLang(payload?.lang));
       // Not when a second tab takes over from the first: the player was here all along.
       const wasOffline = player.offlineSince !== null;
-      const next = wasOffline ? tellGame(game, here, { type: 'playerReturned', playerId: player.id }, Date.now()) : here;
+      const next = wasOffline ? tellGame(gameIn(code), here, { type: 'playerReturned', playerId: player.id }, Date.now()) : here;
       save(next);
       ack(entered(next, player.id));
     });
@@ -409,12 +433,16 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
       if (typeof ack !== 'function') return;
       const lang = parseLang(payload?.lang);
       const result = applyToRoom(socket, (room, playerId) => ({ ok: true, room: setLang(room, playerId, lang) }));
-      ack(result.ok ? { ok: true, ...game.catalog(lang) } : { ok: false, error: 'NOT_IN_ROOM' });
+      ack(result.ok ? { ok: true, catalog: gameIn(socket.data.roomCode!).catalog(lang) } : { ok: false, error: 'NOT_IN_ROOM' });
     });
 
     socket.on('room:updateSettings', (patch, ack) => {
       if (typeof ack !== 'function') return;
-      ack(applyToRoom(socket, (room, playerId) => asHost(room, playerId, () => game.changeSettings(room.game, patch, contextOf(room, Date.now())))));
+      ack(
+        applyToRoom(socket, (room, playerId, game) =>
+          asHost(room, playerId, () => game.changeSettings(room.game, patch, contextOf(room, Date.now()))),
+        ),
+      );
     });
 
     socket.on('room:addPack', (payload, ack) => {
@@ -423,10 +451,15 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
       const ownerToken = asString(payload?.ownerToken);
       // Only the owner's token finds the pack: knowing its id is not enough.
       const pack = ownerToken ? options.packs?.listOwned(ownerToken).find((p) => p.id === packId) : undefined;
-      const addPack = game.addPack?.bind(game);
-      if (!pack || !addPack) return ack({ ok: false, error: 'PACK_NOT_FOUND' });
-      const result = applyToRoom(socket, (room, playerId) => asHost(room, playerId, () => addPack(room.game, pack, contextOf(room, Date.now()))));
-      if (result.ok) log.info({ room: socket.data.roomCode, type: pack.type, items: pack.items.length }, 'pack added to room');
+      if (!pack) return ack({ ok: false, error: 'PACK_NOT_FOUND' });
+      const result = applyToRoom(socket, (room, playerId, game) =>
+        asHost(
+          room,
+          playerId,
+          () => game.addPack?.(room.game, pack, contextOf(room, Date.now())) ?? { ok: false, error: 'PACK_NOT_FOUND' as const },
+        ),
+      );
+      if (result.ok) logOf(socket.data.roomCode!).info({ room: socket.data.roomCode, type: pack.type, items: pack.items.length }, 'pack added to room');
       ack(result);
     });
 
@@ -444,7 +477,7 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
       const stored = companies.create(ownerToken, room.code, company.name);
       // CODE_TAKEN can't happen (new rooms never get a company's code), but don't pin twice.
       if (!stored.ok) return ack({ ok: false, error: stored.error === 'CODE_TAKEN' ? 'ALREADY_PINNED' : stored.error });
-      log.info({ room: room.code }, 'room pinned as a company');
+      logOf(room.code).info({ room: room.code }, 'room pinned as a company');
       save(pinned.room);
       ack({ ok: true, ownerToken });
     });
@@ -458,26 +491,27 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
       const unpinned = unpinRoom(room, playerId);
       if (!unpinned.ok) return ack(unpinned);
       companies.remove(room.code, room.company!.ownerTokenHash);
-      log.info({ room: room.code }, 'company deleted');
+      logOf(room.code).info({ room: room.code }, 'company deleted');
       save(unpinned.room);
       ack({ ok: true });
     });
 
     socket.on('game:start', (ack) => {
       if (typeof ack !== 'function') return;
-      ack(applyToRoom(socket, (room, playerId) => startGame(game, room, playerId, Date.now())));
+      ack(applyToRoom(socket, (room, playerId, game) => startGame(game, room, playerId, Date.now())));
     });
 
-    for (const [event, toMove] of Object.entries(moveEvents)) {
-      // Some events come with a payload, some only with the function to answer.
-      (socket as unknown as Socket).on(event, (...args: unknown[]) => {
-        const ack = args.at(-1);
-        if (typeof ack !== 'function') return;
-        const payload = args.length > 1 && typeof args[0] === 'object' && args[0] !== null ? args[0] : {};
-        const move = toMove(payload as Record<string, unknown>);
-        ack(applyToRoom(socket, (room, playerId) => play(game, room, playerId, move, Date.now())));
-      });
-    }
+    socket.on('game:action', (action, ack) => {
+      if (typeof ack !== 'function') return;
+      const data = typeof action === 'object' && action !== null ? (action as Record<string, unknown>) : {};
+      ack(
+        applyToRoom(socket, (room, playerId, game) => {
+          const move = game.parseMove(data);
+          if (move === null) return { ok: false, error: 'INVALID_ACTION' };
+          return play(game, room, playerId, move, Date.now());
+        }),
+      );
+    });
 
     socket.on('clock:sync', (ack) => {
       if (typeof ack === 'function') ack(Date.now());
@@ -492,7 +526,8 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
       const room = rooms.get(lost.roomCode);
       if (!room) return;
       const { playerId } = lost;
-      save(tellGame(game, setConnected(room, playerId, false, Date.now()), { type: 'playerOffline', playerId }, Date.now()));
+      const offline = setConnected(room, playerId, false, Date.now());
+      save(tellGame(gameIn(room.code), offline, { type: 'playerOffline', playerId }, Date.now()));
       const timer = setTimeout(() => {
         overdue.add(playerId);
         dropOverdue(lost.roomCode);
@@ -505,7 +540,7 @@ export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends s
   return {
     announceRestart: () => void nsp.emit('server:restarting'),
     rooms: () => rooms.size,
-    roundsInProgress: () => [...rooms.values()].filter((r) => phaseOf(game, r) === 'playing').length,
+    roundsInProgress: () => [...rooms.values()].filter((r) => phaseOf(gameIn(r.code), r) === 'playing').length,
     playersOnline: () =>
       [...rooms.values()].reduce((sum, r) => sum + r.players.filter((p) => p.offlineSince === null).length, 0),
   };
