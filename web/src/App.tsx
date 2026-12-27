@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { GAMES, parseGamePath } from '@party/shared';
 import { useT } from './i18n';
 import { SettingsButton } from './settings/SettingsButton';
 import { SpyApp } from './spy/SpyApp';
@@ -38,18 +39,18 @@ function Page({ path }: { path: string }) {
       </Suspense>
     );
   }
-  const stats = /^\/spy\/([^/]+)\/stats\/?$/.exec(path);
-  if (stats) {
+  const route = parseGamePath(path);
+  if (!route) {
+    window.location.replace(GAMES[0].path);
+    return null;
+  }
+  const code = decodeURIComponent(route.code);
+  if (route.stats) {
     return (
       <Suspense fallback={<Loading />}>
-        <StatsPage code={decodeURIComponent(stats[1]!).toUpperCase()} />
+        <StatsPage code={code.toUpperCase()} />
       </Suspense>
     );
   }
-  const match = /^\/spy(?:\/([^/]+))?\/?$/.exec(path);
-  if (!match) {
-    window.location.replace('/spy');
-    return null;
-  }
-  return <SpyApp codeFromUrl={match[1] ? decodeURIComponent(match[1]) : ''} />;
+  return <SpyApp codeFromUrl={code} />;
 }

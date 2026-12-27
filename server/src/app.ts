@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { Server } from 'socket.io';
+import { GAMES } from '@party/shared';
 import { createCompanyStore, type CompanyStore } from './companies/store.js';
 import { isDatabaseOk, type Database } from './db/database.js';
 import { addressOf, createGuard, type Guard, type Limits } from './guard.js';
@@ -70,7 +71,7 @@ async function handleHttp(
 
   // Only one game so far: the site root leads straight to it.
   if (req.url === '/') {
-    res.writeHead(302, { Location: '/spy' });
+    res.writeHead(302, { Location: GAMES[0].path });
     res.end();
     return;
   }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PACK_LIMITS, type Pack } from '@party/shared';
+import { GAMES, PACK_LIMITS, type Pack } from '@party/shared';
 import { AddByCode } from './AddByCode';
 import { deletePack, listPacks, PackRequestError } from './api';
 import { PackEditor } from './PackEditor';
@@ -60,7 +60,7 @@ export function PacksApp() {
 
   return (
     <main className="app">
-      <a className="back-link" href="/spy">
+      <a className="back-link" href={GAMES[0].path}>
         {t.toGame}
       </a>
       <h1>{t.title}</h1>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  SPY,
   spyRoomPath,
   type EnterRoomResult,
   type LocationSetInfo,
@@ -168,7 +169,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
   // Keep the address bar in sync, so the lobby URL is the invite link.
   useEffect(() => {
     if (resumingCode) return;
-    const path = session ? spyRoomPath(session.room.code) : '/spy';
+    const path = session ? spyRoomPath(session.room.code) : SPY.path;
     if (window.location.pathname !== path) window.history.replaceState(null, '', path);
   }, [session, resumingCode]);
 
