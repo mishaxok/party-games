@@ -13,8 +13,8 @@ import {
   type SpyMode,
   spyHint,
 } from '@party/shared';
-import { commonView, type Entry, type GameSlot, type Room } from '../core/rooms.js';
-import { textIn, type LocalText } from '../localText.js';
+import { commonView, type Entry, type GameSlot, type Room } from '../../core/rooms.js';
+import { textIn, type LocalText } from '../../localText.js';
 import { toLocationSetInfo, toWordSetInfo, type LocationSet, type SpyCatalog, type WordSet } from './content.js';
 
 /** One question: who asked whom, and when (server time, ms). Kept for the statistics (stage 7). */

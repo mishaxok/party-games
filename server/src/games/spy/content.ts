@@ -2,7 +2,7 @@
 // sets, word packs become word sets.
 // The built-in ones are translated (LocalText), players' own packs stay as they are written.
 import type { LocationSetInfo, Pack, PackGroup, PackLang, SpyMode, WordSetInfo } from '@party/shared';
-import { canonical, localText, textIn, type LocalText, type Translated } from '../localText.js';
+import { canonical, localText, textIn, type LocalText, type Translated } from '../../localText.js';
 
 export interface Location {
   name: LocalText;

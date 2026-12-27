@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { METRICS_CONTENT_TYPE, type Metrics } from './metrics.js';
-import type { SpyStats } from './spy/socket.js';
+import type { SpyStats } from './games/spy/socket.js';
 
 /**
  * The internal HTTP server: never published through Cloudflare, reachable only inside

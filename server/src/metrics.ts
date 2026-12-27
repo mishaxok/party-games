@@ -25,7 +25,7 @@ export const BLOCK_KINDS = [
 ] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 
-/** The numbers that are read at the moment of the scrape (see SpyStats in spy/socket.ts). */
+/** The numbers that are read at the moment of the scrape (see SpyStats in games/spy/socket.ts). */
 export interface Gauges {
   rooms: number;
   playersOnline: number;

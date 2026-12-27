@@ -6,7 +6,7 @@ import { createInternalServer } from './internal.js';
 import { createLogger } from './logger.js';
 import { loadBuiltinPacks } from './packs/builtin.js';
 import { createPackStore } from './packs/store.js';
-import { spyCatalog } from './spy/content.js';
+import { spyCatalog } from './games/spy/content.js';
 
 // JSON lines on stdout (docker logs); readable lines in development (`npm run dev`).
 // LOG_FORMAT=json|pretty overrides; LOG_LEVEL=debug|info|warn|error (default info).

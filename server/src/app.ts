@@ -9,8 +9,8 @@ import { createMetrics, type Metrics } from './metrics.js';
 import { createPacksApi, type PacksApi } from './packs/http.js';
 import { createPackStore, type PackStore } from './packs/store.js';
 import { setSecurityHeaders } from './securityHeaders.js';
-import { itemTranslator, type SpyCatalog } from './spy/content.js';
-import { registerSpy } from './spy/socket.js';
+import { itemTranslator, type SpyCatalog } from './games/spy/content.js';
+import { registerSpy } from './games/spy/socket.js';
 import { createStatsApi, type StatsApi } from './stats/http.js';
 import { createStatsQueries } from './stats/queries.js';
 import { createStatsStore, type StatsStore } from './stats/store.js';
@@ -19,7 +19,7 @@ import { serveStatic } from './static.js';
 export interface AppOptions {
   /** Open, migrated database (see db/database.ts). */
   db: Database;
-  /** Locations of the "Spy" game (built from the location packs, see spy/content.ts). */
+  /** Locations of the "Spy" game (built from the location packs, see games/spy/content.ts). */
   spyCatalog: SpyCatalog;
   /** Folder with the built frontend (web/dist). Without it only the API works. */
   staticDir?: string;

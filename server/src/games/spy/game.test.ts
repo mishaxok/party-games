@@ -7,8 +7,8 @@ import {
   type SpyDifficulty,
   type SpyMode,
 } from '@party/shared';
-import { createRoom } from '../core/rooms.js';
-import { canonical } from '../localText.js';
+import { createRoom } from '../../core/rooms.js';
+import { canonical } from '../../localText.js';
 import { inRound, join, leave, player, testCatalog } from './catalog.fixture.js';
 import {
   answerQuestion,

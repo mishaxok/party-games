@@ -8,11 +8,11 @@ import type {
   SpyClientToServerEvents,
   SpyServerToClientEvents,
 } from '@party/shared';
-import { createApp } from '../app.js';
-import { createCompanyStore, type CompanyStore } from '../companies/store.js';
-import { openDatabase, type Database } from '../db/database.js';
-import { createPackStore, type PackStore } from '../packs/store.js';
-import type { StatsStore } from '../stats/store.js';
+import { createApp } from '../../app.js';
+import { createCompanyStore, type CompanyStore } from '../../companies/store.js';
+import { openDatabase, type Database } from '../../db/database.js';
+import { createPackStore, type PackStore } from '../../packs/store.js';
+import type { StatsStore } from '../../stats/store.js';
 import { testCatalog } from './catalog.fixture.js';
 
 type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;

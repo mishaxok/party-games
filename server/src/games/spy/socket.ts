@@ -29,16 +29,16 @@ import {
   unpinRoom,
   setConnected,
   setLang,
-} from '../core/rooms.js';
-import type { CompanyStore } from '../companies/store.js';
-import { parseLang } from '../localText.js';
-import { addressOf, type Guard } from '../guard.js';
-import { silentLogger, type Logger } from '../logger.js';
-import type { Metrics } from '../metrics.js';
-import { hashOwnerToken, isOwnerToken, newOwnerToken } from '../owner.js';
-import type { PackStore } from '../packs/store.js';
-import { roundRecord } from '../stats/record.js';
-import type { StatsStore } from '../stats/store.js';
+} from '../../core/rooms.js';
+import type { CompanyStore } from '../../companies/store.js';
+import { parseLang } from '../../localText.js';
+import { addressOf, type Guard } from '../../guard.js';
+import { silentLogger, type Logger } from '../../logger.js';
+import type { Metrics } from '../../metrics.js';
+import { hashOwnerToken, isOwnerToken, newOwnerToken } from '../../owner.js';
+import type { PackStore } from '../../packs/store.js';
+import { roundRecord } from '../../stats/record.js';
+import type { StatsStore } from '../../stats/store.js';
 import { toLocationSetInfo, toWordSetInfo, type SpyCatalog } from './content.js';
 import {
   answerQuestion,

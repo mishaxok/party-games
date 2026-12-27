@@ -2,7 +2,7 @@
 // a plain object built from two states of the room. No database here, so it is easy to test.
 import type { RoundOutcome, SpyDifficulty, SpyMode, Winner } from '@party/shared';
 import { canonical, type LocalText } from '../localText.js';
-import { resultOf, roundOf, type SpyRoom } from '../spy/rooms.js';
+import { resultOf, roundOf, type SpyRoom } from '../games/spy/rooms.js';
 
 /** One round, by player names (a company's player is a name: stats/players.ts). */
 export interface RoundRecord {
