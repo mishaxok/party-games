@@ -1,5 +1,5 @@
 // Helpers for E2E tests with several players: one browser context per phone.
-import { test as base, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test as base, expect, type Browser, type BrowserContext, type Page, type WebSocketRoute } from '@playwright/test';
 
 /**
  * Every test is a home of its own for the server's limits (server/src/guard.ts), as if it came
@@ -99,4 +99,64 @@ export async function peekCard(page: Page): Promise<SeenCard> {
   await page.mouse.up();
   await expect(content).toBeHidden(); // let go = the card is covered again
   return seen;
+}
+
+/** The first phone creates a room, the others come in by its link. Everybody ends up in the lobby. */
+export async function gatherInRoom([host, ...guests]: Phone[]) {
+  await host!.page.goto('/spy');
+  await typeName(host!.page, host!.name);
+  await host!.page.getByRole('button', { name: 'Создать комнату' }).click();
+  await expect(host!.page).toHaveURL(/\/spy\/[A-Z]{4}$/);
+  for (const guest of guests) {
+    await guest.page.goto(host!.page.url());
+    await typeName(guest.page, guest.name);
+    await guest.page.getByRole('button', { name: 'Войти в комнату' }).click();
+    await expect(guest.page.getByText('Настройки выбирает хост')).toBeVisible();
+  }
+}
+
+/** Everyone's card in the round that is on now, by the player's name. */
+export async function peekCards(phones: Phone[]): Promise<Map<string, SeenCard>> {
+  const cards = new Map<string, SeenCard>();
+  for (const phone of phones) cards.set(phone.name, await peekCard(phone.page));
+  return cards;
+}
+
+/** A player's row in the list of players (the asker has another list with names: whom to ask). */
+export const playerRow = (page: Page, name: string) => page.locator('.players').getByRole('listitem').filter({ hasText: name });
+
+export interface Network {
+  /** Breaks the live connection; the page may connect again at once. */
+  cut: () => Promise<void>;
+  /** Breaks it and lets no new one through, like a phone in a tunnel. */
+  drop: () => Promise<void>;
+  restore: () => Promise<void>;
+}
+
+/**
+ * A network that can be lost. Call before the page opens the site. Playwright's setOffline alone
+ * is not enough: it blocks new requests, but an open WebSocket goes on working.
+ */
+export async function unreliableNetwork(page: Page): Promise<Network> {
+  let down = false;
+  const live: { phone: WebSocketRoute; server: WebSocketRoute }[] = [];
+  await page.routeWebSocket(/\/socket\.io\//, (phone) => {
+    if (down) return void phone.close();
+    live.push({ phone, server: phone.connectToServer() });
+  });
+  async function cut() {
+    for (const { phone, server } of live.splice(0)) await Promise.all([phone.close(), server.close()]);
+  }
+  return {
+    cut,
+    async drop() {
+      down = true;
+      await page.context().setOffline(true);
+      await cut();
+    },
+    async restore() {
+      down = false;
+      await page.context().setOffline(false);
+    },
+  };
 }
