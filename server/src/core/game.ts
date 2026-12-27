@@ -9,6 +9,7 @@ import type {
   RoomViewBase,
   SettingsErrorCode,
 } from '@party/shared';
+import type { Logger } from '../logger.js';
 import { commonView, removePlayer, type AnyGameSlot, type Entry, type Room } from './rooms.js';
 
 /** The people of the room as the rules see them: no tokens. */
@@ -16,6 +17,8 @@ export interface GamePlayer {
   id: string;
   name: string;
   lang: PackLang;
+  /** Since when their phone is offline (server time, ms); null: it is here. */
+  offlineSince: number | null;
 }
 
 /** What a game may know besides its own slot. Time and chance come from here, so tests can fix them. */
@@ -69,19 +72,42 @@ export interface GameDefinition<
   start(slot: Slot, ctx: GameContext): Slot;
   /** `state: null` in the answer: the game is over without results, back to the lobby. */
   reduce(slot: Slot, action: GameAction<Move>, ctx: GameContext): SlotResult<Slot, MoveError>;
-  /** When to send `timeout` (server time, ms), or null: never. */
+  /**
+   * When to send `timeout` (server time, ms), or null: never. A moment fixed by the state, not
+   * counted from `ctx.now`: for one deadline the core sends one `timeout`.
+   */
   deadline(slot: Slot, ctx: GameContext): number | null;
   phase(state: NonNullable<Slot['state']>): Exclude<RoomPhase, 'lobby'>;
   /** What is seen in every phase: the settings, the packs. */
   lobbyView(slot: Slot, viewer: Viewer, ctx: GameContext): LobbyView & Pick<RoomViewBase, 'roundNumber'>;
   /** The game being played or its results, as the viewer may see them: no secrets of others. */
   view(slot: Slot, viewer: Viewer, ctx: GameContext): View;
+  /**
+   * While it is played, do the places of offline players stay until the end? Without it, a place
+   * is free after RECONNECT_GRACE_MS. A room where everybody is gone that long closes anyway.
+   */
+  keepsPlaces?(slot: Slot): boolean;
+  /** After every change of the room: statistics, logs, metrics. The only function that isn't pure. */
+  onChange?(before: Moment<Slot>, after: Moment<Slot>, services: { log: Logger; now: number }): void;
+}
+
+/** The room at one moment, for `onChange`: no tokens. */
+export interface Moment<Slot> {
+  code: string;
+  /** Set if the room is a company's. */
+  company: { name: string } | null;
+  players: readonly Pick<GamePlayer, 'id' | 'name'>[];
+  game: Slot;
 }
 
 type RoomChange<Slot extends AnyGameSlot, E extends string> = { ok: true; room: Room<Slot> } | { ok: false; error: E };
 
+function withoutTokens(room: Room): GamePlayer[] {
+  return room.players.map(({ id, name, lang, offlineSince }) => ({ id, name, lang, offlineSince }));
+}
+
 export function contextOf(room: Room, now: number, random: () => number = Math.random): GameContext {
-  return { players: room.players.map(({ id, name, lang }) => ({ id, name, lang })), hostId: room.hostId, now, random };
+  return { players: withoutTokens(room), hostId: room.hostId, now, random };
 }
 
 export function phaseOf<Slot extends AnyGameSlot>(
@@ -152,6 +178,22 @@ export function play<Slot extends AnyGameSlot, Move, E extends string>(
   return withSlot(room, game.reduce(room.game, { type: 'player', playerId, move }, contextOf(room, now)));
 }
 
+/** The time is over, or somebody's phone went offline or came back. The game can't refuse it. */
+export function tellGame<Slot extends AnyGameSlot, Move, E extends string>(
+  game: Reducer<Slot, Move, E>,
+  room: Room<Slot>,
+  action: Exclude<GameAction<Move>, { type: 'player' }>,
+  now: number,
+): Room<Slot> {
+  const result = withSlot(room, game.reduce(room.game, action, contextOf(room, now)));
+  return result.ok ? result.room : room;
+}
+
+export function momentOf<Slot extends AnyGameSlot>(room: Room<Slot>): Moment<Slot> {
+  const { code, company, game } = room;
+  return { code, company: company && { name: company.name }, players: withoutTokens(room), game };
+}
+
 /** The player leaves for good: the core takes them out, the game decides what becomes of it. null: nobody is left. */
 export function leaveRoom<Slot extends AnyGameSlot, Move, E extends string>(
   game: Reducer<Slot, Move, E>,
@@ -161,9 +203,7 @@ export function leaveRoom<Slot extends AnyGameSlot, Move, E extends string>(
 ): Room<Slot> | null {
   const without = removePlayer(room, playerId);
   if (!without) return null;
-  const result = withSlot(without, game.reduce(without.game, { type: 'playerLeft', playerId }, contextOf(without, now)));
-  // A game can't refuse it: the player is gone.
-  return result.ok ? result.room : without;
+  return tellGame(game, without, { type: 'playerLeft', playerId }, now);
 }
 
 /** The room as this player (or a spectator: null) may see it, in their language. */

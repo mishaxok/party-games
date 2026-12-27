@@ -1,0 +1,512 @@
+// Socket.IO for a game: turns events into calls of the pure functions (rooms.ts, game.ts), keeps
+// the rooms in memory, sends everybody their own copy and minds the time.
+//
+// A player is not the same thing as a connection. A phone that gets locked
+// loses its connection, then comes back on a new one with 'room:resume'.
+// So the server remembers which connection currently plays for which player,
+// and only drops a player who stayed offline for RECONNECT_GRACE_MS.
+import { randomUUID } from 'node:crypto';
+import type { Namespace, Server, Socket } from 'socket.io';
+import {
+  RECONNECT_GRACE_MS,
+  type EnterResult,
+  type RoomClientToServerEvents,
+  type RoomServerToClientEvents,
+  type RoomViewBase,
+} from '@party/shared';
+import type { CompanyStore } from '../companies/store.js';
+import { addressOf, type Guard } from '../guard.js';
+import { parseLang } from '../localText.js';
+import { silentLogger, type Logger } from '../logger.js';
+import type { Metrics } from '../metrics.js';
+import { hashOwnerToken, isOwnerToken, newOwnerToken } from '../owner.js';
+import type { PackStore } from '../packs/store.js';
+import {
+  asHost,
+  contextOf,
+  entryOf,
+  leaveRoom,
+  momentOf,
+  phaseOf,
+  play,
+  startGame,
+  tellGame,
+  viewOf,
+  type GameDefinition,
+} from './game.js';
+import {
+  addPlayer,
+  createRoom,
+  findSession,
+  generateRoomCode,
+  isValidRoomCode,
+  newPlayer,
+  normalizeName,
+  normalizeRoomCode,
+  pinRoom,
+  setConnected,
+  setLang,
+  unpinRoom,
+  type AnyGameSlot,
+  type Room,
+} from './rooms.js';
+
+/** What the server remembers about each connection. */
+interface SocketData {
+  roomCode?: string;
+  playerId?: string;
+}
+
+// What exactly a game sends is checked where the game is defined (GameDefinition); here any will do.
+type Events = RoomClientToServerEvents<RoomViewBase, object, object, string>;
+type GameNamespace = Namespace<Events, RoomServerToClientEvents<RoomViewBase>, object, SocketData>;
+type GameSocket = Socket<Events, RoomServerToClientEvents<RoomViewBase>, object, SocketData>;
+type EnterRoomResult = EnterResult<RoomViewBase, object>;
+
+/** A game's own events: what the phone sent (anything) becomes a move. */
+export type MoveEvents<Move> = Record<string, (payload: Record<string, unknown>) => Move>;
+
+export interface GameServerOptions {
+  /** Override for tests; defaults to RECONNECT_GRACE_MS. */
+  reconnectGraceMs?: number;
+  /** Room events (codes and counts only, never names). Silent by default. */
+  log?: Logger;
+  /** Where hosts' own packs are looked up (room:addPack). Without it, only built-in content. */
+  packs?: PackStore;
+  /** Counts errors for /metrics on the internal port. */
+  metrics?: Pick<Metrics, 'error'>;
+  /** The limits against abuse. Without it (tests), there are none. */
+  guard?: Guard;
+}
+
+/** Does the token (as the client sent it: anything) belong to the company's owner? */
+function isOwner(company: { ownerTokenHash: string } | null | undefined, token: unknown): boolean {
+  return !!company && isOwnerToken(token) && hashOwnerToken(token) === company.ownerTokenHash;
+}
+
+/** Clients are not trusted: payloads may be anything. */
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+/** What the rest of the server may know about the rooms: no secrets, just numbers. */
+export interface RoomStats {
+  /** Rooms that still exist (empty rooms are removed). */
+  rooms: () => number;
+  /** Rooms where a round is being played right now. */
+  roundsInProgress: () => number;
+  /** Players with a live connection (a player who lost connection keeps their place, but isn't counted). */
+  playersOnline: () => number;
+}
+
+export interface GameServer extends RoomStats {
+  /** Tells every connected phone that the server is about to stop (SIGTERM, a deploy). */
+  announceRestart: () => void;
+}
+
+/** setTimeout can't wait longer (about 24 days). */
+const LONGEST_WAIT_MS = 2 ** 31 - 1;
+
+export function registerGame<Slot extends AnyGameSlot, Move, MoveError extends string, Catalog extends object>(
+  io: Server,
+  game: GameDefinition<Slot, Move, MoveError, Catalog, object, object>,
+  moveEvents: MoveEvents<Move>,
+  /** Pinned rooms (room:pin); their codes are never given to new rooms. */
+  companies: CompanyStore,
+  options: GameServerOptions = {},
+): GameServer {
+  type GameRoom = Room<Slot>;
+  const nsp = io.of(game.info.path) as unknown as GameNamespace;
+  const graceMs = options.reconnectGraceMs ?? RECONNECT_GRACE_MS;
+  const log = (options.log ?? silentLogger).child({ game: game.info.id });
+  const guard = options.guard;
+  const view = (room: GameRoom, playerId: string) => viewOf(game, room, playerId, Date.now());
+  const rooms = new Map<string, GameRoom>();
+  /** room code -> the deadline its game waits for (or has already been told about). */
+  const clocks = new Map<string, { deadline: number; timer?: ReturnType<typeof setTimeout> }>();
+  /** player id -> the connection that currently plays for them. */
+  const activeSocket = new Map<string, GameSocket>();
+  /** player id -> pending removal of a player who went offline. */
+  const dropTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Players offline for longer than that, whose places the game still keeps (keepsPlaces). */
+  const overdue = new Set<string>();
+
+  /**
+   * Sends the room to everyone in it. Each player gets a personal copy with
+   * only their own card, in their language, so secrets never reach the wrong phone.
+   */
+  function broadcast(room: GameRoom): void {
+    for (const player of room.players) {
+      const socket = activeSocket.get(player.id);
+      if (socket?.data.roomCode === room.code) socket.emit('room:state', view(room, player.id));
+    }
+  }
+
+  function save(room: GameRoom): void {
+    const before = rooms.get(room.code);
+    if (before) game.onChange?.(momentOf(before), momentOf(room), { log, now: Date.now() });
+    else log.info({ room: room.code, company: room.company !== null }, 'room created');
+    rememberSettings(before, room);
+    rooms.set(room.code, room);
+    broadcast(room);
+    watchDeadline(room);
+    dropOverdue(room.code); // the game may have just ended, and with it the reason to keep places
+  }
+
+  function closeRoom(code: string): void {
+    rooms.delete(code);
+    clearTimeout(clocks.get(code)?.timer);
+    clocks.delete(code);
+    log.info({ room: code }, 'room closed');
+  }
+
+  /** Sets the room's one timer to the game's deadline, if it has changed. */
+  function watchDeadline(room: GameRoom): void {
+    const deadline = game.deadline(room.game, contextOf(room, Date.now()));
+    const clock = clocks.get(room.code);
+    if (clock?.deadline === deadline) return; // already waiting for it, or the game has been told
+    clearTimeout(clock?.timer);
+    clocks.delete(room.code);
+    if (deadline !== null) waitFor(room.code, deadline);
+  }
+
+  function waitFor(code: string, deadline: number): void {
+    const wait = Math.min(Math.max(deadline - Date.now(), 0), LONGEST_WAIT_MS);
+    const timer = setTimeout(() => {
+      const room = rooms.get(code);
+      if (!room) return;
+      const now = Date.now();
+      if (now < deadline) return waitFor(code, deadline); // a timer may be a little early
+      if (game.deadline(room.game, contextOf(room, now)) !== deadline) return watchDeadline(room);
+      clocks.set(code, { deadline }); // told: not again for the same deadline
+      save(tellGame(game, room, { type: 'timeout' }, now));
+    }, wait);
+    timer.unref();
+    clocks.set(code, { deadline, timer });
+  }
+
+  /**
+   * A company's room: its settings go to the database whenever they change, and when the room
+   * is pinned or opens again, so that it opens with them next time (restoreSettings).
+   */
+  function rememberSettings(before: GameRoom | undefined, after: GameRoom): void {
+    if (!after.company) return;
+    if (before?.company && before.game.settings === after.game.settings) return;
+    try {
+      companies.saveSettings(after.code, after.game.settings as object);
+    } catch (error) {
+      // The game goes on: the room just opens with older settings next time.
+      log.error({ err: error, room: after.code }, 'settings not saved');
+      options.metrics?.error('settings_not_saved');
+    }
+  }
+
+  function cancelDrop(playerId: string): void {
+    clearTimeout(dropTimers.get(playerId));
+    dropTimers.delete(playerId);
+    overdue.delete(playerId);
+  }
+
+  /** Makes `socket` the one connection that plays for `playerId`. */
+  function attach(socket: GameSocket, roomCode: string, playerId: string): void {
+    const previous = activeSocket.get(playerId);
+    if (previous && previous !== socket) {
+      // Same player, newer connection (another tab, or a half-dead one after a phone lock).
+      previous.data = {};
+      void previous.leave(roomCode);
+      previous.emit('session:ended', 'replaced');
+    }
+    socket.data = { roomCode, playerId };
+    void socket.join(roomCode);
+    activeSocket.set(playerId, socket);
+    cancelDrop(playerId);
+  }
+
+  /** Forgets the socket's player, if the socket still plays for them. Returns who it was. */
+  function detach(socket: GameSocket): { roomCode: string; playerId: string } | null {
+    const { roomCode, playerId } = socket.data;
+    socket.data = {};
+    if (!roomCode || !playerId) return null;
+    void socket.leave(roomCode);
+    if (activeSocket.get(playerId) !== socket) return null;
+    activeSocket.delete(playerId);
+    return { roomCode, playerId };
+  }
+
+  /** Takes the player out of the room for good. */
+  function removeFromRoom(roomCode: string, playerId: string): void {
+    cancelDrop(playerId);
+    activeSocket.delete(playerId);
+    const room = rooms.get(roomCode);
+    if (!room) return;
+    const next = leaveRoom(game, room, playerId, Date.now());
+    if (next) save(next);
+    else closeRoom(roomCode);
+  }
+
+  /**
+   * Takes out everybody who has been offline too long, unless the game keeps their places: while
+   * it is played and somebody is here, or has only just gone.
+   */
+  function dropOverdue(roomCode: string): void {
+    const room = rooms.get(roomCode);
+    const gone = room?.players.find((p) => overdue.has(p.id));
+    if (!room || !gone) return;
+    const kept =
+      game.keepsPlaces?.(room.game) && phaseOf(game, room) === 'playing' && room.players.some((p) => !overdue.has(p.id));
+    if (kept) return;
+    removeFromRoom(roomCode, gone.id);
+    dropOverdue(roomCode);
+  }
+
+  /** The socket leaves its room on purpose (button, or entering another room). */
+  function leave(socket: GameSocket): void {
+    const left = detach(socket);
+    if (left) removeFromRoom(left.roomCode, left.playerId);
+  }
+
+  function entered(room: GameRoom, playerId: string): EnterRoomResult {
+    const player = room.players.find((p) => p.id === playerId)!;
+    return {
+      ok: true,
+      playerId,
+      sessionToken: player.token,
+      room: view(room, playerId),
+      ...game.catalog(player.lang),
+    };
+  }
+
+  /**
+   * A new player comes into the room with this code: joins it, or, if nobody is in a company's
+   * room, opens it again with its saved settings (and its owner's packs among them); whoever comes
+   * first is the host until the owner comes. For room:join, and for room:resume when the place is gone.
+   * The name and code are already checked; the language and the owner token are whatever the client sent.
+   */
+  function enterRoom(
+    socket: GameSocket,
+    code: string,
+    name: string,
+    { lang, ownerToken }: { lang?: unknown; ownerToken?: unknown },
+  ): EnterRoomResult {
+    leave(socket);
+    const player = newPlayer(randomUUID(), name, randomUUID(), parseLang(lang));
+    const room = rooms.get(code);
+    if (!room) {
+      const company = companies.get(code);
+      if (!company) return { ok: false, error: 'ROOM_NOT_FOUND' };
+      const ownerPacks = options.packs?.listOwnedByHash(company.ownerTokenHash) ?? [];
+      const opened = createRoom(
+        code,
+        player,
+        game.restoreSlot(company.settings, ownerPacks),
+        { name: company.name, ownerTokenHash: company.ownerTokenHash },
+        isOwner(company, ownerToken),
+      );
+      attach(socket, code, player.id);
+      save(opened);
+      return entered(opened, player.id);
+    }
+
+    const result = addPlayer(room, player, entryOf(game, room), isOwner(room.company, ownerToken));
+    if (!result.ok) return result;
+    attach(socket, code, player.id);
+    save(result.room);
+    return entered(result.room, player.id);
+  }
+
+  /** Runs a room change for the sender; on success stores it and tells everyone. */
+  function applyToRoom<E extends string>(
+    socket: GameSocket,
+    change: (room: GameRoom, playerId: string) => { ok: true; room: GameRoom } | { ok: false; error: E },
+  ): { ok: true } | { ok: false; error: E | 'NOT_IN_ROOM' } {
+    const { roomCode, playerId } = socket.data;
+    const room = roomCode ? rooms.get(roomCode) : undefined;
+    if (!room || !playerId) return { ok: false, error: 'NOT_IN_ROOM' };
+
+    const result = change(room, playerId);
+    if (!result.ok) return result;
+    save(result.room);
+    return { ok: true };
+  }
+
+  nsp.on('connection', (socket) => {
+    const address = addressOf(socket.handshake.headers, socket.handshake.address);
+
+    // A phone sends a few messages a minute; hundreds a second are not a game.
+    let windowStart = Date.now();
+    let messages = 0;
+    socket.use((_event, next) => {
+      const time = Date.now();
+      if (time - windowStart >= 5000) [windowStart, messages] = [time, 0];
+      messages++;
+      if (!guard || messages <= guard.limits.messages) return next();
+      guard.report('messages');
+      socket.disconnect(true);
+    });
+
+    socket.on('room:create', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const name = normalizeName(asString(payload?.name));
+      if (!name) return ack({ ok: false, error: 'INVALID_NAME' });
+
+      if (guard && !guard.mayCreateRoom(address)) return ack({ ok: false, error: 'TOO_MANY_TRIES' });
+      if (guard && rooms.size >= guard.limits.rooms) return ack({ ok: false, error: 'SERVER_FULL' });
+
+      leave(socket);
+      const host = newPlayer(randomUUID(), name, randomUUID(), parseLang(payload?.lang));
+      // A company's code stays theirs even while its room is closed.
+      const code = generateRoomCode((c) => rooms.has(c) || companies.get(c) !== undefined);
+      const room = createRoom(code, host, game.newSlot());
+      attach(socket, code, host.id);
+      save(room);
+      ack(entered(room, host.id));
+    });
+
+    socket.on('room:join', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const name = normalizeName(asString(payload?.name));
+      if (!name) return ack({ ok: false, error: 'INVALID_NAME' });
+      const code = normalizeRoomCode(asString(payload?.code));
+      if (!isValidRoomCode(code)) return ack({ ok: false, error: 'INVALID_CODE' });
+      if (guard?.codesBlocked(address)) return ack({ ok: false, error: 'TOO_MANY_TRIES' });
+      const result = enterRoom(socket, code, name, payload);
+      if (!result.ok && result.error === 'ROOM_NOT_FOUND') guard?.wrongCode(address);
+      ack(result);
+    });
+
+    socket.on('room:resume', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const code = normalizeRoomCode(asString(payload?.code));
+      const room = rooms.get(code);
+      const player = room && findSession(room, asString(payload?.playerId), asString(payload?.sessionToken));
+      if (!room || !player) {
+        // The answer tells whether the code exists, so it counts as a try, like room:join.
+        if (guard?.codesBlocked(address)) return ack({ ok: false, error: 'TOO_MANY_TRIES' });
+        // The place is gone: the server restarted (rooms live in memory), or the player was
+        // offline too long. A company's code still works, so the phone comes in again by the
+        // name it remembers, as a new player. An ordinary room is simply over.
+        const name = normalizeName(asString(payload?.name));
+        if (name && isValidRoomCode(code) && companies.get(code)) {
+          const result = enterRoom(socket, code, name, payload);
+          if (result.ok) log.info({ room: code }, 'came back into a company room as a new player');
+          return ack(result);
+        }
+        guard?.wrongCode(address);
+        return ack({ ok: false, error: room ? 'SESSION_NOT_FOUND' : 'ROOM_NOT_FOUND' });
+      }
+
+      if (socket.data.playerId !== player.id) leave(socket);
+      attach(socket, code, player.id);
+      const here = setLang(setConnected(room, player.id, true, Date.now()), player.id, parseLang(payload?.lang));
+      // Not when a second tab takes over from the first: the player was here all along.
+      const wasOffline = player.offlineSince !== null;
+      const next = wasOffline ? tellGame(game, here, { type: 'playerReturned', playerId: player.id }, Date.now()) : here;
+      save(next);
+      ack(entered(next, player.id));
+    });
+
+    socket.on('player:setLang', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const lang = parseLang(payload?.lang);
+      const result = applyToRoom(socket, (room, playerId) => ({ ok: true, room: setLang(room, playerId, lang) }));
+      ack(result.ok ? { ok: true, ...game.catalog(lang) } : { ok: false, error: 'NOT_IN_ROOM' });
+    });
+
+    socket.on('room:updateSettings', (patch, ack) => {
+      if (typeof ack !== 'function') return;
+      ack(applyToRoom(socket, (room, playerId) => asHost(room, playerId, () => game.changeSettings(room.game, patch, contextOf(room, Date.now())))));
+    });
+
+    socket.on('room:addPack', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const packId = asString(payload?.packId);
+      const ownerToken = asString(payload?.ownerToken);
+      // Only the owner's token finds the pack: knowing its id is not enough.
+      const pack = ownerToken ? options.packs?.listOwned(ownerToken).find((p) => p.id === packId) : undefined;
+      const addPack = game.addPack?.bind(game);
+      if (!pack || !addPack) return ack({ ok: false, error: 'PACK_NOT_FOUND' });
+      const result = applyToRoom(socket, (room, playerId) => asHost(room, playerId, () => addPack(room.game, pack, contextOf(room, Date.now()))));
+      if (result.ok) log.info({ room: socket.data.roomCode, type: pack.type, items: pack.items.length }, 'pack added to room');
+      ack(result);
+    });
+
+    socket.on('room:pin', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const { roomCode, playerId } = socket.data;
+      const room = roomCode ? rooms.get(roomCode) : undefined;
+      if (!room || !playerId) return ack({ ok: false, error: 'NOT_IN_ROOM' });
+      // The browser's owner token, the same as for its packs; a new one if it has none yet.
+      const ownerToken = isOwnerToken(payload?.ownerToken) ? payload.ownerToken : newOwnerToken();
+      const pinned = pinRoom(room, playerId, asString(payload?.name), hashOwnerToken(ownerToken));
+      if (!pinned.ok) return ack(pinned);
+      if (guard && !guard.mayPinCompany(address)) return ack({ ok: false, error: 'TOO_MANY_TRIES' });
+      const company = pinned.room.company!;
+      const stored = companies.create(ownerToken, room.code, company.name);
+      // CODE_TAKEN can't happen (new rooms never get a company's code), but don't pin twice.
+      if (!stored.ok) return ack({ ok: false, error: stored.error === 'CODE_TAKEN' ? 'ALREADY_PINNED' : stored.error });
+      log.info({ room: room.code }, 'room pinned as a company');
+      save(pinned.room);
+      ack({ ok: true, ownerToken });
+    });
+
+    socket.on('company:delete', (ack) => {
+      if (typeof ack !== 'function') return;
+      const { roomCode, playerId } = socket.data;
+      const room = roomCode ? rooms.get(roomCode) : undefined;
+      if (!room || !playerId) return ack({ ok: false, error: 'NOT_IN_ROOM' });
+      // Only the player who came in with the owner token (room.ownerId) gets past unpinRoom.
+      const unpinned = unpinRoom(room, playerId);
+      if (!unpinned.ok) return ack(unpinned);
+      companies.remove(room.code, room.company!.ownerTokenHash);
+      log.info({ room: room.code }, 'company deleted');
+      save(unpinned.room);
+      ack({ ok: true });
+    });
+
+    socket.on('game:start', (ack) => {
+      if (typeof ack !== 'function') return;
+      ack(applyToRoom(socket, (room, playerId) => startGame(game, room, playerId, Date.now())));
+    });
+
+    for (const [event, toMove] of Object.entries(moveEvents)) {
+      // Some events come with a payload, some only with the function to answer.
+      (socket as unknown as Socket).on(event, (...args: unknown[]) => {
+        const ack = args.at(-1);
+        if (typeof ack !== 'function') return;
+        const payload = args.length > 1 && typeof args[0] === 'object' && args[0] !== null ? args[0] : {};
+        const move = toMove(payload as Record<string, unknown>);
+        ack(applyToRoom(socket, (room, playerId) => play(game, room, playerId, move, Date.now())));
+      });
+    }
+
+    socket.on('clock:sync', (ack) => {
+      if (typeof ack === 'function') ack(Date.now());
+    });
+
+    socket.on('room:leave', () => leave(socket));
+
+    // A lost connection is not leaving: keep the place for a while.
+    socket.on('disconnect', () => {
+      const lost = detach(socket);
+      if (!lost) return;
+      const room = rooms.get(lost.roomCode);
+      if (!room) return;
+      const { playerId } = lost;
+      save(tellGame(game, setConnected(room, playerId, false, Date.now()), { type: 'playerOffline', playerId }, Date.now()));
+      const timer = setTimeout(() => {
+        overdue.add(playerId);
+        dropOverdue(lost.roomCode);
+      }, graceMs);
+      timer.unref(); // a pending removal must not keep the process alive
+      dropTimers.set(playerId, timer);
+    });
+  });
+
+  return {
+    announceRestart: () => void nsp.emit('server:restarting'),
+    rooms: () => rooms.size,
+    roundsInProgress: () => [...rooms.values()].filter((r) => phaseOf(game, r) === 'playing').length,
+    playersOnline: () =>
+      [...rooms.values()].reduce((sum, r) => sum + r.players.filter((p) => p.offlineSince === null).length, 0),
+  };
+}

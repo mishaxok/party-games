@@ -17,7 +17,7 @@
   Пишем старт/остановку, комнаты и раунды (код комнаты, числа, исход), ошибки. Никогда — имена, токены,
   локации, догадки, тексты игроков: logger.test.ts проводит раунд и проверяет это; ключи `name`, `token`,
   `sessionToken`, `ownerToken`, `text`, `question`, `answer` и др. ещё и скрываются (`[hidden]`).
-  Логгер передаётся в createApp/registerSpy (`log`), в тестах по умолчанию молчит. console.* в server не используем.
+  Логгер передаётся в createApp/registerGame (`log`), в тестах по умолчанию молчит. console.* в server не используем.
 - web: Vite + React, mobile-first (играют с телефонов).
 - Телефон: в комнате экран не гаснет (Screen Wake Lock), есть манифест для «На экран Домой».
 - «Как играть»: 5 карточек правил (web/src/spy/rules.ts `spyRules(mode, difficulty, online)`, экран HowToPlay.tsx):
@@ -81,6 +81,14 @@
   (`entryOf`: во время партии входа нет), убирает ушедшего и спрашивает игру, что дальше (`leaveRoom`), собирает копию для
   телефона (`viewOf`). «Шпион» — games/spy/definition.ts; правила — game.ts и settings.ts, состояние — state.ts, что видно
   игроку — view.ts. Тесты правил ходят через модуль (room.fixture.ts), как сокет.
+- Соединения, рассылка и таймер — server/src/core/socket.ts (`registerGame`), общие для всех игр. События самой игры — таблица
+  «событие → ход» (games/spy/socket.ts). Статистика, логи и метрики раундов — `onChange` игры (games/spy/journal.ts).
+  - Таймер: после каждого изменения ядро берёт `deadline` игры, на комнату — один таймер. На один дедлайн приходит один `timeout`;
+    сменился или исчез — старый таймер отменяется. У «Шпиона» дедлайна нет.
+  - Связь: игра получает `playerOffline`, `playerReturned`, `playerLeft`, а в `GameContext` — `offlineSince` каждого игрока.
+  - Пропавший держит место `RECONNECT_GRACE_MS` (5 минут). Если игра просит (`keepsPlaces`), место остаётся до конца партии, пока
+    хоть кто-то на связи или пропал меньше 5 минут назад; нет никого — комната закрывается. «Шпион» не просит.
+  - Проверяет это core/socket.test.ts на маленькой тестовой игре.
 - Код игры: shared/src/<игра>.ts (константы, типы и события самой игры), server/src/games/<игра>/ (чистая логика + socket.ts),
   web/src/<игра>/ (экраны).
 - Скрипты из корня: `npm run dev` (сервер :3000 + Vite :5173, открывать http://localhost:5173/spy),
@@ -317,7 +325,7 @@
   Комната доигрывает как обычная; все вышли — код больше не работает (может достаться новой комнате).
   Статистика удаляется каскадом: ВСЕ таблицы компании ссылаются на `companies(code)` (или на таблицу, которая
   ссылается) с `ON DELETE CASCADE` — тест «the real schema» в server/src/companies/store.test.ts это проверяет.
-- Настройки комнаты компании: `rememberSettings` в games/spy/socket.ts пишет `room.game.settings` в `companies.settings`
+- Настройки комнаты компании: `rememberSettings` в core/socket.ts пишет `room.game.settings` в `companies.settings`
   при каждом их изменении, при закреплении и при повторном открытии (не записалось — лог `settings not saved` и
   `party_errors_total{kind="settings_not_saved"}`, игра идёт дальше). При открытии — `restoreSettings` (games/spy/settings.ts,
   чистая функция): сохранённое не доверяем — неверное поле → по умолчанию, исчезнувшие наборы пропускаются, не
@@ -372,7 +380,7 @@
   0.0.4, написан вручную без prom-client (server/src/metrics.ts, отдаёт internal.ts):
   - `party_rooms`, `party_players_online`, `party_rounds_in_progress` — gauge, считаются в момент запроса;
   - `party_rounds_started_total{mode}`, `party_rounds_finished_total{mode,winner}` — counter, считаются там же, где
-    логи «round started» / «round finished» (`reportChange` в games/spy/socket.ts);
+    логи «round started» / «round finished» (`spyJournal` в games/spy/journal.ts);
   - `party_errors_total{kind}`: `round_not_saved` (статистика не записалась), `settings_not_saved` (настройки
     компании не записались), `http_handler` (500 в app.ts).
 - Метки — только из фиксированных списков (`mode`: locations/words, `winner`: spy/civilians, `kind`: см. выше),
@@ -399,7 +407,7 @@
   вкладки/устройства забирает место, старая вкладка получает `session:ended`.
   Ссылка-приглашение в другую комнату важнее сохранённой сессии.
 - Комната компании после рестарта: места больше нет (комнаты в памяти), но `room:resume` с кодом компании
-  и именем впускает телефон заново, как `room:join` (общая `enterRoom` в games/spy/socket.ts): комнаты нет — она
+  и именем впускает телефон заново, как `room:join` (общая `enterRoom` в core/socket.ts): комнаты нет — она
   открывается с сохранёнными настройками, есть — телефон добавляется новым игроком; телефон шлёт и
   `ownerToken`, так что владелец снова хост. Ответ — новые playerId и sessionToken, телефон их сохраняет.
   Так же — если игрока убрали после 5 минут без связи. Работает ВСЕГДА, без срока: старая сессия компании

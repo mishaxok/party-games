@@ -20,7 +20,7 @@ function roomOf(...names: string[]) {
 
 describe('a room of any game', () => {
   it('leaves the game as it is, whatever happens to the players', () => {
-    let room = setConnected(roomOf('a', 'b', 'c'), 'b', false);
+    let room = setConnected(roomOf('a', 'b', 'c'), 'b', false, 1000);
     const pinned = pinRoom(room, 'a', 'Friday', 'hash');
     if (!pinned.ok) throw new Error(pinned.error);
     room = removePlayer(pinned.room, 'a')!;
@@ -49,10 +49,11 @@ describe('the files of core/', () => {
 
   it.each(files)('%s knows nothing of "Spy"', (file) => {
     const source = readFileSync(new URL(file, here), 'utf8');
+    expect(source).not.toMatch(/spy/i);
     const imports = [...source.matchAll(/import ([^;]*?) from '([^']+)'/g)];
     expect(imports.length).toBeGreaterThan(0);
     for (const [, names, from] of imports) {
-      expect(from).not.toMatch(/spy|games\/|stats|packs/);
+      expect(from).not.toMatch(/games\/|stats/);
       expect(names!.match(/\w+/g)!.filter((name) => spyNames.includes(name))).toEqual([]);
     }
   });

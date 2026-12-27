@@ -124,8 +124,8 @@ Then open <http://localhost:3000/spy>.
 
 ```
 shared/src/            events, types and the pack schema, used by the server and the site
-server/src/core/       rooms, players and what a game is, the same for every game
-server/src/games/spy/  the rules of the game (pure functions) and socket.ts
+server/src/core/       rooms, connections and what a game is, the same for every game
+server/src/games/spy/  the rules of the game (pure functions)
 server/src/            packs, companies, statistics, database, limits, metrics
 web/src/               the site: game, pack editor, statistics, settings, translations
 content/packs/         built-in packs (JSON), checked when the server starts

@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { METRICS_CONTENT_TYPE, type Metrics } from './metrics.js';
-import type { SpyStats } from './games/spy/socket.js';
+import type { RoomStats } from './core/socket.js';
 
 /**
  * The internal HTTP server: never published through Cloudflare, reachable only inside
@@ -9,11 +9,11 @@ import type { SpyStats } from './games/spy/socket.js';
  *   GET /metrics — the same numbers and counters for Prometheus (metrics.ts).
  * Only numbers: no room codes, names or anything else about the players.
  */
-export function createInternalServer(spy: SpyStats, metrics: Metrics) {
+export function createInternalServer(rooms: RoomStats, metrics: Metrics) {
   const gauges = () => ({
-    rooms: spy.rooms(),
-    roundsInProgress: spy.roundsInProgress(),
-    playersOnline: spy.playersOnline(),
+    rooms: rooms.rooms(),
+    roundsInProgress: rooms.roundsInProgress(),
+    playersOnline: rooms.playersOnline(),
   });
   return createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/status') {
