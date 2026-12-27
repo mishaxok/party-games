@@ -232,9 +232,9 @@ describe('sessions', () => {
   });
 
   it('marks a player offline and back online', () => {
-    const offline = setConnected(roomWith(alice, bob), 'b', false);
+    const offline = setConnected(roomWith(alice, bob), 'b', false, 1000);
     expect(toRoomView(offline, 'a').players.map((p) => p.connected)).toEqual([true, false]);
-    expect(setConnected(offline, 'b', true).players[1]?.connected).toBe(true);
+    expect(toRoomView(setConnected(offline, 'b', true, 2000), 'a').players[1]?.connected).toBe(true);
   });
 });
 

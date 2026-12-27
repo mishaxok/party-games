@@ -14,6 +14,7 @@ import {
   playerLeft,
   startRound,
 } from './game.js';
+import { spyJournal, type SpyServices } from './journal.js';
 import { addCustomSet, defaultSettings, restoreSettings, toCustomSet, updateSettings } from './settings.js';
 import { newSpySlot, type SpySlot } from './state.js';
 import { spyLobbyView, spyView, type SpyLobbyView, type SpyView } from './view.js';
@@ -28,13 +29,11 @@ export type SpyMove =
   | { type: 'end' }
   | { type: 'toLobby' };
 
-/** `Required`: Spy has packs. */
-export type SpyDefinition = Required<
-  GameDefinition<SpySlot, SpyMove, GameErrorCode, SpyCatalogInfo, SpyLobbyView, SpyView>
->;
+type Definition = GameDefinition<SpySlot, SpyMove, GameErrorCode, SpyCatalogInfo, SpyLobbyView, SpyView>;
+export type SpyDefinition = Definition & Required<Pick<Definition, 'addPack' | 'onChange'>>;
 
 /** `catalog`: the built-in sets. */
-export function spyGame(catalog: SpyCatalog): SpyDefinition {
+export function spyGame(catalog: SpyCatalog, services: SpyServices = {}): SpyDefinition {
   return {
     info: SPY,
     newSlot: () => newSpySlot(defaultSettings(catalog)),
@@ -77,5 +76,6 @@ export function spyGame(catalog: SpyCatalog): SpyDefinition {
     phase: (state) => state.phase,
     lobbyView: spyLobbyView,
     view: spyView,
+    onChange: spyJournal(services),
   };
 }

@@ -1,7 +1,7 @@
 // Companies: pinned rooms with a permanent code and a name (SPEC 4). The table says which codes
 // are taken and by whom, and keeps the room's last settings; the room itself lives in memory
 // while someone is in it.
-import { MAX_COMPANIES_PER_OWNER, type RoomSettings } from '@party/shared';
+import { MAX_COMPANIES_PER_OWNER } from '@party/shared';
 import type { Database } from '../db/database.js';
 import { hashOwnerToken } from '../owner.js';
 
@@ -32,7 +32,7 @@ export interface CompanyStore {
    */
   remove(code: string, ownerTokenHash: string): boolean;
   /** Remembers the room's settings, so that it opens with them again. */
-  saveSettings(code: string, settings: RoomSettings): void;
+  saveSettings(code: string, settings: object): void;
 }
 
 interface CompanyRow {

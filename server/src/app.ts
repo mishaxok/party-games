@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { Server } from 'socket.io';
 import { GAMES } from '@party/shared';
 import { createCompanyStore, type CompanyStore } from './companies/store.js';
+import { registerGame } from './core/socket.js';
 import { isDatabaseOk, type Database } from './db/database.js';
 import { addressOf, createGuard, type Guard, type Limits } from './guard.js';
 import { silentLogger, type Logger } from './logger.js';
@@ -10,7 +11,8 @@ import { createPacksApi, type PacksApi } from './packs/http.js';
 import { createPackStore, type PackStore } from './packs/store.js';
 import { setSecurityHeaders } from './securityHeaders.js';
 import { itemTranslator, type SpyCatalog } from './games/spy/content.js';
-import { registerSpy } from './games/spy/socket.js';
+import { spyGame } from './games/spy/definition.js';
+import { spyMoves } from './games/spy/socket.js';
 import { createStatsApi, type StatsApi } from './stats/http.js';
 import { createStatsQueries } from './stats/queries.js';
 import { createStatsStore, type StatsStore } from './stats/store.js';
@@ -114,11 +116,11 @@ export function createApp(options: AppOptions) {
     guard.connected(address);
     connection.once('close', () => guard.disconnected(address));
   });
-  const spy = registerSpy(io, options.spyCatalog, companies, {
+  const spyDefinition = spyGame(options.spyCatalog, { stats: options.stats ?? createStatsStore(options.db), metrics });
+  const spy = registerGame(io, spyDefinition, spyMoves, companies, {
     reconnectGraceMs: options.reconnectGraceMs,
     log,
     packs,
-    stats: options.stats ?? createStatsStore(options.db),
     metrics,
     guard,
   });

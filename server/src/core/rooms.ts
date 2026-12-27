@@ -20,14 +20,14 @@ export interface Player {
   name: string;
   /** Secret: only this player's phone knows it. Needed to come back after a lost connection. */
   token: string;
-  /** False while the phone is offline; the place is kept for RECONNECT_GRACE_MS. */
-  connected: boolean;
+  /** Since when the phone is offline (server time, ms); null: it is here. */
+  offlineSince: number | null;
   /** The language this player reads: their copy of the room comes in it. */
   lang: PackLang;
 }
 
 export function newPlayer(id: string, name: string, token: string, lang: PackLang = 'ru'): Player {
-  return { id, name, token, connected: true, lang };
+  return { id, name, token, offlineSince: null, lang };
 }
 
 /** The player, if `token` proves it is really them. */
@@ -35,11 +35,15 @@ export function findSession(room: Room, playerId: string, token: string): Player
   return room.players.find((p) => p.id === playerId && p.token === token);
 }
 
-export function setConnected<Slot extends AnyGameSlot>(room: Room<Slot>, playerId: string, connected: boolean): Room<Slot> {
-  return {
-    ...room,
-    players: room.players.map((p) => (p.id === playerId ? { ...p, connected } : p)),
-  };
+/** The phone lost its connection (`now`: server time, ms) or came back. */
+export function setConnected<Slot extends AnyGameSlot>(
+  room: Room<Slot>,
+  playerId: string,
+  connected: boolean,
+  now: number,
+): Room<Slot> {
+  const offlineSince = connected ? null : now;
+  return { ...room, players: room.players.map((p) => (p.id === playerId ? { ...p, offlineSince } : p)) };
 }
 
 export function setLang<Slot extends AnyGameSlot>(room: Room<Slot>, playerId: string, lang: PackLang): Room<Slot> {
@@ -209,7 +213,7 @@ export function commonView(room: Room, viewerId: string | null): Pick<RoomViewBa
       id: p.id,
       name: p.name,
       isHost: p.id === room.hostId,
-      connected: p.connected,
+      connected: p.offlineSince === null,
     })),
     // The name only: the owner's token hash stays on the server.
     company: room.company ? { name: room.company.name, isOwner: viewerId !== null && room.ownerId === viewerId } : null,
