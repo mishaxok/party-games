@@ -2,9 +2,9 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
 import type { RoomSettings, RoomView, SpyClientToServerEvents, SpyServerToClientEvents } from '@party/shared';
-import { createApp } from '../app.js';
-import { openDatabase } from '../db/database.js';
-import { createPackStore, type PackStore } from '../packs/store.js';
+import { createApp } from '../../app.js';
+import { openDatabase } from '../../db/database.js';
+import { createPackStore, type PackStore } from '../../packs/store.js';
 import { testCatalog } from './catalog.fixture.js';
 
 type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;

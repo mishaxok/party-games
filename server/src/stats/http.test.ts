@@ -5,7 +5,7 @@ import { createApp } from '../app.js';
 import { createCompanyStore } from '../companies/store.js';
 import { openDatabase } from '../db/database.js';
 import { newOwnerToken } from '../owner.js';
-import { testCatalog } from '../spy/catalog.fixture.js';
+import { testCatalog } from '../games/spy/catalog.fixture.js';
 import type { RoundRecord } from './record.js';
 import { createStatsStore, type StatsStore } from './store.js';
 

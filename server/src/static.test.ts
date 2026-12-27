@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 import { openDatabase } from './db/database.js';
 import { SECURITY_HEADERS } from './securityHeaders.js';
-import { testCatalog } from './spy/catalog.fixture.js';
+import { testCatalog } from './games/spy/catalog.fixture.js';
 import { cacheControlFor, isAppRoute } from './static.js';
 
 describe('static files', () => {

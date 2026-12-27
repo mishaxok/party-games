@@ -1,5 +1,5 @@
 // Small catalog and helpers for tests (not part of the build).
-import { addPlayer, newPlayer, removePlayer, type Player } from '../core/rooms.js';
+import { addPlayer, newPlayer, removePlayer, type Player } from '../../core/rooms.js';
 import type { SpyCatalog } from './content.js';
 import { playerLeft } from './game.js';
 import { spyEntry, withGame, withRound, type Round, type SpyRoom } from './rooms.js';

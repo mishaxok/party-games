@@ -2,16 +2,16 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PACK_LANGS, type RoomSettings } from '@party/shared';
-import { createRoom, newPlayer, setLang, type Player } from '../core/rooms.js';
-import { allTexts, canonical, textIn } from '../localText.js';
-import { loadBuiltinPacks } from '../packs/builtin.js';
-import { roundRecord } from '../stats/record.js';
+import { createRoom, newPlayer, setLang, type Player } from '../../core/rooms.js';
+import { allTexts, canonical, textIn } from '../../localText.js';
+import { loadBuiltinPacks } from '../../packs/builtin.js';
+import { roundRecord } from '../../stats/record.js';
 import { itemTranslator, spyCatalog, type LocationSet } from './content.js';
 import { guessSecret, startRound } from './game.js';
 import { newSpySlot, resultOf, roundOf, toRoomView, withRound, type SpyRoom } from './rooms.js';
 import { defaultSettings } from './settings.js';
 
-const catalog = spyCatalog(loadBuiltinPacks(fileURLToPath(new URL('../../../content/packs', import.meta.url))));
+const catalog = spyCatalog(loadBuiltinPacks(fileURLToPath(new URL('../../../../content/packs', import.meta.url))));
 
 /** A company's room in the middle of a round: a Russian, a Ukrainian and an English reader. */
 function playing(patch: Partial<RoomSettings> = {}, spyId = 'en', customSets: LocationSet[] = []): SpyRoom {

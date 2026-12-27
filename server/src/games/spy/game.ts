@@ -9,7 +9,7 @@ import {
   textKey,
   type GameErrorCode,
 } from '@party/shared';
-import { allTexts, canonical, type LocalText } from '../localText.js';
+import { allTexts, canonical, type LocalText } from '../../localText.js';
 import type { SpyCatalog } from './content.js';
 import {
   resultOf,

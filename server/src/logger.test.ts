@@ -5,7 +5,7 @@ import type { RoomView, SpyClientToServerEvents, SpyServerToClientEvents } from 
 import { createApp } from './app.js';
 import { openDatabase } from './db/database.js';
 import { createLogger, formatLine } from './logger.js';
-import { testCatalog } from './spy/catalog.fixture.js';
+import { testCatalog } from './games/spy/catalog.fixture.js';
 
 type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;
 

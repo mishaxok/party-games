@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_CUSTOM_SETS } from '@party/shared';
-import { createRoom } from '../core/rooms.js';
+import { createRoom } from '../../core/rooms.js';
 import { inRound, join, player, testCatalog } from './catalog.fixture.js';
 import type { LocationSet, WordSet } from './content.js';
 import { newSpySlot, toRoomView, type Round, type SpyRoom } from './rooms.js';

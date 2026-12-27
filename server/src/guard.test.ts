@@ -6,7 +6,7 @@ import { openDatabase } from './db/database.js';
 import { addressOf, createGuard, type Limits } from './guard.js';
 import { createLogger } from './logger.js';
 import { createMetrics } from './metrics.js';
-import { testCatalog } from './spy/catalog.fixture.js';
+import { testCatalog } from './games/spy/catalog.fixture.js';
 
 describe('addressOf', () => {
   it("takes Cloudflare's header if it is an address, otherwise the socket's", () => {

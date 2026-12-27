@@ -13,7 +13,7 @@ export interface Company {
   createdAt: string;
   /**
    * The room's settings as last saved (saveSettings), or null if none or unreadable.
-   * Not trusted: an older version may have written them (see restoreSettings in spy/settings.ts).
+   * Not trusted: an older version may have written them (see restoreSettings in games/spy/settings.ts).
    */
   settings: unknown;
 }

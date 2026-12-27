@@ -5,7 +5,7 @@ import { SPY_NAMESPACE } from '@party/shared';
 import { createApp } from './app.js';
 import { openDatabase } from './db/database.js';
 import { createInternalServer } from './internal.js';
-import { testCatalog } from './spy/catalog.fixture.js';
+import { testCatalog } from './games/spy/catalog.fixture.js';
 
 describe('internal server', () => {
   let app: ReturnType<typeof createApp>;

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createRoom } from '../core/rooms.js';
-import { join, leave, player, testCatalog } from '../spy/catalog.fixture.js';
-import { castVote, guessSecret, passTurn, startRound } from '../spy/game.js';
-import { newSpySlot, roundOf, withRound, type SpyRoom } from '../spy/rooms.js';
-import { defaultSettings } from '../spy/settings.js';
+import { join, leave, player, testCatalog } from '../games/spy/catalog.fixture.js';
+import { castVote, guessSecret, passTurn, startRound } from '../games/spy/game.js';
+import { newSpySlot, roundOf, withRound, type SpyRoom } from '../games/spy/rooms.js';
+import { defaultSettings } from '../games/spy/settings.js';
 import { roundRecord } from './record.js';
 
 const START = Date.UTC(2026, 11, 22, 20, 0, 0);

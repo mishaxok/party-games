@@ -4,7 +4,7 @@ import { io as connect } from 'socket.io-client';
 import { SPY_NAMESPACE } from '@party/shared';
 import { createApp } from './app.js';
 import { openDatabase } from './db/database.js';
-import { testCatalog } from './spy/catalog.fixture.js';
+import { testCatalog } from './games/spy/catalog.fixture.js';
 
 describe('server app', () => {
   let app: ReturnType<typeof createApp>;

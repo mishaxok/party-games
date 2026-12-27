@@ -12,7 +12,7 @@ import {
   setConnected,
   unpinRoom,
   type Player,
-} from '../core/rooms.js';
+} from '../../core/rooms.js';
 import { newSpySlot, roundOf, toRoomView, withRound, type SpyRoom } from './rooms.js';
 import { inRound, join, leave, player, testCatalog } from './catalog.fixture.js';
 import { defaultSettings } from './settings.js';

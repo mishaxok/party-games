@@ -4,7 +4,7 @@ import { io as connect, type Socket } from 'socket.io-client';
 import type { RoomView, SpyClientToServerEvents, SpyServerToClientEvents } from '@party/shared';
 import { createApp } from '../app.js';
 import { openDatabase, type Database } from '../db/database.js';
-import { testCatalog } from '../spy/catalog.fixture.js';
+import { testCatalog } from '../games/spy/catalog.fixture.js';
 
 type Client = Socket<SpyServerToClientEvents, SpyClientToServerEvents>;
 const TABLES = ['company_players', 'rounds', 'round_packs', 'round_players', 'votes', 'turns'];
