@@ -120,7 +120,7 @@ export function createApp(options: AppOptions) {
     connection.once('close', () => guard.disconnected(address));
   });
   const spy = spyGame(options.spyCatalog, { stats: options.stats ?? createStatsStore(options.db), metrics });
-  const rooms = registerRooms(io, options.whoContent ? [spy, whoGame(options.whoContent)] : [spy], spy.info.id, companies, {
+  const rooms = registerRooms(io, options.whoContent ? [spy, whoGame(options.whoContent, { metrics })] : [spy], spy.info.id, companies, {
     reconnectGraceMs: options.reconnectGraceMs,
     log,
     packs,

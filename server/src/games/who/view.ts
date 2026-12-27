@@ -1,14 +1,15 @@
 // What each player may see. The only way out for what state.ts keeps: explicit fields only.
-import type { WhoCard, WhoGameView, WhoTrip } from '@party/shared';
+import type { WhoCard, WhoGameView, WhoResults, WhoTrip } from '@party/shared';
 import type { GameContext, Viewer } from '../../core/game.js';
 import { CARD_MODULES } from './cards/index.js';
 import type { WhoContent } from './content.js';
 import { allowedStops } from './plan.js';
+import { lobbyLine } from './narrator.js';
 import { adultsOf } from './settings.js';
-import { tripOf, type CurrentCard, type Trip, type WhoSlot } from './state.js';
+import { tripOf, type CurrentCard, type Finished, type Trip, type WhoSlot } from './state.js';
 import { isLastStop, jokersLeft, nextForAllAt, swapUntil, tableOf, WAIT_PLAYERS_MS } from './trip.js';
 
-export type WhoLobbyView = Pick<WhoGameView, 'settings' | 'tripNumber' | 'stopsAvailable' | 'adults' | 'avatars'>;
+export type WhoLobbyView = Pick<WhoGameView, 'settings' | 'tripNumber' | 'stopsAvailable' | 'adults' | 'avatars' | 'line'>;
 export type WhoPlayView = Pick<WhoGameView, 'trip' | 'results'>;
 
 export function whoLobbyView(slot: WhoSlot, { playerId }: Viewer, ctx: GameContext, content: WhoContent): WhoLobbyView {
@@ -18,6 +19,7 @@ export function whoLobbyView(slot: WhoSlot, { playerId }: Viewer, ctx: GameConte
     tripNumber: slot.memory.tripNumber,
     stopsAvailable: allowedStops(content, slot.settings).length,
     avatars: { ...slot.memory.avatars },
+    line: lineOf(slot, ctx, content),
     // Only how many: who has not agreed is nobody's business.
     adults: adults && {
       confirmed: adults.length,
@@ -25,6 +27,12 @@ export function whoLobbyView(slot: WhoSlot, { playerId }: Viewer, ctx: GameConte
       mine: playerId !== null && adults.includes(playerId),
     },
   };
+}
+
+/** What the narrator says now: the same for everybody. */
+function lineOf(slot: WhoSlot, { players }: GameContext, { lines }: WhoContent): string | null {
+  if (!slot.state) return lobbyLine(lines, players.length);
+  return slot.state.phase === 'playing' ? slot.state.trip.line : slot.state.finished.line;
 }
 
 function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: string | null): WhoCard {
@@ -55,8 +63,12 @@ function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: str
 
 export function whoView(slot: WhoSlot, { playerId }: Viewer, ctx: GameContext, content: WhoContent): WhoPlayView {
   const trip = tripOf(slot);
-  const results = slot.state?.phase === 'results' ? { ...slot.state.finished } : null;
+  const results = slot.state?.phase === 'results' ? resultsView(slot.state.finished) : null;
   return { trip: trip && tripView(slot, trip, playerId, ctx, content), results };
+}
+
+function resultsView({ early, stops, cards, table, titles }: Finished): WhoResults {
+  return { early, stops, cards, table, titles };
 }
 
 function tripView(slot: WhoSlot, trip: Trip, playerId: string | null, ctx: GameContext, content: WhoContent): WhoTrip {

@@ -1,14 +1,24 @@
-import type { WhoTableRow } from '@party/shared';
+import type { WhoTableRow, WhoTitle } from '@party/shared';
 import { useT } from '../../i18n';
 import { Avatar } from './Avatar';
 import { useWhoTexts } from './texts';
 
 const MEDALS: Partial<Record<number, string>> = { 1: '🥇', 2: '🥈', 3: '🥉' };
 
-/** Who is where; `withGained`: what the last stop has brought, and who went up or down. */
-export function PointsTable({ rows, playerId, withGained = false }: { rows: WhoTableRow[]; playerId: string; withGained?: boolean }) {
+interface Props {
+  rows: WhoTableRow[];
+  playerId: string;
+  /** What the last stop has brought, and who went up or down. */
+  withGained?: boolean;
+  /** At the end: player id -> title. */
+  titles?: Record<string, WhoTitle>;
+}
+
+/** Who is where. */
+export function PointsTable({ rows, playerId, withGained = false, titles = {} }: Props) {
   const t = useT();
-  const text = useWhoTexts().game;
+  const { game: text, titles: titleTexts } = useWhoTexts();
+  const titleOf = (id: string) => titles[id] && titleTexts[titles[id]];
   return (
     <ol className="players points-table" aria-label={text.table}>
       {rows.map((row) => (
@@ -18,6 +28,7 @@ export function PointsTable({ rows, playerId, withGained = false }: { rows: WhoT
             <span>
               {MEDALS[row.place] ?? `${row.place}.`} {row.name}
               {row.playerId === playerId && <span className="muted"> {t.you}</span>}
+              <PlayerTitle title={titleOf(row.playerId)} />
             </span>
           </span>
           <span className="vote-cell">
@@ -28,6 +39,18 @@ export function PointsTable({ rows, playerId, withGained = false }: { rows: WhoT
         </li>
       ))}
     </ol>
+  );
+}
+
+function PlayerTitle({ title }: { title: { icon: string; name: string; about: string } | undefined }) {
+  if (!title) return null;
+  return (
+    <span className="player-title">
+      <b>
+        {title.icon} {title.name}
+      </b>
+      <span className="muted">{title.about}</span>
+    </span>
   );
 }
 

@@ -84,6 +84,7 @@ describe('the protocol of "Кто из нас?"', () => {
     for (const i of [0, 1, 2, 3]) await send(i, { type: 'answer', step: trip().step.id, answer: ids[i === 3 ? 0 : 2], joker: i === 1 });
     await stepIs('reveal');
     expect((trip().card as WhoVoteCard).counts).toEqual({ [ids[2]!]: 3, [ids[0]!]: 1 });
+    expect(app.metrics.render({ rooms: 0, playersOnline: 0, roundsInProgress: 0 })).toContain('party_cards_played_total{type="vote"} 1');
     for (const seen of traffic) {
       expect(seen).toContain('"votes":null');
       expect(seen).not.toMatch(/"votes":\{|"points":[^n]|"jokers":[^n]|"scores"|stopScores|jokersUsed/);
@@ -96,6 +97,10 @@ describe('the protocol of "Кто из нас?"', () => {
     await expect.poll(() => states[0]!.phase).toBe('results');
     expect(states[0]!.game.results!.table.map((row) => row.name).sort()).toEqual(['Ann', 'Bob']);
     expect(logs).toContain('trip finished');
+    const numbers = app.metrics.render({ rooms: 0, playersOnline: 0, roundsInProgress: 0 });
+    expect(numbers).toContain('party_trips_started_total{length="short"} 1');
+    expect(numbers).toContain('party_trips_finished_total{length="short",end="early"} 1');
+    expect(numbers).toContain('party_cards_played_total{type="vote"} 0'); // nobody has answered it
     for (const secret of [...NAMES, ...ids]) expect(logs).not.toContain(secret);
   });
 
@@ -120,7 +125,7 @@ describe('the protocol of "Кто из нас?"', () => {
   it('sends no plan: the cards ahead and what is kept on the server', async () => {
     await onFirstCard();
     for (const seen of traffic) {
-      expect(seen).not.toMatch(/"plan"|seenCards|seenStops|heroCounts|lastHero|sessionToken/);
+      expect(seen).not.toMatch(/"plan"|seenCards|tallies|thinkingMs|answering|"said"|seenStops|heroCounts|lastHero|sessionToken/);
       const shown = content.stops.flatMap((stop) => stop.cards).filter((card) => 'text' in card && !card.text.includes('{') && seen.includes(card.text));
       expect(shown.length).toBeLessThanOrEqual(1);
     }

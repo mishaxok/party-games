@@ -1,4 +1,4 @@
-import type { WhoErrorCode, WhoLength, WhoLevel, WhoPace, WhoTheme } from '@party/shared';
+import type { WhoErrorCode, WhoLength, WhoLevel, WhoPace, WhoTheme, WhoTitle } from '@party/shared';
 import { count, type NumberText } from '../../../i18n/plural';
 
 const STOPS = ['остановка', 'остановки', 'остановок'] as const;
@@ -93,11 +93,30 @@ export const ru = {
   },
 
   results: {
-    title: 'Поездка окончена 🏁',
+    podium: 'Пьедестал',
+    title: 'Итоги поездки 🏁',
     early: 'Поездка закончилась раньше: игроков осталось мало',
     summary: (stops: number, cards: number) => `Позади ${count(stops, STOPS)} и ${count(cards, CARDS)}`,
     again: 'Ещё поездка',
   },
+
+  titles: {
+    telepath: { icon: '🔮', name: 'Телепат', about: 'Много совпадений с остальными' },
+    ownOpinion: { icon: '🧭', name: 'Особое мнение', about: 'Совпадений мало, зато взгляд свой' },
+    star: { icon: '🌟', name: 'Звезда поездки', about: 'Чьё имя называли снова и снова' },
+    greyCardinal: { icon: '🕶️', name: 'Серый кардинал', about: 'Почти ни одного голоса. Подозрительно' },
+    openBook: { icon: '📖', name: 'Открытая книга', about: 'Ответы героя легко угадать' },
+    darkHorse: { icon: '🐴', name: 'Тёмная лошадка', about: 'Ответы героя — загадка для всех' },
+    allIn: { icon: '🃏', name: 'Ва-банк', about: 'Джокеры сыграли как надо' },
+    lightning: { icon: '⚡', name: 'Молния', about: 'Ответ готов раньше, чем дочитан вопрос' },
+    philosopher: { icon: '🦉', name: 'Философ', about: 'Каждый ответ хорошо обдуман' },
+    comeback: { icon: '🚀', name: 'Камбэк вечера', about: 'Рывок вверх по таблице' },
+    steady: { icon: '⚓', name: 'Стабильность', about: 'Место в таблице почти не менялось' },
+    secondThought: { icon: '🔁', name: 'Вторая мысль', about: 'Ответ всегда можно поменять' },
+    selfCritic: { icon: '🪞', name: 'Самокритика', about: 'Голоса за себя — это честно' },
+    thrifty: { icon: '🐿️', name: 'Запасливость', about: 'Джокеры целы. На чёрный день' },
+    company: { icon: '🤝', name: 'За компанию', about: 'Без этого человека было бы не то' },
+  } satisfies Record<WhoTitle, { icon: string; name: string; about: string }>,
 
   rules: [
     { icon: '🚂', title: 'Поездка', text: 'Вы едете вместе. На каждой остановке — вопросы друг о друге.' },
@@ -105,6 +124,7 @@ export const ru = {
     { icon: '🎭', title: 'Что выберет герой?', text: 'Герой честно отвечает, что сделал бы. Остальные угадывают его выбор.' },
     { icon: '🃏', title: 'Очки и джокеры', text: 'Совпали с другими или угадали героя — получаете очки. Джокер удваивает их за один вопрос. Последняя остановка — двойная.' },
     { icon: '🔄', title: 'Другой вопрос', text: 'Не нравится вопрос? Раз за поездку его можно заменить. Кто это сделал, никто не узнает.' },
+    { icon: '🏆', title: 'Итоги', text: 'В конце — пьедестал и титул каждому, даже последнему месту.' },
   ],
 
   errors: {

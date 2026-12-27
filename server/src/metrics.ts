@@ -4,9 +4,15 @@
 // Label values only ever come from the fixed lists below: no room codes, names or
 // anything else a player typed. A value outside the lists is ignored, not counted.
 // Counters start from zero after every restart; Prometheus' increase()/rate() handle that.
-import { SPY_MODES, type SpyMode, type Winner } from '@party/shared';
+import { SPY_MODES, WHO_LENGTHS, type SpyMode, type WhoLength, type Winner } from '@party/shared';
+import { CARD_MODULES } from './games/who/cards/index.js';
+import type { TripCardType } from './games/who/plan.js';
 
 const WINNERS = ['spy', 'civilians'] as const satisfies readonly Winner[];
+
+/** Played to the last stop, or stopped because too few players were left. */
+const TRIP_ENDS = ['full', 'early'] as const;
+export type TripEnd = (typeof TRIP_ENDS)[number];
 
 /** What can go wrong without stopping the server. */
 export const ERROR_KINDS = ['round_not_saved', 'settings_not_saved', 'http_handler'] as const;
@@ -35,6 +41,10 @@ export interface Gauges {
 export interface Metrics {
   roundStarted: (mode: SpyMode) => void;
   roundFinished: (mode: SpyMode, winner: Winner) => void;
+  tripStarted: (length: WhoLength) => void;
+  tripFinished: (length: WhoLength, end: TripEnd) => void;
+  /** A card of a trip that has counted. */
+  cardPlayed: (type: TripCardType) => void;
   error: (kind: ErrorKind) => void;
   blocked: (kind: BlockKind) => void;
   /** The whole /metrics page. */
@@ -85,6 +95,21 @@ export function createMetrics(): Metrics {
     'Rounds of "Spy" finished with a winner since the server started.',
     SPY_MODES.flatMap((mode) => WINNERS.map((winner) => ({ mode, winner }))),
   );
+  const tripsStarted = createCounter(
+    'party_trips_started_total',
+    'Trips of "Who of us" started since the server started.',
+    WHO_LENGTHS.map((length) => ({ length })),
+  );
+  const tripsFinished = createCounter(
+    'party_trips_finished_total',
+    'Trips of "Who of us" that got to the results, by how they ended.',
+    WHO_LENGTHS.flatMap((length) => TRIP_ENDS.map((end) => ({ length, end }))),
+  );
+  const cards = createCounter(
+    'party_cards_played_total',
+    'Cards played on trips, by type; cancelled ones do not count.',
+    Object.keys(CARD_MODULES).map((type) => ({ type })),
+  );
   const errors = createCounter(
     'party_errors_total',
     'Errors that did not stop the server, by kind.',
@@ -99,6 +124,9 @@ export function createMetrics(): Metrics {
   return {
     roundStarted: (mode) => started.inc({ mode }),
     roundFinished: (mode, winner) => finished.inc({ mode, winner }),
+    tripStarted: (length) => tripsStarted.inc({ length }),
+    tripFinished: (length, end) => tripsFinished.inc({ length, end }),
+    cardPlayed: (type) => cards.inc({ type }),
     error: (kind) => errors.inc({ kind }),
     blocked: (kind) => blocked.inc({ kind }),
     render: (gauges) =>
@@ -108,6 +136,9 @@ export function createMetrics(): Metrics {
         gauge('party_rounds_in_progress', 'Rounds being played right now.', gauges.roundsInProgress),
         started.render(),
         finished.render(),
+        tripsStarted.render(),
+        tripsFinished.render(),
+        cards.render(),
         errors.render(),
         blocked.render(),
       ].join('\n') + '\n',

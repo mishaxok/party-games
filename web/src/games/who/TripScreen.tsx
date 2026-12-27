@@ -6,6 +6,7 @@ import type { GameScreenProps } from '../../room/game';
 import { act, useMoves } from './actions';
 import { Avatars } from './Avatar';
 import { CardChoice } from './Choice';
+import { Narrator } from './Narrator';
 import { PointsTable } from './PointsTable';
 import { CardReveal } from './Reveal';
 import { StepTimer } from './StepTimer';
@@ -14,13 +15,13 @@ import { useNow } from './useNow';
 
 export function TripScreen({ room, playerId, onLeave }: GameScreenProps<WhoRoomView>) {
   const t = useT();
-  const { trip, avatars } = room.game;
+  const { trip, avatars, line } = room.game;
   if (!trip) return null;
   const isHost = room.players.some((p) => p.id === playerId && p.isHost);
   return (
     <Avatars value={avatars}>
       {/* key: a new step begins without the errors of the last one. */}
-      <Step key={trip.step.id} trip={trip} playerId={playerId} isHost={isHost} />
+      <Step key={trip.step.id} trip={trip} line={line} playerId={playerId} isHost={isHost} />
       <button type="button" className="quiet leave" onClick={onLeave}>
         {t.leaveRoom}
       </button>
@@ -28,7 +29,7 @@ export function TripScreen({ room, playerId, onLeave }: GameScreenProps<WhoRoomV
   );
 }
 
-function Step({ trip, playerId, isHost }: { trip: WhoTrip; playerId: string; isHost: boolean }) {
+function Step({ trip, line, playerId, isHost }: { trip: WhoTrip; line: string | null; playerId: string; isHost: boolean }) {
   const text = useWhoTexts().game;
   const now = useNow();
   const { stop, step, card, names, intro, endsWithoutPlayersAt } = trip;
@@ -50,7 +51,7 @@ function Step({ trip, playerId, isHost }: { trip: WhoTrip; playerId: string; isH
   );
 
   if (card && step.kind === 'choice') {
-    return <Choosing card={card} step={step} names={names} playerId={playerId} now={now} place={place} few={few} />;
+    return <Choosing card={card} step={step} names={names} playerId={playerId} now={now} place={place} few={few} line={line} />;
   }
   return (
     <>
@@ -70,10 +71,12 @@ function Step({ trip, playerId, isHost }: { trip: WhoTrip; playerId: string; isH
         </div>
       )}
       {trip.table && <PointsTable rows={trip.table} playerId={playerId} withGained />}
+      {step.kind === 'table' && <Narrator line={line} />}
       {card && step.kind === 'reveal' && (
         <>
           <Question card={card} step={step} now={now} />
           <CardReveal card={card} names={names} playerId={playerId} />
+          <Narrator line={line} later />
         </>
       )}
       <NextButton step={step} isHost={isHost} now={now} />
@@ -118,10 +121,11 @@ interface ChoosingProps {
   now: number;
   place: ReactNode;
   few: ReactNode;
+  line: string | null;
 }
 
 /** Three zones: the question and the time stay above, the counter and the joker below, the answers move between them. */
-function Choosing({ card, step, names, playerId, now, place, few }: ChoosingProps) {
+function Choosing({ card, step, names, playerId, now, place, few, line }: ChoosingProps) {
   const text = useWhoTexts().game;
   const { busy, error, run } = useMoves();
   // The joker goes with the answer: until there is one, only this phone knows of it.
@@ -139,6 +143,7 @@ function Choosing({ card, step, names, playerId, now, place, few }: ChoosingProp
   /** One line about what matters now. */
   function hint(): string {
     if (joker && !hasAnswered) return text.jokerWaits;
+    if (line) return line;
     if (hasAnswered) return text.done;
     if (canSwap) return text.swapHint;
     return card.joker && card.joker.left > 0 ? text.jokerHint : '';

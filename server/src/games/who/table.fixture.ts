@@ -4,12 +4,13 @@ import { fileURLToPath } from 'node:url';
 import type { WhoAction, WhoErrorCode, WhoRoomView, WhoSettings } from '@party/shared';
 import { asHost, contextOf, leaveRoom, startGame, tellGame, viewOf, welcome } from '../../core/game.js';
 import { createRoom, newPlayer, setConnected, type Room } from '../../core/rooms.js';
+import { createMetrics } from '../../metrics.js';
 import { loadWhoContent } from './content.js';
 import { whoGame } from './definition.js';
 import { tripOf, type Trip, type WhoSlot } from './state.js';
 
 export const content = loadWhoContent(fileURLToPath(new URL('../../../../content', import.meta.url)));
-export const who = whoGame(content);
+export const who = whoGame(content, { metrics: createMetrics() });
 
 /** The same "chance" every time (mulberry32). */
 export function seeded(seed = 1): () => number {

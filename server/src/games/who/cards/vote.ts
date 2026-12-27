@@ -1,4 +1,5 @@
 // "Who of us…": everybody names a player in secret, themselves too if they like.
+import { voteHappenings } from '../narrator.js';
 import { POINTS, share } from '../scoring.js';
 import type { TripCard } from '../plan.js';
 import { without, type CardModule } from './card.js';
@@ -54,6 +55,18 @@ export const vote: CardModule<VoteCard, VoteData> = {
     const counts = countOf(votes);
     return Object.fromEntries(Object.entries(votes).map(([id, named]) => [id, share(POINTS.vote, counts[named]! - 1, voters - 1)]));
   },
+  facts({ candidates, votes }) {
+    const counts = countOf(votes);
+    const others = Math.max(0, Object.keys(votes).length - 1);
+    return Object.fromEntries(
+      candidates.map((id) => {
+        const mine = votes[id];
+        const voted = mine === undefined ? {} : { others, agreed: counts[mine]! - 1, self: mine === id ? 1 : 0 };
+        return [id, { named: counts[id] ?? 0, ...voted }];
+      }),
+    );
+  },
+  happenings: ({ votes }, nameOf, anonymous) => voteHappenings(votes, nameOf, anonymous),
   view: (_card, { candidates, votes }, playerId, revealed) => ({
     type: 'vote',
     candidates: [...candidates],

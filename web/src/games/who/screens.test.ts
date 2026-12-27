@@ -21,6 +21,7 @@ const room = (game: Partial<WhoRoomView['game']> = {}): WhoRoomView => ({
     tripNumber: 0,
     stopsAvailable: 13,
     avatars: {},
+    line: null,
     adults: null,
     trip: null,
     results: null,
