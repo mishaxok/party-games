@@ -13,8 +13,9 @@ import {
   unpinRoom,
   type Player,
 } from '../../core/rooms.js';
-import { newSpySlot, roundOf, toRoomView, withRound, type SpyRoom } from './rooms.js';
-import { inRound, join, leave, player, testCatalog } from './catalog.fixture.js';
+import { inRound, join, leave, roundOf, toRoomView, withRound } from './room.fixture.js';
+import { newSpySlot, type SpyRoom } from './state.js';
+import { player, testCatalog } from './catalog.fixture.js';
 import { defaultSettings } from './settings.js';
 
 const settings = defaultSettings(testCatalog);

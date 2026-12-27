@@ -9,31 +9,32 @@ import {
 } from '@party/shared';
 import { createRoom } from '../../core/rooms.js';
 import { canonical } from '../../localText.js';
-import { inRound, join, leave, player, testCatalog } from './catalog.fixture.js';
+import { player, testCatalog } from './catalog.fixture.js';
+import { dealRoles, shuffle } from './game.js';
 import {
+  addCustomSet,
   answerQuestion,
   askQuestion,
   backToLobby,
+  cardFor,
   castVote,
-  dealRoles,
   endRound,
   guessSecret,
+  inRound,
+  join,
+  leave,
   passTurn,
-  resolveVotes,
-  shuffle,
-  startRound,
-} from './game.js';
-import {
-  cardFor,
-  newSpySlot,
   phaseOf,
+  resolveVotes,
   resultOf,
   roundOf,
+  startRound,
   toRoomView,
+  updateSettings,
   withRound,
-  type SpyRoom,
-} from './rooms.js';
-import { addCustomSet, defaultSettings, updateSettings } from './settings.js';
+} from './room.fixture.js';
+import { newSpySlot, type SpyRoom } from './state.js';
+import { defaultSettings } from './settings.js';
 
 function lobbyWith(count: number, settings = defaultSettings(testCatalog)): SpyRoom {
   let room = createRoom('ABCD', player('p0', 'P0'), newSpySlot(settings));

@@ -2,7 +2,7 @@
 // a plain object built from two states of the room. No database here, so it is easy to test.
 import type { RoundOutcome, SpyDifficulty, SpyMode, Winner } from '@party/shared';
 import { canonical, type LocalText } from '../localText.js';
-import { resultOf, roundOf, type SpyRoom } from '../games/spy/rooms.js';
+import { resultOf, roundOf, type SpyRoom } from '../games/spy/state.js';
 
 /** One round, by player names (a company's player is a name: stats/players.ts). */
 export interface RoundRecord {
@@ -37,8 +37,8 @@ export interface RoundRecord {
  * everything else: no round ended, an aborted round (back to the lobby, no results), an ordinary room.
  */
 export function roundRecord(before: SpyRoom, after: SpyRoom, endedAt: number): RoundRecord | null {
-  const round = roundOf(before);
-  const result = resultOf(after);
+  const round = roundOf(before.game);
+  const result = resultOf(after.game);
   if (!round || !after.company || !result) return null;
   // Everyone dealt in has a name here, even if they left before the end.
   const nameOf = (id: string) => round.names[id] ?? '?';

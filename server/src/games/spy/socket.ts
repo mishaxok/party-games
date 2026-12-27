@@ -1,5 +1,6 @@
 // Socket.IO glue for the "Spy" game: turns events into calls of the pure
-// functions from core/rooms.ts and settings.ts / game.ts here, and keeps the rooms in memory.
+// functions of the core (core/rooms.ts, core/game.ts) and keeps the rooms in memory. The rules
+// are behind `game` (definition.ts).
 //
 // A player is not the same thing as a connection. A phone that gets locked
 // loses its connection, then comes back on a new one with 'room:resume'.
@@ -25,11 +26,11 @@ import {
   normalizeName,
   normalizeRoomCode,
   pinRoom,
-  removePlayer,
   unpinRoom,
   setConnected,
   setLang,
 } from '../../core/rooms.js';
+import { asHost, contextOf, entryOf, leaveRoom, phaseOf, play, startGame, viewOf } from '../../core/game.js';
 import type { CompanyStore } from '../../companies/store.js';
 import { parseLang } from '../../localText.js';
 import { addressOf, type Guard } from '../../guard.js';
@@ -39,20 +40,9 @@ import { hashOwnerToken, isOwnerToken, newOwnerToken } from '../../owner.js';
 import type { PackStore } from '../../packs/store.js';
 import { roundRecord } from '../../stats/record.js';
 import type { StatsStore } from '../../stats/store.js';
-import { toLocationSetInfo, toWordSetInfo, type SpyCatalog } from './content.js';
-import {
-  answerQuestion,
-  askQuestion,
-  backToLobby,
-  castVote,
-  endRound,
-  guessSecret,
-  passTurn,
-  playerLeft,
-  startRound,
-} from './game.js';
-import { newSpySlot, phaseOf, resultOf, roundOf, spyEntry, toRoomView, type SpyRoom } from './rooms.js';
-import { addCustomSet, defaultSettings, restoreSettings, toCustomSet, updateSettings } from './settings.js';
+import type { SpyCatalog } from './content.js';
+import { spyGame, type SpyMove } from './definition.js';
+import { resultOf, roundOf, type SpyRoom } from './state.js';
 
 /** What the server remembers about each connection. */
 interface SpySocketData {
@@ -114,6 +104,8 @@ export function registerSpy(
   const graceMs = options.reconnectGraceMs ?? RECONNECT_GRACE_MS;
   const log = (options.log ?? silentLogger).child({ game: 'spy' });
   const guard = options.guard;
+  const game = spyGame(catalog);
+  const view = (room: SpyRoom, playerId: string) => viewOf(game, room, playerId, Date.now());
   const rooms = new Map<string, SpyRoom>();
   /** player id -> the connection that currently plays for them. */
   const activeSocket = new Map<string, SpySocket>();
@@ -127,7 +119,7 @@ export function registerSpy(
   function broadcast(room: SpyRoom): void {
     for (const player of room.players) {
       const socket = activeSocket.get(player.id);
-      if (socket?.data.roomCode === room.code) socket.emit('room:state', toRoomView(room, player.id));
+      if (socket?.data.roomCode === room.code) socket.emit('room:state', view(room, player.id));
     }
   }
 
@@ -181,10 +173,10 @@ export function registerSpy(
       log.info({ room, company: after.company !== null }, 'room created');
       return;
     }
-    const from = phaseOf(before);
-    const to = phaseOf(after);
+    const from = phaseOf(game, before);
+    const to = phaseOf(game, after);
     if (from === to) return;
-    const result = resultOf(after);
+    const result = resultOf(after.game);
     if (to === 'playing') {
       const { settings, memory } = after.game;
       log.info(
@@ -194,7 +186,7 @@ export function registerSpy(
       options.metrics?.roundStarted(settings.mode);
     } else if (result) {
       const { winner, outcome } = result;
-      const turns = roundOf(before)?.turns.length ?? 0;
+      const turns = roundOf(before.game)?.turns.length ?? 0;
       log.info({ room, round: result.roundNumber, winner, outcome: outcome.kind, turns }, 'round finished');
       options.metrics?.roundFinished(result.mode, winner);
     } else if (from === 'playing') {
@@ -239,8 +231,7 @@ export function registerSpy(
     activeSocket.delete(playerId);
     const room = rooms.get(roomCode);
     if (!room) return;
-    const removed = removePlayer(room, playerId);
-    const next = removed && playerLeft(removed, playerId);
+    const next = leaveRoom(game, room, playerId, Date.now());
     if (next) save(next);
     else {
       rooms.delete(roomCode);
@@ -254,19 +245,14 @@ export function registerSpy(
     if (left) removeFromRoom(left.roomCode, left.playerId);
   }
 
-  /** The built-in sets as a player reads them. */
-  function builtInSets(lang: PackLang) {
-    return { locationSets: toLocationSetInfo(catalog.sets, lang), wordSets: toWordSetInfo(catalog.wordSets, lang) };
-  }
-
   function entered(room: SpyRoom, playerId: string): EnterRoomResult {
     const player = room.players.find((p) => p.id === playerId)!;
     return {
       ok: true,
       playerId,
       sessionToken: player.token,
-      room: toRoomView(room, playerId),
-      ...builtInSets(player.lang),
+      room: view(room, playerId),
+      ...game.catalog(player.lang),
     };
   }
 
@@ -288,12 +274,11 @@ export function registerSpy(
     if (!room) {
       const company = companies.get(code);
       if (!company) return { ok: false, error: 'ROOM_NOT_FOUND' };
-      const ownerPacks = options.packs?.listOwnedByHash(company.ownerTokenHash).map(toCustomSet) ?? [];
-      const { settings, customSets, customWordSets } = restoreSettings(company.settings, catalog, ownerPacks);
+      const ownerPacks = options.packs?.listOwnedByHash(company.ownerTokenHash) ?? [];
       const opened = createRoom(
         code,
         player,
-        newSpySlot(settings, customSets, customWordSets),
+        game.restoreSlot(company.settings, ownerPacks),
         { name: company.name, ownerTokenHash: company.ownerTokenHash },
         isOwner(company, ownerToken),
       );
@@ -302,7 +287,7 @@ export function registerSpy(
       return entered(opened, player.id);
     }
 
-    const result = addPlayer(room, player, spyEntry(room), isOwner(room.company, ownerToken));
+    const result = addPlayer(room, player, entryOf(game, room), isOwner(room.company, ownerToken));
     if (!result.ok) return result;
     attach(socket, code, player.id);
     save(result.room);
@@ -322,6 +307,10 @@ export function registerSpy(
     if (!result.ok) return result;
     save(result.room);
     return { ok: true };
+  }
+
+  function move(socket: SpySocket, made: SpyMove) {
+    return applyToRoom(socket, (room, playerId) => play(game, room, playerId, made, Date.now()));
   }
 
   nsp.on('connection', (socket) => {
@@ -351,7 +340,7 @@ export function registerSpy(
       const host = newPlayer(randomUUID(), name, randomUUID(), parseLang(payload?.lang));
       // A company's code stays theirs even while its room is closed.
       const code = generateRoomCode((c) => rooms.has(c) || companies.get(c) !== undefined);
-      const room = createRoom(code, host, newSpySlot(defaultSettings(catalog)));
+      const room = createRoom(code, host, game.newSlot());
       attach(socket, code, host.id);
       save(room);
       ack(entered(room, host.id));
@@ -401,12 +390,12 @@ export function registerSpy(
       if (typeof ack !== 'function') return;
       const lang = parseLang(payload?.lang);
       const result = applyToRoom(socket, (room, playerId) => ({ ok: true, room: setLang(room, playerId, lang) }));
-      ack(result.ok ? { ok: true, ...builtInSets(lang) } : { ok: false, error: 'NOT_IN_ROOM' });
+      ack(result.ok ? { ok: true, ...game.catalog(lang) } : { ok: false, error: 'NOT_IN_ROOM' });
     });
 
     socket.on('room:updateSettings', (patch, ack) => {
       if (typeof ack !== 'function') return;
-      ack(applyToRoom(socket, (room, playerId) => updateSettings(room, playerId, patch, catalog)));
+      ack(applyToRoom(socket, (room, playerId) => asHost(room, playerId, () => game.changeSettings(room.game, patch, contextOf(room, Date.now())))));
     });
 
     socket.on('room:addPack', (payload, ack) => {
@@ -416,8 +405,7 @@ export function registerSpy(
       // Only the owner's token finds the pack: knowing its id is not enough.
       const pack = ownerToken ? options.packs?.listOwned(ownerToken).find((p) => p.id === packId) : undefined;
       if (!pack) return ack({ ok: false, error: 'PACK_NOT_FOUND' });
-      const custom = toCustomSet(pack);
-      const result = applyToRoom(socket, (room, playerId) => addCustomSet(room, playerId, custom));
+      const result = applyToRoom(socket, (room, playerId) => asHost(room, playerId, () => game.addPack(room.game, pack, contextOf(room, Date.now()))));
       if (result.ok) log.info({ room: socket.data.roomCode, type: pack.type, items: pack.items.length }, 'pack added to room');
       ack(result);
     });
@@ -457,47 +445,43 @@ export function registerSpy(
 
     socket.on('game:start', (ack) => {
       if (typeof ack !== 'function') return;
-      ack(applyToRoom(socket, (room, playerId) => startRound(room, playerId, catalog, Date.now())));
+      ack(applyToRoom(socket, (room, playerId) => startGame(game, room, playerId, Date.now())));
     });
 
     socket.on('game:ask', (payload, ack) => {
       if (typeof ack !== 'function') return;
-      ack(applyToRoom(socket, (room, playerId) => passTurn(room, playerId, payload?.targetId, Date.now())));
+      ack(move(socket, { type: 'ask', targetId: payload?.targetId }));
     });
 
     // Online mode. The texts stay in the room's memory: never logged, never stored.
     socket.on('game:question', (payload, ack) => {
       if (typeof ack !== 'function') return;
-      ack(
-        applyToRoom(socket, (room, playerId) =>
-          askQuestion(room, playerId, payload?.targetId, payload?.text, Date.now()),
-        ),
-      );
+      ack(move(socket, { type: 'question', targetId: payload?.targetId, text: payload?.text }));
     });
 
     socket.on('game:answer', (payload, ack) => {
       if (typeof ack !== 'function') return;
-      ack(applyToRoom(socket, (room, playerId) => answerQuestion(room, playerId, payload?.text, Date.now())));
+      ack(move(socket, { type: 'answer', text: payload?.text }));
     });
 
     socket.on('game:vote', (payload, ack) => {
       if (typeof ack !== 'function') return;
-      ack(applyToRoom(socket, (room, playerId) => castVote(room, playerId, payload?.suspectId)));
+      ack(move(socket, { type: 'vote', suspectId: payload?.suspectId }));
     });
 
     socket.on('game:guess', (payload, ack) => {
       if (typeof ack !== 'function') return;
-      ack(applyToRoom(socket, (room, playerId) => guessSecret(room, playerId, payload?.guess)));
+      ack(move(socket, { type: 'guess', guess: payload?.guess }));
     });
 
     socket.on('game:end', (ack) => {
       if (typeof ack !== 'function') return;
-      ack(applyToRoom(socket, endRound));
+      ack(move(socket, { type: 'end' }));
     });
 
     socket.on('game:toLobby', (ack) => {
       if (typeof ack !== 'function') return;
-      ack(applyToRoom(socket, backToLobby));
+      ack(move(socket, { type: 'toLobby' }));
     });
 
     socket.on('clock:sync', (ack) => {
@@ -522,7 +506,7 @@ export function registerSpy(
   return {
     announceRestart: () => void nsp.emit('server:restarting'),
     rooms: () => rooms.size,
-    roundsInProgress: () => [...rooms.values()].filter((r) => phaseOf(r) === 'playing').length,
+    roundsInProgress: () => [...rooms.values()].filter((r) => phaseOf(game, r) === 'playing').length,
     playersOnline: () =>
       [...rooms.values()].reduce((sum, r) => sum + r.players.filter((p) => p.connected).length, 0),
   };

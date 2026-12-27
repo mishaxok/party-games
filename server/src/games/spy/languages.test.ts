@@ -6,9 +6,9 @@ import { createRoom, newPlayer, setLang, type Player } from '../../core/rooms.js
 import { allTexts, canonical, textIn } from '../../localText.js';
 import { loadBuiltinPacks } from '../../packs/builtin.js';
 import { roundRecord } from '../../stats/record.js';
+import { guessSecret, resultOf, roundOf, startRound, toRoomView, withRound } from './room.fixture.js';
 import { itemTranslator, spyCatalog, type LocationSet } from './content.js';
-import { guessSecret, startRound } from './game.js';
-import { newSpySlot, resultOf, roundOf, toRoomView, withRound, type SpyRoom } from './rooms.js';
+import { newSpySlot, type SpyRoom } from './state.js';
 import { defaultSettings } from './settings.js';
 
 const catalog = spyCatalog(loadBuiltinPacks(fileURLToPath(new URL('../../../../content/packs', import.meta.url))));
