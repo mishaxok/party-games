@@ -1,4 +1,5 @@
 // "What will the hero do": the hero answers honestly, the others guess what it will be.
+import { heroHappenings } from '../narrator.js';
 import { POINTS, share } from '../scoring.js';
 import type { TripCard } from '../plan.js';
 import { without, type CardModule } from './card.js';
@@ -14,6 +15,12 @@ export interface HeroData {
 }
 
 const SECONDS = 30;
+
+/** The guesses, and how many of them are right. */
+function guessesOf({ heroId, answers }: HeroData) {
+  const guesses = Object.entries(without(answers, heroId));
+  return { guesses, right: guesses.filter(([, guess]) => guess === answers[heroId]).length };
+}
 
 export const hero: CardModule<HeroCard, HeroData> = {
   type: 'hero',
@@ -32,13 +39,21 @@ export const hero: CardModule<HeroCard, HeroData> = {
     return { ...data, waitsFor: data.waitsFor.filter((id) => id !== playerId), answers: without(data.answers, playerId) };
   },
   leaders: () => [],
-  score({ heroId, answers }) {
-    const guesses = Object.entries(without(answers, heroId));
-    const right = guesses.filter(([, guess]) => guess === answers[heroId]);
+  score(data) {
+    const { heroId, answers } = data;
+    const { guesses, right } = guessesOf(data);
     return {
       ...Object.fromEntries(guesses.map(([id, guess]) => [id, guess === answers[heroId] ? POINTS.guess : 0])),
-      [heroId]: share(POINTS.hero, right.length, guesses.length),
+      [heroId]: share(POINTS.hero, right, guesses.length),
     };
+  },
+  facts(data) {
+    const { guesses, right } = guessesOf(data);
+    return { [data.heroId]: { guesses: guesses.length, guessed: right } };
+  },
+  happenings(data, nameOf) {
+    const { guesses, right } = guessesOf(data);
+    return heroHappenings(right, guesses.length, nameOf(data.heroId));
   },
   view({ options, optionsKind }, { heroId, answers }, playerId, revealed) {
     const answer = answers[heroId];

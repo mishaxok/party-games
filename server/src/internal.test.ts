@@ -94,12 +94,12 @@ describe('internal server', () => {
       expect(after).toContain('party_rounds_finished_total{mode="locations",winner="civilians"} 0\n');
     });
 
-    it('never carries room codes, names or other labels than mode, winner and kind', async () => {
+    it('never carries room codes, names or other labels than the fixed ones', async () => {
       const { code, playing } = await playRound();
       for (const text of [playing, await metrics()]) {
         for (const secret of [code, 'Аня', 'Борис', 'Вера']) expect(text).not.toContain(secret);
         const labelNames = [...text.matchAll(/[{,]([a-z_]+)="/g)].map((m) => m[1]);
-        expect(new Set(labelNames)).toEqual(new Set(['mode', 'winner', 'kind']));
+        expect(new Set(labelNames)).toEqual(new Set(['mode', 'winner', 'kind', 'length', 'end', 'type']));
       }
     });
   });

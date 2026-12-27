@@ -168,12 +168,21 @@ export interface WhoTrip {
   endsWithoutPlayersAt: number | null;
 }
 
+/** One for each player at the end; only "company" may be given to several. */
+export const WHO_TITLES = [
+  'telepath', 'ownOpinion', 'star', 'greyCardinal', 'openBook', 'darkHorse', 'allIn', 'lightning',
+  'philosopher', 'comeback', 'steady', 'secondThought', 'selfCritic', 'thrifty', 'company',
+] as const;
+export type WhoTitle = (typeof WHO_TITLES)[number];
+
 export interface WhoResults {
   /** Too few players were left to finish. */
   early: boolean;
   stops: number;
   cards: number;
   table: WhoTableRow[];
+  /** Player id -> their title. */
+  titles: Record<string, WhoTitle>;
 }
 
 /** The game as one player sees it. */
@@ -186,6 +195,8 @@ export interface WhoGameView {
   stopsAvailable: number;
   /** Player id -> their animal (an index in WHO_AVATARS); whoever has left the trip too. */
   avatars: Record<string, number>;
+  /** What the narrator says now, in Russian like the questions; null: nothing. */
+  line: string | null;
   /** Only on the 18+ level. */
   adults: AdultCheck | null;
   /** Only while playing. */

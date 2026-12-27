@@ -3,6 +3,9 @@ import { openPhone, test, typeName, type Phone } from './phones';
 
 // "Кто из нас?": from the page of the game to the results, on several phones.
 
+// Every test has a room and an address of its own, so they needn't wait for one another.
+test.describe.configure({ mode: 'parallel' });
+
 const NAMES = ['Миша', 'Аня', 'Олег', 'Ира'];
 
 async function gather(browser: Browser, names = NAMES): Promise<Phone[]> {
@@ -57,7 +60,7 @@ test('a short trip of four, with a reload in the middle of a question', async ({
     await next(host!.page).click();
   }
 
-  await onAll(phones, (page) => expect(page.getByText('Поездка окончена')).toBeVisible());
+  await onAll(phones, (page) => expect(page.getByText('Итоги поездки')).toBeVisible());
   await expect(guest!.page.getByText('Позади 2 остановки и 10 вопросов')).toBeVisible();
   await host!.page.getByRole('button', { name: 'Ещё поездка' }).click();
   await onAll(phones, (page) => expect(page.getByText('Остановка 1 из 2')).toBeVisible());
@@ -221,4 +224,59 @@ test('the question and the counter stay in sight while the answers scroll', asyn
   await choice(low).first().scrollIntoViewIfNeeded();
   await choice(low).last().click();
   await expect(page.getByText('Ответили: 2 из 8')).toBeVisible();
+});
+
+test('from the lobby to the results: a title for everybody, a new trip with new questions, back to the settings', async ({ browser }) => {
+  const phones = await gather(browser);
+  const [host, guest] = phones;
+  await expect(guest!.page.locator('.narrator')).toHaveText(/\S/); // the narrator greets everybody in the lobby
+  await host!.page.getByRole('radio', { name: 'Короткая' }).click();
+  await start(host!.page).click();
+
+  /** Plays so many stops and gives back their questions. */
+  async function play(stops: number): Promise<string[]> {
+    const questions: string[] = [];
+    for (let stop = 1; stop <= stops; stop++) {
+      await onAll(phones, (page) => expect(page.getByText(`Остановка ${stop} из 2`)).toBeVisible());
+      await next(host!.page).click();
+      for (let card = 1; card <= 5; card++) {
+        await onAll(phones, (page) => expect(page.getByText(`Вопрос ${card} из 5`)).toBeVisible());
+        questions.push(await guest!.page.locator('.trip-question').innerText());
+        await choice(guest!.page).first().click();
+        await expect(guest!.page.getByText('Готово, ждём остальных')).toBeVisible();
+        if (stop === 1 && card === 4) {
+          await guest!.page.reload(); // in the middle of an answer about a hero
+          await expect(choice(guest!.page).first()).toHaveAttribute('aria-pressed', 'true');
+          await expect(host!.page.getByText('Ответили: 1 из 4')).toBeVisible();
+        }
+        await Promise.all(phones.filter((phone) => phone !== guest).map(({ page }) => choice(page).first().click()));
+        await expect(guest!.page.locator('.reveal')).toBeVisible();
+        // Everybody has answered the same: the narrator can't keep silent the first time.
+        if (stop === 1 && card === 1) await onAll(phones, (page) => expect(page.locator('.narrator')).toHaveCount(1));
+        await next(host!.page).click();
+      }
+      await expect(guest!.page.getByText('Остановка позади')).toBeVisible();
+      await next(host!.page).click();
+    }
+    return questions;
+  }
+
+  const first = await play(2);
+  await onAll(phones, (page) => expect(page.getByText('Итоги поездки')).toBeVisible());
+  await expect(guest!.page.getByRole('list', { name: 'Пьедестал' })).toBeVisible();
+  const titles = guest!.page.getByRole('list', { name: 'Таблица' }).locator('.player-title');
+  await expect(titles).toHaveCount(4);
+  // The same on every phone, and still there after a reload.
+  const given = await titles.allInnerTexts();
+  await guest!.page.reload();
+  await expect(titles).toHaveText(given.map((title) => title.replace(/\s+/g, ' ')), { useInnerText: true });
+  expect(await host!.page.locator('.player-title').allInnerTexts()).toEqual(given);
+  await expect(guest!.page.locator('.narrator')).toHaveCount(1);
+
+  await host!.page.getByRole('button', { name: 'В лобби' }).click();
+  await onAll(phones, (page) => expect(page.getByText('Кто за столом')).toBeVisible());
+  await expect(guest!.page.getByText('Длина: Короткая')).toBeVisible();
+  await host!.page.getByRole('button', { name: 'Новая поездка' }).click();
+  const second = await play(1);
+  expect(first.filter((question) => second.includes(question))).toEqual([]);
 });

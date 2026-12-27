@@ -5,6 +5,8 @@ import { act, startTrip, useMoves } from './actions';
 import { Avatars } from './Avatar';
 import { AdultPanel } from './AdultPanel';
 import { startHint } from './hint';
+import { Narrator } from './Narrator';
+import { Podium } from './Podium';
 import { PointsTable } from './PointsTable';
 import { useWhoTexts } from './texts';
 
@@ -28,7 +30,9 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
       </div>
 
       <Avatars value={room.game.avatars}>
-        <PointsTable rows={results.table} playerId={playerId} />
+        <Podium rows={results.table} />
+        <Narrator line={room.game.line} />
+        <PointsTable rows={results.table} playerId={playerId} titles={results.titles} />
       </Avatars>
 
       {/* Somebody new came in since the last trip: 18+ needs their word too. */}
@@ -49,7 +53,7 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
           </button>
         </>
       ) : (
-        <p className="muted hint">{t.results.waitHost}</p>
+        <p className="muted hint">{texts.waitHost}</p>
       )}
       {error && <p className="error">{error}</p>}
 

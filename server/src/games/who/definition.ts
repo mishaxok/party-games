@@ -2,6 +2,7 @@
 // only connects them.
 import { WHO, type WhoCatalogInfo, type WhoErrorCode } from '@party/shared';
 import type { GameDefinition } from '../../core/game.js';
+import type { Metrics } from '../../metrics.js';
 import { giveAvatar } from './avatars.js';
 import type { WhoContent } from './content.js';
 import { parseWhoMove, type WhoMove } from './moves.js';
@@ -12,7 +13,7 @@ import { whoLobbyView, whoView, type WhoLobbyView, type WhoPlayView } from './vi
 
 export type WhoDefinition = GameDefinition<WhoSlot, WhoMove, WhoErrorCode, WhoCatalogInfo, WhoLobbyView, WhoPlayView>;
 
-export function whoGame(content: WhoContent): WhoDefinition {
+export function whoGame(content: WhoContent, { metrics }: { metrics: Pick<Metrics, 'tripStarted' | 'tripFinished' | 'cardPlayed'> }): WhoDefinition {
   const catalog = catalogOf(content);
   return {
     info: WHO,
@@ -26,12 +27,12 @@ export function whoGame(content: WhoContent): WhoDefinition {
     playerJoined: giveAvatar,
     parseMove: parseWhoMove,
     reduce(slot, action, ctx) {
-      if (action.type === 'playerLeft') return { ok: true, slot: playerLeft(slot, ctx, action.playerId) };
-      if (action.type !== 'player') return { ok: true, slot: lookAgain(slot, ctx) };
+      if (action.type === 'playerLeft') return { ok: true, slot: playerLeft(slot, ctx, action.playerId, content) };
+      if (action.type !== 'player') return { ok: true, slot: lookAgain(slot, ctx, content) };
       const { playerId, move } = action;
       switch (move.type) {
         case 'answer':
-          return answer(slot, ctx, playerId, move.step, move.answer, move.joker);
+          return answer(slot, ctx, playerId, move.step, move.answer, move.joker, content);
         case 'next':
           return next(slot, ctx, playerId, move.step, content);
         case 'swap':
@@ -52,11 +53,17 @@ export function whoGame(content: WhoContent): WhoDefinition {
     onChange(before, after, { log }) {
       const from = before.game.state?.phase;
       const { state, settings, memory } = after.game;
+      const [was, is] = [tripOf(before.game), tripOf(after.game)];
+      if (was && is?.current && is.cardsPlayed > was.cardsPlayed) metrics.cardPlayed(is.current.card.type);
       if (from === state?.phase) return;
       const trip = { room: after.code, trip: memory.tripNumber, players: after.players.length };
-      if (tripOf(after.game)) log.info({ ...trip, length: settings.length, level: settings.level, pace: settings.pace }, 'trip started');
+      if (is) {
+        metrics.tripStarted(settings.length);
+        log.info({ ...trip, length: settings.length, level: settings.level, pace: settings.pace }, 'trip started');
+      }
       else if (state?.phase === 'results') {
         const { early, stops, cards } = state.finished; // not the table: it has names
+        metrics.tripFinished(settings.length, early ? 'early' : 'full');
         log.info({ ...trip, early, stops, cards }, 'trip finished');
       }
     },

@@ -2,11 +2,15 @@ import type { WhoCatalogInfo, WhoRoomView } from '@party/shared';
 import type { GameScreens } from '../../room/game';
 import { Avatar, Avatars } from './Avatar';
 import { whoError } from './actions';
+import { tripCue, type PublicTrip } from './cues';
 import { startHint } from './hint';
 import { ResultsScreen } from './ResultsScreen';
 import { SettingsPanel } from './SettingsPanel';
 import { getWhoTexts } from './texts';
 import { TripScreen } from './TripScreen';
+
+/** Only this of the room is heard. */
+const publicTrip = ({ code, phase, game }: WhoRoomView): PublicTrip => ({ code, phase, step: game.trip?.step ?? null });
 
 /** "Кто из нас?" for the common screens. */
 export const whoScreens: GameScreens<WhoRoomView, WhoCatalogInfo> = {
@@ -22,5 +26,5 @@ export const whoScreens: GameScreens<WhoRoomView, WhoCatalogInfo> = {
   Playing: TripScreen,
   Results: ResultsScreen,
   rules: () => ({ cards: getWhoTexts().rules }),
-  cue: () => null,
+  cue: (before, now) => tripCue(before && publicTrip(before), now && publicTrip(now)),
 };

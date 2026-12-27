@@ -58,3 +58,14 @@ describe('the animals of the players', () => {
     comeAndGo(100);
   });
 });
+
+it('whoever leaves from the results keeps their animal there: the table still has them', () => {
+  const table = new Table(4, { length: 'short' });
+  table.start();
+  table.finish();
+  const { avatars } = table.view().game;
+  table.leave('p4');
+  expect(table.view().game.avatars).toEqual(avatars);
+  expect(table.view().game.results!.titles.p4).toBeDefined();
+  expect(table.send('p1', { type: 'toLobby' })).toBe('ok');
+});

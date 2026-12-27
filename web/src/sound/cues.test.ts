@@ -77,6 +77,6 @@ describe('a sound never gives the spy away', () => {
     const noisy = readdirSync(src, { recursive: true, encoding: 'utf8' })
       .filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.'))
       .filter((file) => /playCue\(|\.vibrate\b|AudioContext|new Audio\b|<audio/.test(readFileSync(`${src}/${file}`, 'utf8')));
-    expect(noisy.sort()).toEqual(['games/spy/RoundTimer.tsx', 'room/RoomApp.tsx', 'settings/SettingsButton.tsx', 'sound/play.ts']);
+    expect(noisy.sort()).toEqual(['games/spy/RoundTimer.tsx', 'games/who/StepTimer.tsx', 'room/RoomApp.tsx', 'settings/SettingsButton.tsx', 'sound/play.ts']);
   });
 });

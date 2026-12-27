@@ -14,6 +14,7 @@ import {
 import { useLang, useT } from '../../i18n';
 import type { LobbySettingsProps } from '../../room/game';
 import { AdultPanel } from './AdultPanel';
+import { Narrator } from './Narrator';
 import { useWhoTexts } from './texts';
 
 interface ChoiceProps<Option extends string | number> {
@@ -81,6 +82,7 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
   if (!isHost) {
     return (
       <>
+        <Narrator line={room.game.line} />
         <section className="settings">
           <h2>{t.settings.title}</h2>
           <p>
@@ -114,6 +116,7 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
 
   return (
     <>
+      <Narrator line={room.game.line} />
       <section className="settings">
         <h2>{t.settings.title}</h2>
         <Choice

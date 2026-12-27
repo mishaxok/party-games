@@ -9,6 +9,12 @@ export type Cue =
   | 'turn'
   | 'minuteLeft'
   | 'timeUp'
+  /** One of the last seconds to answer. */
+  | 'tick'
+  /** A question to everybody. */
+  | 'question'
+  /** The answers are shown. */
+  | 'reveal'
   /** The round is over: the same for those who won and those who lost. */
   | 'results';
 

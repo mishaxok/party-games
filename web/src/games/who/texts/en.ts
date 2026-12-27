@@ -89,10 +89,29 @@ export const en: WhoTexts = {
   },
 
   results: {
-    title: 'The trip is over 🏁',
+    podium: 'The podium',
+    title: 'The trip in numbers 🏁',
     early: 'The trip ended early: too few players were left',
     summary: (stops, cards) => `${countEn(stops, 'stop')} and ${countEn(cards, 'question')} behind you`,
     again: 'One more trip',
+  },
+
+  titles: {
+    telepath: { icon: '🔮', name: 'Telepath', about: 'Agrees with the others a lot' },
+    ownOpinion: { icon: '🧭', name: 'A mind of their own', about: 'Few agree, and that is fine' },
+    star: { icon: '🌟', name: 'Star of the trip', about: 'The name that kept coming up' },
+    greyCardinal: { icon: '🕶️', name: 'Grey cardinal', about: 'Hardly a vote. Suspicious' },
+    openBook: { icon: '📖', name: 'Open book', about: 'A hero who is easy to guess' },
+    darkHorse: { icon: '🐴', name: 'Dark horse', about: 'A hero nobody can guess' },
+    allIn: { icon: '🃏', name: 'All in', about: 'The jokers paid off' },
+    lightning: { icon: '⚡', name: 'Lightning', about: 'Answers before the question ends' },
+    philosopher: { icon: '🦉', name: 'Philosopher', about: 'Every answer is thought through' },
+    comeback: { icon: '🚀', name: 'Comeback of the night', about: 'A leap up the table' },
+    steady: { icon: '⚓', name: 'Steady', about: 'Hardly ever changed places' },
+    secondThought: { icon: '🔁', name: 'Second thoughts', about: 'An answer can always be changed' },
+    selfCritic: { icon: '🪞', name: 'Self-critic', about: 'Votes for themselves. Honest' },
+    thrifty: { icon: '🐿️', name: 'Thrifty', about: 'Jokers saved for a rainy day' },
+    company: { icon: '🤝', name: 'Good company', about: 'It would not be the same without them' },
   },
 
   rules: [
@@ -101,6 +120,7 @@ export const en: WhoTexts = {
     { icon: '🎭', title: 'What will the hero choose?', text: 'The hero honestly says what they would do. The others guess it.' },
     { icon: '🃏', title: 'Points and jokers', text: 'Agree with the others or guess the hero to get points. A joker doubles them for one question. The last stop is double.' },
     { icon: '🔄', title: 'Another question', text: 'Don’t like a question? Once a trip you can replace it. Nobody will know who did.' },
+    { icon: '🏆', title: 'The results', text: 'At the end there is a podium and a title for everybody, the last place too.' },
   ],
 
   errors: {

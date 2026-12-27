@@ -1,8 +1,9 @@
 // What the game keeps in a room (`room.game`). Secret: what a player may see of it is in view.ts.
-import type { WhoSettings, WhoStepKind, WhoTableRow } from '@party/shared';
+import type { WhoSettings, WhoStepKind, WhoTableRow, WhoTitle } from '@party/shared';
 import type { GameSlot } from '../../core/rooms.js';
 import type { Points } from './scoring.js';
 import type { TripCard, TripCardType } from './plan.js';
+import type { Answering, Places, Tallies } from './tally.js';
 
 export interface PlannedStop {
   id: string;
@@ -33,6 +34,8 @@ export interface CurrentCard {
   jokers: string[];
   /** On the reveal: what it has brought. */
   points: Points | null;
+  /** By player: when they answered and how often they changed it. */
+  answering: Readonly<Record<string, Answering>>;
 }
 
 /** A trip being played. */
@@ -63,6 +66,16 @@ export interface Trip {
   stopScores: Points;
   /** Jokers spent, by player. */
   jokersUsed: Points;
+  /** For the titles. */
+  tallies: Tallies;
+  places: Places;
+  /** What the narrator says on this step; null: nothing. */
+  line: string | null;
+  /** Lines said on this trip, before the names were put in. */
+  said: string[];
+  /** The narrator has spoken of the last place / on this stop of the one who is still thinking. */
+  lastPlaceSaid: boolean;
+  waitingSaid: boolean;
   /** Since when fewer players are here than the game needs. */
   fewSince: number | null;
   /** The last moment the rules have looked at: a deadline is always after it. */
@@ -74,6 +87,8 @@ export interface Finished {
   stops: number;
   cards: number;
   table: WhoTableRow[];
+  titles: Record<string, WhoTitle>;
+  line: string | null;
 }
 
 export interface WhoMemory {

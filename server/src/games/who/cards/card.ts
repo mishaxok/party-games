@@ -1,7 +1,9 @@
 // What a card is for the trip. Time, "Next", other questions and the queue of heroes are the trip's
 // (trip.ts): a card knows only what is asked, what may be answered and what is shown.
 import type { WhoHeroCard, WhoVoteCard } from '@party/shared';
+import type { Happening } from '../narrator.js';
 import type { Points } from '../scoring.js';
+import type { CardFacts } from '../tally.js';
 import type { TripCard, TripCardType } from '../plan.js';
 
 /** The part of a card's view that is its own. */
@@ -32,6 +34,10 @@ export interface CardModule<Card extends TripCard, Data> {
   leaders(data: Data): readonly string[];
   /** Who gets what, rounded; without jokers and other multipliers, which are the trip's. */
   score(data: Data): Points;
+  /** What it tells about the players: the titles are given for it. */
+  facts(data: Data): Readonly<Record<string, CardFacts>>;
+  /** What the narrator may speak of, the rarest first; `anonymous`: nobody may be told who voted how. */
+  happenings(data: Data, nameOf: (id: string) => string, anonymous: boolean): readonly Happening[];
   /** `revealed`: false while they answer, then nothing of the others' answers may be in it. */
   view(card: Card, data: Data, playerId: string | null, revealed: boolean): CardView;
 }
