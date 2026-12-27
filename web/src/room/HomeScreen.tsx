@@ -5,6 +5,7 @@ import { useT } from '../i18n';
 const NAME_KEY = 'party:name';
 
 interface Props {
+  title: string;
   initialCode: string;
   busy: boolean;
   error: string;
@@ -12,7 +13,7 @@ interface Props {
   onJoin: (code: string, name: string) => void;
 }
 
-export function HomeScreen({ initialCode, busy, error, onCreate, onJoin }: Props) {
+export function HomeScreen({ title, initialCode, busy, error, onCreate, onJoin }: Props) {
   const t = useT();
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
   const [code, setCode] = useState(initialCode);
@@ -31,7 +32,7 @@ export function HomeScreen({ initialCode, busy, error, onCreate, onJoin }: Props
 
   return (
     <>
-      <h1>{t.spy}</h1>
+      <h1>{title}</h1>
 
       <label className="field">
         <span>{t.home.name}</span>

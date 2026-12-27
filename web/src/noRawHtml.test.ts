@@ -23,7 +23,7 @@ const BANNED = [
 
 describe('no raw HTML in the site', () => {
   it('reads the site sources', () => {
-    expect(Object.keys(sources)).toContain('./spy/SpyApp.tsx');
+    expect(Object.keys(sources)).toContain('./room/RoomApp.tsx');
     expect(Object.keys(sources).length).toBeGreaterThan(20);
   });
 

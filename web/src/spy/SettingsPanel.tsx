@@ -12,7 +12,7 @@ import {
 import { loadOwnerToken } from '../owner';
 import { listPacks } from '../packs/api';
 import { useT } from '../i18n';
-import type { SettingsOutcome } from './errors';
+import type { SettingsOutcome } from '../room/outcomes';
 import { spyHintText } from './rules';
 
 interface Props {

@@ -3,7 +3,7 @@ import type { RoundInfo } from '@party/shared';
 import { useT } from '../i18n';
 import { timerCue } from '../sound/cues';
 import { playCue } from '../sound/play';
-import { formatRemaining, serverNow } from './clock';
+import { formatRemaining, serverNow } from '../room/clock';
 
 const WARNING_MS = 60_000;
 

@@ -2,7 +2,9 @@
 // was locked, the tab reloaded or the network dropped.
 import type { EnterResult, RoomViewBase, SavedSession } from '@party/shared';
 
-const KEY = 'spy:session';
+const KEY = 'party:session';
+/** The key before the site had several games: a place saved under it is still good. */
+const OLD_KEY = 'spy:session';
 
 /** Reads what localStorage had; anything malformed counts as nothing. */
 export function parseSavedSession(raw: string | null): SavedSession | null {
@@ -40,7 +42,11 @@ export function shouldResume(saved: SavedSession, codeFromUrl: string): boolean 
 // localStorage can throw (private mode, storage full): the game still works without it.
 export function loadSession(): SavedSession | null {
   try {
-    return parseSavedSession(localStorage.getItem(KEY));
+    const saved = parseSavedSession(localStorage.getItem(KEY));
+    if (saved) return saved;
+    const old = parseSavedSession(localStorage.getItem(OLD_KEY));
+    if (old) saveSession(old); // moves it to the new key
+    return old;
   } catch {
     return null;
   }
@@ -49,6 +55,7 @@ export function loadSession(): SavedSession | null {
 export function saveSession(session: SavedSession): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(session));
+    localStorage.removeItem(OLD_KEY);
   } catch {
     // ignore
   }
@@ -57,6 +64,7 @@ export function saveSession(session: SavedSession): void {
 export function clearSession(): void {
   try {
     localStorage.removeItem(KEY);
+    localStorage.removeItem(OLD_KEY);
   } catch {
     // ignore
   }

@@ -1,50 +1,44 @@
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import {
-  MAX_PLAYERS,
-  MIN_PLAYERS,
-  spyRoomPath,
-  type LocationSetInfo,
-  type RoomSettings,
-  type RoomView,
-  type WordSetInfo,
-} from '@party/shared';
+import { gameRoomPath } from '@party/shared';
 import { CompanyPanel } from './CompanyPanel';
-import type { DeleteCompanyOutcome, GameOutcome, PinOutcome, SettingsOutcome } from './errors';
+import type { AnyGameScreens, AnyRoom } from './game';
+import type { DeleteCompanyOutcome, MoveOutcome, PinOutcome, SettingsOutcome } from './outcomes';
 import { useT } from '../i18n';
-import { SettingsPanel } from './SettingsPanel';
 import { StatsLink } from './StatsLink';
 
 interface Props {
-  room: RoomView;
+  game: AnyGameScreens;
+  room: AnyRoom;
   playerId: string;
-  locationSets: LocationSetInfo[];
-  wordSets: WordSetInfo[];
-  onUpdateSettings: (patch: Partial<RoomSettings>) => Promise<SettingsOutcome>;
+  /** The game's built-in content, for its settings. */
+  catalog: unknown;
+  onUpdateSettings: (patch: object) => Promise<SettingsOutcome>;
   onAddPack: (packId: string, ownerToken: string) => Promise<SettingsOutcome>;
   onPin: (name: string) => Promise<PinOutcome>;
   onDeleteCompany: () => Promise<DeleteCompanyOutcome>;
-  onStartRound: () => Promise<GameOutcome>;
+  onStart: () => Promise<MoveOutcome>;
   onLeave: () => void;
 }
 
 type ShareStatus = 'idle' | 'copied' | 'failed';
 
+/** The lobby of any game: the invite, the players, the company. The settings in the middle are the game's. */
 export function LobbyScreen({
+  game,
   room,
   playerId,
-  locationSets,
-  wordSets,
+  catalog,
   onUpdateSettings,
   onAddPack,
   onPin,
   onDeleteCompany,
-  onStartRound,
+  onStart,
   onLeave,
 }: Props) {
   const t = useT();
-  const link = `${window.location.origin}${spyRoomPath(room.code)}`;
-  const missing = MIN_PLAYERS - room.players.length;
+  const link = `${window.location.origin}${gameRoomPath(game.info, room.code)}`;
+  const missing = game.info.minPlayers - room.players.length;
   const isHost = room.players.some((p) => p.id === playerId && p.isHost);
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
   const [starting, setStarting] = useState(false);
@@ -59,10 +53,10 @@ export function LobbyScreen({
     resetTimer.current = setTimeout(() => setShareStatus('idle'), 2000);
   }
 
-  async function startRound() {
+  async function start() {
     setStarting(true);
     setStartError('');
-    const result = await onStartRound();
+    const result = await onStart();
     // On success the room switches to the game screen by itself ('room:state').
     if (!result.ok) setStartError(t.errors.game[result.error]);
     setStarting(false);
@@ -72,7 +66,7 @@ export function LobbyScreen({
     // Phones: native share sheet (Telegram, WhatsApp…). Desktop: copy to clipboard.
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: t.spy, text: t.lobby.invite(room.code), url: link });
+        await navigator.share({ title: game.name(t), text: t.lobby.invite(room.code), url: link });
         return;
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return; // user closed the sheet
@@ -89,7 +83,7 @@ export function LobbyScreen({
   return (
     <>
       {room.company && <p className="company-name">🏠 {room.company.name}</p>}
-      <StatsLink room={room} />
+      <StatsLink game={game.info} room={room} />
       <p className="muted">{room.company ? t.lobby.companyCode : t.lobby.code}</p>
       <p className="room-code">{room.code}</p>
 
@@ -116,7 +110,7 @@ export function LobbyScreen({
       <p className="link-text">{link}</p>
 
       <h2>
-        {t.lobby.players} ({room.players.length}/{MAX_PLAYERS})
+        {t.lobby.players} ({room.players.length}/{game.info.maxPlayers})
       </h2>
       <ul className="players">
         {room.players.map((p) => (
@@ -131,12 +125,9 @@ export function LobbyScreen({
         ))}
       </ul>
 
-      <SettingsPanel
-        settings={room.settings}
-        locationSets={locationSets}
-        wordSets={wordSets}
-        customSets={room.customSets}
-        customWordSets={room.customWordSets}
+      <game.LobbySettings
+        room={room}
+        catalog={catalog}
         isHost={isHost}
         onUpdate={onUpdateSettings}
         onAddPack={onAddPack}
@@ -153,8 +144,8 @@ export function LobbyScreen({
       {/* Always within thumb reach: the host doesn't have to scroll past the QR and settings. */}
       <div className="action-bar">
         {isHost && (
-          <button type="button" className="primary" disabled={missing > 0 || starting} onClick={startRound}>
-            {room.roundNumber > 0 ? t.lobby.startNew : t.lobby.start}
+          <button type="button" className="primary" disabled={missing > 0 || starting} onClick={start}>
+            {game.startLabel(t, room)}
           </button>
         )}
         <p className="muted hint">
