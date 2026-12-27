@@ -131,6 +131,7 @@ web/src/room/          coming in, the lobby, the connection: the same for every 
 web/src/games/spy/     the screens of the game, a file of their own in the build
 web/src/               pack editor, statistics, settings, translations
 content/packs/         built-in packs (JSON), checked when the server starts
+content/who/           questions of the next game (in Russian), checked the same way
 e2e/                   Playwright: several phones play whole rounds
 scripts/, deploy/      deploy, rollback, backup, restore; systemd timers
 docs/                  reference, spec and SQL notes (in Russian)

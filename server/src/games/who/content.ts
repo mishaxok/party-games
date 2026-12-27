@@ -1,0 +1,215 @@
+// The texts of the game: content/who/content.ru.json, read only here. The site never gets the file,
+// a player sees a card when it is played. The rules of the texts are in docs/SPEC-who.md, section 10.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { textKey } from '@party/shared';
+import { z } from 'zod';
+
+export const MAX_QUESTION_LENGTH = 120;
+export const MAX_OPTION_LENGTH = 45;
+export const HERO_OPTIONS = 4;
+export const MIN_DECOYS = 3;
+
+/** 0: with parents, 1: with friends, 2: 18+. */
+export const LEVELS = [0, 1, 2] as const;
+export type Level = (typeof LEVELS)[number];
+
+export const THEMES = [
+  'travel', 'love', 'internet', 'home', 'work', 'family', 'money', 'nostalgia', 'tech', 'health', 'party',
+] as const;
+export type Theme = (typeof THEMES)[number];
+
+/** What the narrator may comment on. */
+export const LINE_EVENTS = [
+  'lobby', 'waiting', 'timeout', 'vote_unanimous', 'vote_split', 'vote_self', 'hero_all_right', 'hero_none_right',
+  'joker_win', 'joker_lost', 'lie_success', 'lie_failed', 'truth_nobody', 'whose_wrong', 'quip_knockout', 'quip_tie',
+  'new_leader', 'last_place', 'final_start', 'game_end',
+] as const;
+export type LineEvent = (typeof LINE_EVENTS)[number];
+
+/** One line of text, at most `max` characters. */
+const text = (max: number) =>
+  z
+    .string()
+    .max(max, `longer than ${max} characters`)
+    .refine((value) => value !== '' && value.trim() === value, 'empty, or has spaces around it')
+    .refine((value) => !/[\n\r\t]/.test(value), 'must be one line');
+
+/**
+ * A text with {placeholders}: exactly the ones in `names`, each as many times as its [least, most] says.
+ * `gap`: has one ___ for the answer.
+ */
+function template(max: number, names: Record<string, readonly [number, number]>, gap = false) {
+  return text(max).superRefine((value, ctx) => {
+    const problem = (message: string) => ctx.addIssue({ code: 'custom', message });
+    const found = [...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]!);
+    for (const [name, [least, most]] of Object.entries(names)) {
+      const count = found.filter((other) => other === name).length;
+      if (count < least || count > most) problem(`{${name}} must be there ${least === most ? least : `${least} to ${most}`} times, not ${count}`);
+    }
+    for (const name of found) if (!Object.hasOwn(names, name)) problem(`{${name}} doesn't belong here`);
+    if (/[{}]/.test(value.replace(/\{\w+\}/g, ''))) problem('a stray { or }');
+    const gaps = value.match(/_+/g) ?? [];
+    if (gap && (gaps.length !== 1 || gaps[0] !== '___')) problem('must have exactly one gap ___');
+    if (!gap && gaps.length > 0) problem('a gap ___ is not for this card');
+  });
+}
+
+const different = (values: readonly string[]) => new Set(values.map(textKey)).size === values.length;
+const answers = z.array(text(MAX_OPTION_LENGTH)).refine(different, 'two of them are the same');
+const decoys = answers.refine((list) => list.length >= MIN_DECOYS, `needs at least ${MIN_DECOYS}`);
+
+const level = z.union(LEVELS.map((value) => z.literal(value)), 'must be 0, 1 or 2');
+const ONCE = [1, 1] as const;
+const hint = text(MAX_OPTION_LENGTH);
+const card = { id: z.string(), level };
+
+const cardSchema = z.discriminatedUnion('type', [
+  z.strictObject({ ...card, type: z.literal('vote'), text: template(MAX_QUESTION_LENGTH, {}) }),
+  z
+    .strictObject({
+      ...card,
+      type: z.literal('hero'),
+      text: template(MAX_QUESTION_LENGTH, { hero: ONCE }),
+      options: answers.refine((list) => list.length === HERO_OPTIONS, `must be exactly ${HERO_OPTIONS}`),
+      /** The options are pictures. */
+      optionsKind: z.literal('emoji').optional(),
+    })
+    .refine(({ options, optionsKind }) => options.every((option) => /[\p{L}\p{N}]/u.test(option) !== (optionsKind === 'emoji')), {
+      path: ['options'],
+      message: 'pictures need "optionsKind": "emoji", words must not have it',
+    }),
+  z.strictObject({ ...card, type: z.literal('quip'), text: template(MAX_QUESTION_LENGTH, { hero: [0, 1] }, true) }),
+  z.strictObject({ ...card, type: z.literal('whose'), text: template(MAX_QUESTION_LENGTH, {}) }),
+  z.strictObject({ ...card, type: z.literal('truthHero'), text: template(MAX_QUESTION_LENGTH, { hero: ONCE }, true), hint, decoys }),
+]);
+export type StopCard = z.infer<typeof cardSchema>;
+
+const introSchema = z.union([
+  z.strictObject({ text: template(MAX_QUESTION_LENGTH, {}) }),
+  /** Only when somebody has won a stop already. */
+  z.strictObject({ text: template(MAX_QUESTION_LENGTH, { lastWinner: ONCE }), needs: z.literal('lastWinner') }),
+], 'must be a text, or a text with one {lastWinner} and "needs": "lastWinner"');
+
+const stopSchema = z
+  .strictObject({
+    id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'must be lowercase latin letters, digits and "-"'),
+    title: text(MAX_OPTION_LENGTH),
+    theme: z.enum(THEMES),
+    level,
+    intros: z.array(introSchema).refine((intros) => intros.some((intro) => !('needs' in intro)), 'needs one that always fits'),
+    cards: z.array(cardSchema).min(1),
+  })
+  .superRefine((stop, ctx) => {
+    for (const [i, { id, type, level: cardLevel }] of stop.cards.entries()) {
+      const problem = (message: string) => ctx.addIssue({ code: 'custom', path: ['cards', i], message });
+      if (!isNumbered(id, `${stop.id}.${type}`)) problem(`the id must be ${stop.id}.${type}.<number>`);
+      if (cardLevel < stop.level) problem(`level ${cardLevel} is lower than its stop's ${stop.level}`);
+    }
+  });
+export type Stop = z.infer<typeof stopSchema>;
+
+const factSchema = z
+  .strictObject({
+    ...card,
+    type: z.literal('truthWorld'),
+    topic: z.string(),
+    format: z.literal('gap'),
+    text: template(MAX_QUESTION_LENGTH, {}, true),
+    hint,
+    truth: text(MAX_OPTION_LENGTH),
+    /** Other ways to write the truth: a player who does so has not lied. */
+    accept: z.array(text(MAX_OPTION_LENGTH)),
+    decoys,
+    source: z.url({ protocol: /^https$/, message: 'must be an https link' }),
+  })
+  .superRefine(({ truth, accept, decoys: lies }, ctx) => {
+    const right = new Set([truth, ...accept].map(textKey));
+    for (const [i, lie] of lies.entries()) {
+      if (right.has(textKey(lie))) ctx.addIssue({ code: 'custom', path: ['decoys', i], message: 'is the truth' });
+    }
+  });
+export type WorldFact = z.infer<typeof factSchema>;
+
+const promptSchema = z.strictObject({ ...card, text: template(MAX_QUESTION_LENGTH, {}) });
+export type Prompt = z.infer<typeof promptSchema>;
+
+const contentSchema = z
+  .strictObject({
+    version: z.literal(1),
+    lang: z.literal('ru'),
+    levels: z.strictObject({ 0: text(MAX_OPTION_LENGTH), 1: text(MAX_OPTION_LENGTH), 2: text(MAX_OPTION_LENGTH) }),
+    stops: z.array(stopSchema).min(1),
+    /** Three answers at once: the final of the evening of jokes. */
+    triples: z.array(promptSchema),
+    /** Telepathy, for two. */
+    sync: z.array(promptSchema),
+    topics: z.record(z.string(), text(MAX_OPTION_LENGTH)),
+    facts: z.array(factSchema),
+    lines: z.record(z.enum(LINE_EVENTS), z.array(template(MAX_QUESTION_LENGTH, { name: [0, 1] })).min(1)),
+  })
+  .superRefine(({ stops, triples, sync, topics, facts }, ctx) => {
+    const problem = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
+    const lists = { triples: 'triple', sync: 'sync', facts: 'fact' } as const;
+    for (const [list, prefix] of Object.entries(lists)) {
+      for (const [i, { id }] of { triples, sync, facts }[list as keyof typeof lists].entries()) {
+        if (!isNumbered(id, prefix)) problem([list, i], `the id must be ${prefix}.<number>`);
+      }
+    }
+    for (const [i, { topic }] of facts.entries()) if (!Object.hasOwn(topics, topic)) problem(['facts', i], `no topic "${topic}"`);
+
+    // A room remembers by the id what it has played: two cards must never share one.
+    const seen = new Set<string>();
+    const once = (id: string, path: (string | number)[]) => (seen.has(id) ? problem(path, 'this id is taken') : seen.add(id));
+    for (const [s, stop] of stops.entries()) {
+      once(stop.id, ['stops', s]);
+      for (const [i, { id }] of stop.cards.entries()) once(id, ['stops', s, 'cards', i]);
+    }
+    for (const [list, items] of Object.entries({ triples, sync, facts })) {
+      for (const [i, { id }] of items.entries()) once(id, [list, i]);
+    }
+  });
+export type WhoContent = z.infer<typeof contentSchema>;
+
+function isNumbered(id: string, prefix: string): boolean {
+  return id.startsWith(`${prefix}.`) && /^[1-9]\d*$/.test(id.slice(prefix.length + 1));
+}
+
+/** "night-train.hero.1 options": the nearest thing that has an id, then the way to the problem in it. */
+function placeOf(data: unknown, path: readonly PropertyKey[]): string {
+  let here = data;
+  let from = '';
+  let rest: string[] = [];
+  for (const key of path) {
+    rest.push(String(key));
+    here = typeof here === 'object' && here !== null ? (here as Record<PropertyKey, unknown>)[key] : undefined;
+    const id = typeof here === 'object' && here !== null ? (here as { id?: unknown }).id : undefined;
+    if (typeof id === 'string') [from, rest] = [id, []];
+  }
+  return [from, rest.join('.')].filter(Boolean).join(' ') || 'the file';
+}
+
+export type ContentCheck = { ok: true; content: WhoContent } | { ok: false; problems: string[] };
+
+/** Every problem of the content, each naming its card. */
+export function checkWhoContent(data: unknown): ContentCheck {
+  const result = contentSchema.safeParse(data);
+  if (result.success) return { ok: true, content: result.data };
+  return { ok: false, problems: result.error.issues.map((issue) => `${placeOf(data, issue.path)}: ${issue.message}`) };
+}
+
+export const whoContentFile = (contentDir: string) => join(contentDir, 'who', 'content.ru.json');
+
+/** Throws with the file name and the problems: a mistake stops the server at startup, not a game later. */
+export function loadWhoContent(contentDir: string): WhoContent {
+  const file = whoContentFile(contentDir);
+  let data: unknown;
+  try {
+    data = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new Error(`${file}: ${(error as Error).message}`);
+  }
+  const result = checkWhoContent(data);
+  if (!result.ok) throw new Error(`${file}:\n${result.problems.map((problem) => `  ${problem}`).join('\n')}`);
+  return result.content;
+}
