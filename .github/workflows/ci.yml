@@ -43,6 +43,10 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # The questions of the game: lengths, ids, decoys, sources, and docs/QUESTIONS.md is up to date.
+      - name: Content
+        run: npm run content:check
+
       - name: Tests
         run: npm test
 

@@ -7,6 +7,7 @@ import { createLogger } from './logger.js';
 import { loadBuiltinPacks } from './packs/builtin.js';
 import { createPackStore } from './packs/store.js';
 import { spyCatalog } from './games/spy/content.js';
+import { loadWhoContent } from './games/who/content.js';
 
 // JSON lines on stdout (docker logs); readable lines in development (`npm run dev`).
 // LOG_FORMAT=json|pretty overrides; LOG_LEVEL=debug|info|warn|error (default info).
@@ -32,7 +33,7 @@ const INTERNAL_PORT = Number(process.env.INTERNAL_PORT ?? 9300);
 const STATIC_DIR =
   process.env.STATIC_DIR ?? fileURLToPath(new URL('../../web/dist', import.meta.url));
 
-// Same layout in the repo and in the Docker image: <root>/content/packs/...
+// Same layout in the repo and in the Docker image: <root>/content/packs/..., <root>/content/who/...
 const CONTENT_DIR =
   process.env.CONTENT_DIR ?? fileURLToPath(new URL('../../content', import.meta.url));
 
@@ -51,6 +52,10 @@ if (version > MIGRATIONS.length) {
 const builtinPacks = loadBuiltinPacks(`${CONTENT_DIR}/packs`);
 const packs = createPackStore(db, builtinPacks.map((pack) => pack.ru));
 log.info({ builtIn: builtinPacks.length }, 'packs ready');
+
+// The game itself is not there yet, but a mistake in its texts must not wait for it.
+const whoContent = loadWhoContent(CONTENT_DIR);
+log.info({ stops: whoContent.stops.length, facts: whoContent.facts.length }, 'questions ready');
 
 const { httpServer, io, rooms, metrics } = createApp({
   db,
