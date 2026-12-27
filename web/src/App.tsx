@@ -1,18 +1,21 @@
-import { lazy, Suspense } from 'react';
+import type { ComponentType } from 'react';
 import { GAMES, parseGamePath } from '@party/shared';
-import { useT } from './i18n';
+import { SITE_GAMES } from './games';
+import { part, usePart, type Part } from './part';
+import { PartStatus } from './PartStatus';
 import { RoomApp } from './room/RoomApp';
 import { SettingsButton } from './settings/SettingsButton';
-import { spyScreens } from './spy/screens';
 
-// Loaded only when opened: players of the Spy don't download the pack editor (and zod).
-const PacksApp = lazy(() => import('./packs/PacksApp').then((m) => ({ default: m.PacksApp })));
-const StatsPage = lazy(() => import('./stats/StatsPage').then((m) => ({ default: m.StatsPage })));
+// Loaded only when opened: players don't download the pack editor (and zod).
+const packsPage: Part<ComponentType> = part('packs', () => import('./packs/PacksApp').then((m) => m.PacksApp));
+const statsPage: Part<ComponentType<{ code: string }>> = part('stats', () => import('./stats/StatsPage').then((m) => m.StatsPage));
 
-function Loading() {
+function LazyPage<Props extends object>({ page, props }: { page: Part<ComponentType<Props>>; props: Props }) {
+  const { value: Loaded, failed } = usePart(page);
+  if (Loaded) return <Loaded {...props} />;
   return (
     <main className="app">
-      <p className="muted hint">{useT().loading}</p>
+      <PartStatus failed={failed} />
     </main>
   );
 }
@@ -33,25 +36,13 @@ export function App() {
 }
 
 function Page({ path }: { path: string }) {
-  if (/^\/packs\/?$/.test(path)) {
-    return (
-      <Suspense fallback={<Loading />}>
-        <PacksApp />
-      </Suspense>
-    );
-  }
+  if (/^\/packs\/?$/.test(path)) return <LazyPage page={packsPage} props={{}} />;
   const route = parseGamePath(path);
   if (!route) {
     window.location.replace(GAMES[0].path);
     return null;
   }
   const code = decodeURIComponent(route.code);
-  if (route.stats) {
-    return (
-      <Suspense fallback={<Loading />}>
-        <StatsPage code={code.toUpperCase()} />
-      </Suspense>
-    );
-  }
-  return <RoomApp game={spyScreens} codeFromUrl={code} />;
+  if (route.stats) return <LazyPage page={statsPage} props={{ code: code.toUpperCase() }} />;
+  return <RoomApp games={SITE_GAMES} pageGame={SITE_GAMES[route.game.id]} codeFromUrl={code} />;
 }

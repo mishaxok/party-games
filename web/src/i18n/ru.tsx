@@ -25,6 +25,8 @@ export const ru = {
   cancel: 'Отмена',
   close: 'Закрыть',
   loading: 'Загружаем…',
+  loadFailed: 'Не получилось загрузить страницу',
+  reload: 'Обновить',
   you: '(ты)',
   host: 'Хост',
   offlinePlace: 'Нет связи — место сохранено',

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Card, RoomView } from '@party/shared';
 import type { GameActions, GameOutcome } from './actions';
 import { GuessSheet } from './GuessSheet';
-import { useT } from '../i18n';
+import { useT } from '../../i18n';
 import { RevealCard } from './RevealCard';
 import { RoundTimer } from './RoundTimer';
 import { OnlinePanel } from './OnlinePanel';

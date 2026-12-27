@@ -1,5 +1,5 @@
 import type { PlayerView, RoundInfo } from '@party/shared';
-import { useT } from '../i18n';
+import { useT } from '../../i18n';
 
 interface Props {
   round: RoundInfo;

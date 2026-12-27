@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SpyRoomView } from '@party/shared';
-import { en } from '../i18n/en';
+import { en } from '../../i18n/en';
 import { spyScreens } from './screens';
 
-vi.mock('../room/socket', () => ({})); // the real one connects as soon as it is imported
+vi.mock('../../room/socket', () => ({})); // the real one connects as soon as it is imported
 
 /** As the server sends it: what the game shows is in `game`. */
 const room = (phase: SpyRoomView['phase'], roundNumber: number, game: Partial<SpyRoomView['game']> = {}): SpyRoomView => ({

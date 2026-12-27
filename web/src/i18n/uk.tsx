@@ -19,6 +19,8 @@ export const uk: Texts = {
   cancel: 'Скасувати',
   close: 'Закрити',
   loading: 'Завантажуємо…',
+  loadFailed: 'Не вдалося завантажити сторінку',
+  reload: 'Оновити',
   you: '(ти)',
   host: 'Хост',
   offlinePlace: 'Немає зв’язку — місце збережено',

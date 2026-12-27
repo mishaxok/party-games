@@ -9,10 +9,10 @@ import {
   type RoomSettings,
   type WordSetInfo,
 } from '@party/shared';
-import { loadOwnerToken } from '../owner';
-import { listPacks } from '../packs/api';
-import { useT } from '../i18n';
-import type { SettingsOutcome } from '../room/outcomes';
+import { loadOwnerToken } from '../../owner';
+import { listPacks } from '../../packs/api';
+import { useT } from '../../i18n';
+import type { SettingsOutcome } from '../../room/outcomes';
 import { spyHintText } from './rules';
 
 interface Props {

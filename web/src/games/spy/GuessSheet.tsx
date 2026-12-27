@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MAX_GUESS_LENGTH, type Card } from '@party/shared';
-import { useT } from '../i18n';
+import { useT } from '../../i18n';
 
 interface Props {
   /** The spy's card: with `choices` the spy picks from them, without them types the guess. */

@@ -3,6 +3,7 @@
 import type { ComponentType } from 'react';
 import type { GameInfo, RoomViewOf } from '@party/shared';
 import type { Texts } from '../i18n';
+import type { Part } from '../part';
 import type { Cue } from '../sound/cues';
 import type { SettingsOutcome } from './outcomes';
 
@@ -33,10 +34,8 @@ export interface GameScreenProps<Room> {
   onLeave: () => void;
 }
 
-/** The site's part of a game. */
+/** The site's part of a game: one file, downloaded when somebody opens the game. */
 export interface GameScreens<Room extends AnyRoom, Catalog> {
-  info: GameInfo;
-  name: (t: Texts) => string;
   /** The game's settings in the lobby: the host changes them, the others read them. */
   LobbySettings: ComponentType<LobbySettingsProps<Room, Catalog>>;
   /** The host's button in the lobby. */
@@ -54,3 +53,10 @@ export interface GameScreens<Room extends AnyRoom, Catalog> {
 
 /** The common screens give a game only what the server sent for it, so they needn't know the types. */
 export type AnyGameScreens = GameScreens<any, any>;
+
+/** A game in the site's list (games/index.ts): what is known before its screens have come. */
+export interface SiteGame {
+  info: GameInfo;
+  name: (t: Texts) => string;
+  screens: Part<AnyGameScreens>;
+}
