@@ -32,6 +32,7 @@ import {
   play,
   startGame,
   tellGame,
+  welcome,
   viewOf,
   type AnyGame,
 } from './game.js';
@@ -317,12 +318,17 @@ export function registerRooms(
       const company = companies.get(code);
       if (!company) return { ok: false, error: 'ROOM_NOT_FOUND' };
       const ownerPacks = options.packs?.listOwnedByHash(company.ownerTokenHash) ?? [];
-      const opened = createRoom(
-        code,
-        player,
-        companyGame.restoreSlot(company.settings, ownerPacks),
-        { name: company.name, ownerTokenHash: company.ownerTokenHash },
-        isOwner(company, ownerToken),
+      const opened = welcome(
+        companyGame,
+        createRoom(
+          code,
+          player,
+          companyGame.restoreSlot(company.settings, ownerPacks),
+          { name: company.name, ownerTokenHash: company.ownerTokenHash },
+          isOwner(company, ownerToken),
+        ),
+        player.id,
+        Date.now(),
       );
       attach(socket, code, player.id);
       open(companyGame, opened);
@@ -331,9 +337,10 @@ export function registerRooms(
 
     const result = addPlayer(room, player, entryOf(gameIn(code), room), isOwner(room.company, ownerToken));
     if (!result.ok) return result;
+    const joined = welcome(gameIn(code), result.room, player.id, Date.now());
     attach(socket, code, player.id);
-    save(result.room);
-    return entered(result.room, player.id);
+    save(joined);
+    return entered(joined, player.id);
   }
 
   /** Runs a room change for the sender; on success stores it and tells everyone. */
@@ -380,7 +387,7 @@ export function registerRooms(
       const host = newPlayer(randomUUID(), name, randomUUID(), parseLang(payload?.lang));
       // A company's code stays theirs even while its room is closed.
       const code = generateRoomCode((c) => rooms.has(c) || companies.get(c) !== undefined);
-      const room = createRoom(code, host, game.newSlot());
+      const room = welcome(game, createRoom(code, host, game.newSlot()), host.id, Date.now());
       attach(socket, code, host.id);
       open(game, room);
       ack(entered(room, host.id));

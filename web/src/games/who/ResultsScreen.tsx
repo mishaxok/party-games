@@ -2,6 +2,7 @@ import { WHO, type WhoRoomView } from '@party/shared';
 import { useT } from '../../i18n';
 import type { GameScreenProps } from '../../room/game';
 import { act, startTrip, useMoves } from './actions';
+import { Avatars } from './Avatar';
 import { AdultPanel } from './AdultPanel';
 import { startHint } from './hint';
 import { PointsTable } from './PointsTable';
@@ -26,7 +27,9 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
         <p className="muted">{texts.results.summary(results.stops, results.cards)}</p>
       </div>
 
-      <PointsTable rows={results.table} playerId={playerId} />
+      <Avatars value={room.game.avatars}>
+        <PointsTable rows={results.table} playerId={playerId} />
+      </Avatars>
 
       {/* Somebody new came in since the last trip: 18+ needs their word too. */}
       {adults && adults.confirmed < adults.total && <AdultPanel adults={adults} />}

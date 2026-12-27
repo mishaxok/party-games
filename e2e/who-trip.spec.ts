@@ -174,3 +174,51 @@ test('anonymous votes: how many, not who; no such setting for three', async ({ b
     await expect(other!.page.getByRole('radio', { name: 'Анонимные' })).toHaveCount(0);
   });
 });
+
+test('everybody has an animal of their own: in the lobby, on the buttons, after a reload', async ({ browser }) => {
+  const phones = await gather(browser);
+  const [host, guest] = phones;
+  const animals = (page: Page, list: string) => page.locator(`${list} .avatar`).allInnerTexts();
+  const inLobby = await animals(host!.page, '.players');
+  expect(inLobby).toHaveLength(4);
+  expect(new Set(inLobby).size).toBe(4);
+  await expect.poll(() => animals(guest!.page, '.players')).toEqual(inLobby);
+
+  await start(host!.page).click();
+  await next(host!.page).click();
+  await expect(choice(guest!.page)).toHaveCount(4);
+  expect(await animals(guest!.page, '.choice-list')).toEqual(inLobby);
+  await guest!.page.reload();
+  await expect(choice(guest!.page)).toHaveCount(4);
+  expect(await animals(guest!.page, '.choice-list')).toEqual(inLobby);
+
+  // The reveal: who is leading, who voted, who agreed with you.
+  for (const { page } of phones.slice(0, 3)) await page.getByRole('button', { name: 'Олег' }).click();
+  await expect(guest!.page.getByText('Готово, ждём остальных')).toBeVisible();
+  await phones[3]!.page.getByRole('button', { name: 'Аня' }).click();
+  await expect(guest!.page.locator('.leader')).toHaveCount(1);
+  await expect(guest!.page.locator('.leader b')).toHaveText('Олег');
+  await expect(guest!.page.locator('.leader .chip')).toHaveCount(3);
+  await expect(guest!.page.getByText('С тобой совпали: Миша, Олег')).toBeVisible();
+  await expect(phones[3]!.page.getByText('В этот раз ни с кем не совпало')).toBeVisible();
+});
+
+test('the question and the counter stay in sight while the answers scroll', async ({ browser }) => {
+  const [host, ...others] = await gather(browser, [...NAMES, 'Дима', 'Петя', 'Юля', 'Женя']);
+  const { page } = host!;
+  await page.setViewportSize({ width: 390, height: 660 });
+  await start(page).click();
+  await next(page).click();
+  await expect(choice(page)).toHaveCount(8);
+  await choice(page).last().scrollIntoViewIfNeeded();
+  await expect(page.locator('.trip-question')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Ответили: 0 из 8')).toBeInViewport({ ratio: 1 });
+  await choice(page).last().click(); // not under anything
+  await expect(page.getByText('Ответили: 1 из 8')).toBeVisible();
+  // On a very low screen nothing is stuck: the answers would have no room.
+  const low = others[0]!.page;
+  await low.setViewportSize({ width: 390, height: 480 });
+  await choice(low).first().scrollIntoViewIfNeeded();
+  await choice(low).last().click();
+  await expect(page.getByText('Ответили: 2 из 8')).toBeVisible();
+});

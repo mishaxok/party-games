@@ -8,7 +8,7 @@ import { adultsOf } from './settings.js';
 import { tripOf, type CurrentCard, type Trip, type WhoSlot } from './state.js';
 import { isLastStop, jokersLeft, nextForAllAt, swapUntil, tableOf, WAIT_PLAYERS_MS } from './trip.js';
 
-export type WhoLobbyView = Pick<WhoGameView, 'settings' | 'tripNumber' | 'stopsAvailable' | 'adults'>;
+export type WhoLobbyView = Pick<WhoGameView, 'settings' | 'tripNumber' | 'stopsAvailable' | 'adults' | 'avatars'>;
 export type WhoPlayView = Pick<WhoGameView, 'trip' | 'results'>;
 
 export function whoLobbyView(slot: WhoSlot, { playerId }: Viewer, ctx: GameContext, content: WhoContent): WhoLobbyView {
@@ -17,6 +17,7 @@ export function whoLobbyView(slot: WhoSlot, { playerId }: Viewer, ctx: GameConte
     settings: { ...slot.settings, themes: [...slot.settings.themes] },
     tripNumber: slot.memory.tripNumber,
     stopsAvailable: allowedStops(content, slot.settings).length,
+    avatars: { ...slot.memory.avatars },
     // Only how many: who has not agreed is nobody's business.
     adults: adults && {
       confirmed: adults.length,

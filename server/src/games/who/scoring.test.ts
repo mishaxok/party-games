@@ -52,6 +52,8 @@ describe('the arithmetic', () => {
     expect(rows.map(({ playerId, place, points, gained }) => [playerId, place, points, gained])).toEqual([
       ['b', 1, 500, 0], ['c', 1, 500, 200], ['a', 3, 100, 0], ['d', 4, 0, 0],
     ]);
+    expect(rows.map((row) => row.before)).toEqual([1, 2, 3, 4]); // c had 300
+    expect(ranking(players, {}, {}, true).map((row) => row.before)).toEqual([null, null, null, null]);
   });
 });
 

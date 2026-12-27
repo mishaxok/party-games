@@ -1,5 +1,6 @@
 import type { WhoCatalogInfo, WhoRoomView } from '@party/shared';
 import type { GameScreens } from '../../room/game';
+import { Avatar, Avatars } from './Avatar';
 import { whoError } from './actions';
 import { startHint } from './hint';
 import { ResultsScreen } from './ResultsScreen';
@@ -10,6 +11,11 @@ import { TripScreen } from './TripScreen';
 /** "Кто из нас?" for the common screens. */
 export const whoScreens: GameScreens<WhoRoomView, WhoCatalogInfo> = {
   LobbySettings: SettingsPanel,
+  PlayerIcon: ({ room, playerId }) => (
+    <Avatars value={room.game.avatars}>
+      <Avatar id={playerId} />
+    </Avatars>
+  ),
   startLabel: (_t, room) => (room.game.tripNumber > 0 ? getWhoTexts().startNew : getWhoTexts().start),
   startHint: (_t, room, isHost) => startHint(getWhoTexts(), room, isHost),
   errorText: (t, code) => whoError(t, getWhoTexts(), code),
