@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { createRoom } from '../core/rooms.js';
-import { join, leave, player, testCatalog } from '../games/spy/catalog.fixture.js';
-import { castVote, guessSecret, passTurn, startRound } from '../games/spy/game.js';
-import { newSpySlot, roundOf, withRound, type SpyRoom } from '../games/spy/rooms.js';
+import { player, testCatalog } from '../games/spy/catalog.fixture.js';
+import {
+  castVote,
+  guessSecret,
+  join,
+  leave,
+  passTurn,
+  roundOf,
+  startRound,
+  withRound,
+} from '../games/spy/room.fixture.js';
+import { newSpySlot, type SpyRoom } from '../games/spy/state.js';
 import { defaultSettings } from '../games/spy/settings.js';
 import { roundRecord } from './record.js';
 

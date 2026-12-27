@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_CUSTOM_SETS } from '@party/shared';
 import { createRoom } from '../../core/rooms.js';
-import { inRound, join, player, testCatalog } from './catalog.fixture.js';
+import { player, testCatalog } from './catalog.fixture.js';
+import { addCustomSet, inRound, join, toRoomView, updateSettings } from './room.fixture.js';
 import type { LocationSet, WordSet } from './content.js';
-import { newSpySlot, toRoomView, type Round, type SpyRoom } from './rooms.js';
-import {
-  addCustomSet,
-  defaultSettings,
-  parseSettingsPatch,
-  restoreSettings,
-  updateSettings,
-  type CustomSet,
-} from './settings.js';
+import { newSpySlot, type Round, type SpyRoom } from './state.js';
+import { defaultSettings, parseSettingsPatch, restoreSettings, type CustomSet } from './settings.js';
 
 function lobby(): SpyRoom {
   const room = createRoom('ABCD', player('host', 'Host'), newSpySlot(defaultSettings(testCatalog)));

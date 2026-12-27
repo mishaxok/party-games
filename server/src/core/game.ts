@@ -1,0 +1,184 @@
+// What a game is for the core, and everything the core does with it. The core knows who is in the
+// room and who is the host; the rules are the game's (games/<id>/definition.ts). Pure, like rooms.ts.
+import type {
+  GameInfo,
+  Pack,
+  PackLang,
+  RoomActionErrorCode,
+  RoomPhase,
+  RoomViewBase,
+  SettingsErrorCode,
+} from '@party/shared';
+import { commonView, removePlayer, type AnyGameSlot, type Entry, type Room } from './rooms.js';
+
+/** The people of the room as the rules see them: no tokens. */
+export interface GamePlayer {
+  id: string;
+  name: string;
+  lang: PackLang;
+}
+
+/** What a game may know besides its own slot. Time and chance come from here, so tests can fix them. */
+export interface GameContext {
+  /** In join order. */
+  players: readonly GamePlayer[];
+  hostId: string;
+  /** Server time, ms. */
+  now: number;
+  random: () => number;
+}
+
+export type GameAction<Move> =
+  /** The time given by `deadline` is over. */
+  | { type: 'timeout' }
+  /** `playerLeft`: `ctx.players` is without them already. */
+  | { type: 'playerOffline' | 'playerReturned' | 'playerLeft'; playerId: string }
+  /** What a player did. The fields of a move are as the phone sent them: anything. */
+  | { type: 'player'; playerId: string; move: Move };
+
+/** Who looks: a player, or a spectator (null), who gets only what everybody may see. */
+export interface Viewer {
+  playerId: string | null;
+  lang: PackLang;
+}
+
+export type SlotResult<Slot, E extends string> = { ok: true; slot: Slot } | { ok: false; error: E };
+
+/** The server's part of a game. Every function is pure: a new slot instead of a changed one. */
+export interface GameDefinition<
+  Slot extends AnyGameSlot,
+  Move,
+  MoveError extends string,
+  Catalog extends object,
+  LobbyView extends object,
+  View extends object,
+> {
+  info: GameInfo;
+  /** The game in a room that has just opened. */
+  newSlot(): Slot;
+  /** A company's room opens again: its saved settings (not trusted) and the packs of its owner. */
+  restoreSlot(saved: unknown, ownerPacks: readonly Pack[]): Slot;
+  /** The host changes the settings; `patch` may be anything. */
+  changeSettings(slot: Slot, patch: unknown, ctx: GameContext): SlotResult<Slot, SettingsErrorCode>;
+  /** The host brings one of their own packs. Not every game has packs. */
+  addPack?(slot: Slot, pack: Pack, ctx: GameContext): SlotResult<Slot, SettingsErrorCode>;
+  /** The built-in content to choose from, sent once on entering. */
+  catalog(lang: PackLang): Catalog;
+  canStart(slot: Slot, ctx: GameContext): { ok: true } | { ok: false; error: RoomActionErrorCode };
+  /** Only after `canStart` agreed. */
+  start(slot: Slot, ctx: GameContext): Slot;
+  /** `state: null` in the answer: the game is over without results, back to the lobby. */
+  reduce(slot: Slot, action: GameAction<Move>, ctx: GameContext): SlotResult<Slot, MoveError>;
+  /** When to send `timeout` (server time, ms), or null: never. */
+  deadline(slot: Slot, ctx: GameContext): number | null;
+  phase(state: NonNullable<Slot['state']>): Exclude<RoomPhase, 'lobby'>;
+  /** What is seen in every phase: the settings, the packs. */
+  lobbyView(slot: Slot, viewer: Viewer, ctx: GameContext): LobbyView & Pick<RoomViewBase, 'roundNumber'>;
+  /** The game being played or its results, as the viewer may see them: no secrets of others. */
+  view(slot: Slot, viewer: Viewer, ctx: GameContext): View;
+}
+
+type RoomChange<Slot extends AnyGameSlot, E extends string> = { ok: true; room: Room<Slot> } | { ok: false; error: E };
+
+export function contextOf(room: Room, now: number, random: () => number = Math.random): GameContext {
+  return { players: room.players.map(({ id, name, lang }) => ({ id, name, lang })), hostId: room.hostId, now, random };
+}
+
+export function phaseOf<Slot extends AnyGameSlot>(
+  game: { phase(state: NonNullable<Slot['state']>): RoomPhase },
+  room: Room<Slot>,
+): RoomPhase {
+  const state = room.game.state as Slot['state'];
+  return state ? game.phase(state) : 'lobby';
+}
+
+/** Nobody joins in the middle of a game: they would have no cards. */
+export function entryOf<Slot extends AnyGameSlot>(
+  game: { info: GameInfo; phase(state: NonNullable<Slot['state']>): RoomPhase },
+  room: Room<Slot>,
+): Entry {
+  return { closed: phaseOf(game, room) === 'playing', maxPlayers: game.info.maxPlayers };
+}
+
+/** Puts what the game answered back into the room. */
+export function withSlot<Slot extends AnyGameSlot, E extends string>(
+  room: Room<Slot>,
+  result: SlotResult<Slot, E>,
+): RoomChange<Slot, E> {
+  return result.ok ? { ok: true, room: { ...room, game: result.slot } } : result;
+}
+
+/** Settings, packs and the start are the host's in every game. */
+export function asHost<Slot extends AnyGameSlot, E extends string>(
+  room: Room<Slot>,
+  playerId: string,
+  change: () => SlotResult<Slot, E>,
+): RoomChange<Slot, E | 'NOT_HOST'> {
+  if (room.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
+  return withSlot(room, change());
+}
+
+type Startable<Slot extends AnyGameSlot> = Pick<
+  GameDefinition<Slot, never, never, object, object, object>,
+  'canStart' | 'start'
+>;
+
+export function startGame<Slot extends AnyGameSlot>(
+  game: Startable<Slot>,
+  room: Room<Slot>,
+  playerId: string,
+  now: number,
+  random?: () => number,
+): RoomChange<Slot, RoomActionErrorCode> {
+  const ctx = contextOf(room, now, random);
+  return asHost(room, playerId, () => {
+    const allowed = game.canStart(room.game, ctx);
+    return allowed.ok ? { ok: true, slot: game.start(room.game, ctx) } : allowed;
+  });
+}
+
+interface Reducer<Slot, Move, E extends string> {
+  reduce(slot: Slot, action: GameAction<Move>, ctx: GameContext): SlotResult<Slot, E>;
+}
+
+/** A player's move. */
+export function play<Slot extends AnyGameSlot, Move, E extends string>(
+  game: Reducer<Slot, Move, E>,
+  room: Room<Slot>,
+  playerId: string,
+  move: Move,
+  now: number,
+): RoomChange<Slot, E> {
+  return withSlot(room, game.reduce(room.game, { type: 'player', playerId, move }, contextOf(room, now)));
+}
+
+/** The player leaves for good: the core takes them out, the game decides what becomes of it. null: nobody is left. */
+export function leaveRoom<Slot extends AnyGameSlot, Move, E extends string>(
+  game: Reducer<Slot, Move, E>,
+  room: Room<Slot>,
+  playerId: string,
+  now: number,
+): Room<Slot> | null {
+  const without = removePlayer(room, playerId);
+  if (!without) return null;
+  const result = withSlot(without, game.reduce(without.game, { type: 'playerLeft', playerId }, contextOf(without, now)));
+  // A game can't refuse it: the player is gone.
+  return result.ok ? result.room : without;
+}
+
+/** The room as this player (or a spectator: null) may see it, in their language. */
+export function viewOf<Slot extends AnyGameSlot, LobbyView extends object, View extends object>(
+  game: Pick<GameDefinition<Slot, never, never, object, LobbyView, View>, 'phase' | 'lobbyView' | 'view'>,
+  room: Room<Slot>,
+  playerId: string | null,
+  now: number,
+) {
+  const viewer: Viewer = { playerId, lang: room.players.find((p) => p.id === playerId)?.lang ?? 'ru' };
+  const ctx = contextOf(room, now);
+  return {
+    ...commonView(room, playerId),
+    phase: phaseOf(game, room),
+    ...game.lobbyView(room.game, viewer, ctx),
+    ...game.view(room.game, viewer, ctx),
+  };
+}

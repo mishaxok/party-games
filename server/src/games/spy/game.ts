@@ -8,24 +8,21 @@ import {
   spyHint,
   textKey,
   type GameErrorCode,
+  type RoomActionErrorCode,
 } from '@party/shared';
+import type { GameContext, SlotResult } from '../../core/game.js';
 import { allTexts, canonical, type LocalText } from '../../localText.js';
 import type { SpyCatalog } from './content.js';
-import {
-  resultOf,
-  roomCatalog,
-  roundOf,
-  votesNeeded,
-  withGame,
-  withRound,
-  type Round,
-  type SpyRoom,
-  type StoredResult,
-} from './rooms.js';
+import { resultOf, roomCatalog, roundOf, withRound, type Round, type SpySlot, type StoredResult } from './state.js';
 
-export type GameOutcome = { ok: true; room: SpyRoom } | { ok: false; error: GameErrorCode };
+export type GameOutcome = SlotResult<SpySlot, GameErrorCode>;
 
-export type Random = () => number;
+export type Random = GameContext['random'];
+
+/** More than half of all players. */
+export function votesNeeded(playerCount: number): number {
+  return Math.floor(playerCount / 2) + 1;
+}
 
 /** Fisher–Yates shuffle: every order is equally likely. Returns a new array. */
 export function shuffle<T>(items: readonly T[], random: Random = Math.random): T[] {
@@ -82,10 +79,10 @@ function asListed(name: LocalText, choices: readonly LocalText[]): LocalText {
  * Either way the round keeps its category and the list of the chosen sets: what the spy is
  * shown of them depends on the difficulty (spyHint).
  */
-function dealSecret(room: SpyRoom, catalog: SpyCatalog, random: Random): { secret: Secret; spyId: string } {
-  const sets = roomCatalog(room, catalog);
-  const pickSpy = () => pick(room.players, random).id;
-  const { settings } = room.game;
+function dealSecret(slot: SpySlot, { players, random }: GameContext, catalog: SpyCatalog): { secret: Secret; spyId: string } {
+  const sets = roomCatalog(slot, catalog);
+  const pickSpy = () => pick(players, random).id;
+  const { settings } = slot;
   const { difficulty } = settings;
 
   if (settings.mode === 'words') {
@@ -112,7 +109,7 @@ function dealSecret(room: SpyRoom, catalog: SpyCatalog, random: Random): { secre
   const location = pick(candidates, random);
   const choices = choicesOf(candidates.map((l) => l.name));
   const spyId = pickSpy();
-  const civilianIds = room.players.map((p) => p.id).filter((id) => id !== spyId);
+  const civilianIds = players.map((p) => p.id).filter((id) => id !== spyId);
   const secret: Secret = {
     mode: 'locations',
     difficulty,
@@ -125,26 +122,23 @@ function dealSecret(room: SpyRoom, catalog: SpyCatalog, random: Random): { secre
   return { secret, spyId };
 }
 
-/**
- * Host only: picks the secret (a location with roles, or a word) from the chosen sets, a spy
- * and who asks first, and sets the time the round ends (`now` = server time in ms).
- */
-export function startRound(
-  room: SpyRoom,
-  playerId: string,
-  catalog: SpyCatalog,
-  now: number,
-  random: Random = Math.random,
-): GameOutcome {
-  if (room.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
-  if (roundOf(room)) return { ok: false, error: 'GAME_IN_PROGRESS' };
-  if (room.players.length < MIN_PLAYERS) return { ok: false, error: 'NOT_ENOUGH_PLAYERS' };
+export function canStart(slot: SpySlot, { players }: GameContext): { ok: true } | { ok: false; error: RoomActionErrorCode } {
+  if (roundOf(slot)) return { ok: false, error: 'GAME_IN_PROGRESS' };
+  if (players.length < MIN_PLAYERS) return { ok: false, error: 'NOT_ENOUGH_PLAYERS' };
+  return { ok: true };
+}
 
-  const { settings, memory } = room.game;
-  const { secret, spyId } = dealSecret(room, catalog, random);
+/**
+ * Picks the secret (a location with roles, or a word) from the chosen sets, a spy and who asks
+ * first, and sets the time the round ends.
+ */
+export function startRound(slot: SpySlot, ctx: GameContext, catalog: SpyCatalog): SpySlot {
+  const { players, now, random } = ctx;
+  const { settings, memory } = slot;
+  const { secret, spyId } = dealSecret(slot, ctx, catalog);
   const durationMs = settings.roundMinutes * 60_000;
   // Anyone may ask first, the spy included: otherwise it would be a hint.
-  const firstAskerId = pick(room.players, random).id;
+  const firstAskerId = pick(players, random).id;
   const round: Round = {
     startedAt: now,
     endsAt: now + durationMs,
@@ -159,70 +153,69 @@ export function startRound(
     lastMessageAt: {},
     ...secret,
     spyId,
-    names: Object.fromEntries(room.players.map((p) => [p.id, p.name])),
+    names: Object.fromEntries(players.map((p) => [p.id, p.name])),
     votes: {},
   };
-  const numbered = withGame(room, { memory: { ...memory, roundNumber: memory.roundNumber + 1 } });
-  return { ok: true, room: withRound(numbered, round) };
+  return withRound({ ...slot, memory: { ...memory, roundNumber: memory.roundNumber + 1 } }, round);
 }
 
 /** Ends the round: the secret round turns into public results. */
-function finishRound(room: SpyRoom, round: Round, outcome: StoredResult['outcome']): SpyRoom {
-  const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? '?';
+function finishRound(slot: SpySlot, { players }: GameContext, round: Round, outcome: StoredResult['outcome']): SpySlot {
+  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? '?';
   const spyWins =
     outcome.kind === 'wrong-accusation' || outcome.kind === 'spy-guessed' || outcome.kind === 'no-decision';
 
   const result: StoredResult = {
-    roundNumber: room.game.memory.roundNumber,
+    roundNumber: slot.memory.roundNumber,
     winner: spyWins ? 'spy' : 'civilians',
     outcome,
     spyId: round.spyId,
     spyName: nameOf(round.spyId),
     mode: round.mode,
     location: round.location,
-    votes: room.players.map((p) => {
+    votes: players.map((p) => {
       const suspectId = round.votes[p.id];
       return { voterId: p.id, voterName: p.name, suspectName: suspectId ? nameOf(suspectId) : null };
     }),
   };
-  return withGame(room, { state: { phase: 'results', result } });
+  return { ...slot, state: { phase: 'results', result } };
 }
 
 /**
  * If one suspect has a majority, the round is over. Called after every vote
  * and after a player leaves (fewer players = fewer votes needed).
  */
-export function resolveVotes(room: SpyRoom): SpyRoom {
-  const round = roundOf(room);
-  if (!round) return room;
+export function resolveVotes(slot: SpySlot, ctx: GameContext): SpySlot {
+  const round = roundOf(slot);
+  if (!round) return slot;
 
   const counts = new Map<string, number>();
   for (const suspectId of Object.values(round.votes)) {
     counts.set(suspectId, (counts.get(suspectId) ?? 0) + 1);
   }
-  const needed = votesNeeded(room.players.length);
+  const needed = votesNeeded(ctx.players.length);
   // At most one suspect can have more than half of the votes.
   const accusedId = [...counts].find(([, count]) => count >= needed)?.[0];
-  if (!accusedId) return room;
+  if (!accusedId) return slot;
 
-  if (accusedId === round.spyId) return finishRound(room, round, { kind: 'spy-caught' });
-  const accusedName = room.players.find((p) => p.id === accusedId)?.name ?? '?';
-  return finishRound(room, round, { kind: 'wrong-accusation', accusedId, accusedName });
+  if (accusedId === round.spyId) return finishRound(slot, ctx, round, { kind: 'spy-caught' });
+  const accusedName = ctx.players.find((p) => p.id === accusedId)?.name ?? '?';
+  return finishRound(slot, ctx, round, { kind: 'wrong-accusation', accusedId, accusedName });
 }
 
 /**
- * The player `playerId` has just left the room (`room` is without them already). The round goes on
+ * The player `playerId` has just left the room (`ctx.players` is without them already). The round goes on
  * without them, unless it can't: then back to the lobby. Fewer players also means fewer votes
  * needed, so the votes may now decide the round.
  */
-export function playerLeft(room: SpyRoom, playerId: string): SpyRoom {
-  const round = roundOf(room);
-  if (!round) return room;
-  if (round.spyId === playerId || room.players.length < MIN_PLAYERS) return withGame(room, { state: null });
-  return resolveVotes(withRound(room, roundWithout(room, round, playerId)));
+export function playerLeft(slot: SpySlot, ctx: GameContext, playerId: string): SpySlot {
+  const round = roundOf(slot);
+  if (!round) return slot;
+  if (round.spyId === playerId || ctx.players.length < MIN_PLAYERS) return { ...slot, state: null };
+  return resolveVotes(withRound(slot, roundWithout(ctx, round, playerId)), ctx);
 }
 
-function roundWithout(room: SpyRoom, round: Round, playerId: string): Round {
+function roundWithout({ players }: GameContext, round: Round, playerId: string): Round {
   const roles = { ...round.roles };
   delete roles[playerId];
   // The asker left: the turn goes to the next player in join order (the list wraps around).
@@ -231,7 +224,7 @@ function roundWithout(room: SpyRoom, round: Round, playerId: string): Round {
     // `names` has everyone dealt in, in join order, those who left too.
     const order = Object.keys(round.names);
     const at = order.indexOf(playerId);
-    const here = new Set(room.players.map((p) => p.id));
+    const here = new Set(players.map((p) => p.id));
     askerId = [...order.slice(at + 1), ...order.slice(0, at)].find((id) => here.has(id))!;
     askedById = null;
     waitingForId = null; // a new asker, a new question
@@ -249,22 +242,22 @@ function roundWithout(room: SpyRoom, round: Round, playerId: string): Round {
 
 /**
  * The asker says whom they asked; the turn passes to that player. Not to yourself, and not right
- * back to whoever just asked you (`now` = server time in ms, kept for the statistics).
+ * back to whoever just asked you.
  */
-export function passTurn(room: SpyRoom, playerId: string, targetId: unknown, now: number): GameOutcome {
-  const round = roundOf(room);
+export function passTurn(slot: SpySlot, ctx: GameContext, playerId: string, targetId: unknown): GameOutcome {
+  const round = roundOf(slot);
   if (!round) return { ok: false, error: 'NO_GAME' };
   // Online, the turn passes with an answer (answerQuestion), not with a tap.
   if (round.online) return { ok: false, error: 'NOT_IN_THIS_MODE' };
-  const error = turnError(room, round, playerId, targetId);
+  const error = turnError(ctx, round, playerId, targetId);
   if (error) return { ok: false, error };
-  return { ok: true, room: withRound(room, nextTurn(round, playerId, targetId as string, now)) };
+  return { ok: true, slot: withRound(slot, nextTurn(round, playerId, targetId as string, ctx.now)) };
 }
 
 /** Why `playerId` can't ask `targetId` now, or null if they can. */
-function turnError(room: SpyRoom, round: Round, playerId: string, targetId: unknown): GameErrorCode | null {
+function turnError({ players }: GameContext, round: Round, playerId: string, targetId: unknown): GameErrorCode | null {
   if (round.askerId !== playerId) return 'NOT_YOUR_TURN';
-  const isPlayer = room.players.some((p) => p.id === targetId);
+  const isPlayer = players.some((p) => p.id === targetId);
   if (typeof targetId !== 'string' || !isPlayer || targetId === playerId || targetId === round.askedById) {
     return 'INVALID_TARGET';
   }
@@ -299,17 +292,17 @@ function messageError(round: Round, playerId: string, now: number): GameErrorCod
  * Online mode, the asker: writes a question to a player (the same rules as passTurn). The turn
  * passes once they answer. The text lives only in the room's memory.
  */
-export function askQuestion(room: SpyRoom, playerId: string, targetId: unknown, text: unknown, now: number): GameOutcome {
-  const round = roundOf(room);
+export function askQuestion(slot: SpySlot, ctx: GameContext, playerId: string, targetId: unknown, text: unknown): GameOutcome {
+  const round = roundOf(slot);
   if (!round) return { ok: false, error: 'NO_GAME' };
-  const error = messageError(round, playerId, now) ?? turnError(room, round, playerId, targetId);
+  const error = messageError(round, playerId, ctx.now) ?? turnError(ctx, round, playerId, targetId);
   if (error) return { ok: false, error };
   if (round.waitingForId) return { ok: false, error: 'AWAITING_ANSWER' };
   if (round.feed.length >= MAX_FEED_ENTRIES) return { ok: false, error: 'FEED_FULL' };
   const question = cleanMessage(text);
   if (!question) return { ok: false, error: 'INVALID_TEXT' };
 
-  const nameOf = (id: string) => room.players.find((p) => p.id === id)!.name;
+  const nameOf = (id: string) => ctx.players.find((p) => p.id === id)!.name;
   const entry = {
     askerId: playerId,
     askerName: nameOf(playerId),
@@ -320,20 +313,20 @@ export function askQuestion(room: SpyRoom, playerId: string, targetId: unknown, 
   };
   return {
     ok: true,
-    room: withRound(room, {
+    slot: withRound(slot, {
       ...round,
       feed: [...round.feed, entry],
       waitingForId: entry.targetId,
-      lastMessageAt: { ...round.lastMessageAt, [playerId]: now },
+      lastMessageAt: { ...round.lastMessageAt, [playerId]: ctx.now },
     }),
   };
 }
 
 /** Online mode, the player asked: answers the last question, and the turn passes to them. */
-export function answerQuestion(room: SpyRoom, playerId: string, text: unknown, now: number): GameOutcome {
-  const round = roundOf(room);
+export function answerQuestion(slot: SpySlot, ctx: GameContext, playerId: string, text: unknown): GameOutcome {
+  const round = roundOf(slot);
   if (!round) return { ok: false, error: 'NO_GAME' };
-  const error = messageError(round, playerId, now);
+  const error = messageError(round, playerId, ctx.now);
   if (error) return { ok: false, error };
   if (round.waitingForId !== playerId) return { ok: false, error: 'NOT_ASKED' };
   const answer = cleanMessage(text);
@@ -346,27 +339,27 @@ export function answerQuestion(room: SpyRoom, playerId: string, text: unknown, n
     ...round,
     feed,
     waitingForId: null,
-    lastMessageAt: { ...round.lastMessageAt, [playerId]: now },
+    lastMessageAt: { ...round.lastMessageAt, [playerId]: ctx.now },
   };
-  return { ok: true, room: withRound(room, nextTurn(answered, round.askerId, playerId, now)) };
+  return { ok: true, slot: withRound(slot, nextTurn(answered, round.askerId, playerId, ctx.now)) };
 }
 
 /** Any player: vote that `suspectId` is the spy, or withdraw the vote with null. */
-export function castVote(room: SpyRoom, voterId: string, suspectId: unknown): GameOutcome {
-  const round = roundOf(room);
+export function castVote(slot: SpySlot, ctx: GameContext, voterId: string, suspectId: unknown): GameOutcome {
+  const round = roundOf(slot);
   if (!round) return { ok: false, error: 'NO_GAME' };
 
   const votes = { ...round.votes };
   if (suspectId === null) {
     delete votes[voterId];
   } else {
-    const isPlayer = room.players.some((p) => p.id === suspectId);
+    const isPlayer = ctx.players.some((p) => p.id === suspectId);
     if (typeof suspectId !== 'string' || !isPlayer || suspectId === voterId) {
       return { ok: false, error: 'INVALID_VOTE' };
     }
     votes[voterId] = suspectId;
   }
-  return { ok: true, room: resolveVotes(withRound(room, { ...round, votes })) };
+  return { ok: true, slot: resolveVotes(withRound(slot, { ...round, votes }), ctx) };
 }
 
 /**
@@ -383,8 +376,8 @@ function guessKey(text: string): string {
  * trifles (guessKey). Any of the item's languages will do.
  * Right or wrong, the round ends.
  */
-export function guessSecret(room: SpyRoom, playerId: string, guess: unknown): GameOutcome {
-  const round = roundOf(room);
+export function guessSecret(slot: SpySlot, ctx: GameContext, playerId: string, guess: unknown): GameOutcome {
+  const round = roundOf(slot);
   if (!round) return { ok: false, error: 'NO_GAME' };
   if (round.spyId !== playerId) return { ok: false, error: 'NOT_SPY' };
   if (typeof guess !== 'string') return { ok: false, error: 'INVALID_GUESS' };
@@ -403,20 +396,20 @@ export function guessSecret(room: SpyRoom, playerId: string, guess: unknown): Ga
     // A translated item is shown to everyone in their language, anything else as the spy wrote it.
     guess: typeof named === 'object' ? named : typed,
   };
-  return { ok: true, room: finishRound(room, round, outcome) };
+  return { ok: true, slot: finishRound(slot, ctx, round, outcome) };
 }
 
 /** Host only: end the round without a majority. The spy got away, so the spy wins. */
-export function endRound(room: SpyRoom, playerId: string): GameOutcome {
-  if (room.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
-  const round = roundOf(room);
+export function endRound(slot: SpySlot, ctx: GameContext, playerId: string): GameOutcome {
+  if (ctx.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
+  const round = roundOf(slot);
   if (!round) return { ok: false, error: 'NO_GAME' };
-  return { ok: true, room: finishRound(room, round, { kind: 'no-decision' }) };
+  return { ok: true, slot: finishRound(slot, ctx, round, { kind: 'no-decision' }) };
 }
 
 /** Host only: from the results back to the lobby. */
-export function backToLobby(room: SpyRoom, playerId: string): GameOutcome {
-  if (room.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
-  if (!resultOf(room)) return { ok: false, error: 'NO_RESULTS' };
-  return { ok: true, room: withGame(room, { state: null }) };
+export function backToLobby(slot: SpySlot, ctx: GameContext, playerId: string): GameOutcome {
+  if (ctx.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
+  if (!resultOf(slot)) return { ok: false, error: 'NO_RESULTS' };
+  return { ok: true, slot: { ...slot, state: null } };
 }

@@ -201,7 +201,7 @@ export function removePlayer<Slot extends AnyGameSlot>(room: Room<Slot>, playerI
 }
 
 /** What every game shows of the room to `viewerId`; the game adds its own part. */
-export function commonView(room: Room, viewerId: string): Pick<RoomViewBase, 'code' | 'players' | 'company'> {
+export function commonView(room: Room, viewerId: string | null): Pick<RoomViewBase, 'code' | 'players' | 'company'> {
   return {
     code: room.code,
     // Explicit fields only: the token must never leave the server.
@@ -212,6 +212,6 @@ export function commonView(room: Room, viewerId: string): Pick<RoomViewBase, 'co
       connected: p.connected,
     })),
     // The name only: the owner's token hash stays on the server.
-    company: room.company ? { name: room.company.name, isOwner: room.ownerId === viewerId } : null,
+    company: room.company ? { name: room.company.name, isOwner: viewerId !== null && room.ownerId === viewerId } : null,
   };
 }
