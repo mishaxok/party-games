@@ -1,9 +1,10 @@
 // docs/QUESTIONS.md: the same content for people to read. Made from the file, never edited by hand.
-import type { Level, LineEvent, StopCard, Theme, WhoContent } from './content.js';
+import type { WhoLevel, WhoTheme } from '@party/shared';
+import type { LineEvent, StopCard, WhoContent } from './content.js';
 
-const MARKS: Record<Level, string> = { 0: '🟢', 1: '🟡', 2: '🔴' };
+const MARKS: Record<WhoLevel, string> = { 0: '🟢', 1: '🟡', 2: '🔴' };
 
-const THEME_NAMES: Record<Theme, string> = {
+const THEME_NAMES: Record<WhoTheme, string> = {
   travel: 'путешествия',
   love: 'любовь',
   internet: 'интернет',
@@ -48,7 +49,7 @@ const EVENT_NAMES: Record<LineEvent, string> = {
   game_end: 'Конец игры',
 };
 
-const row = ({ level, text, id }: { level: Level; text: string; id: string }, hint?: string) =>
+const row = ({ level, text, id }: { level: WhoLevel; text: string; id: string }, hint?: string) =>
   `- ${MARKS[level]} ${text}${hint ? ` *(${hint})*` : ''} \`${id}\``;
 
 function cardRows(card: StopCard): string[] {

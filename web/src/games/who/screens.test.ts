@@ -1,0 +1,57 @@
+import { describe, expect, it, vi } from 'vitest';
+import { WHO_THEMES, type WhoErrorCode, type WhoRoomView } from '@party/shared';
+import { ru as common } from '../../i18n/ru';
+import { whoError } from './actions';
+import { startHint } from './hint';
+import { whoScreens } from './screens';
+import { getWhoTexts } from './texts';
+import { en as texts } from './texts/en';
+import { ru } from './texts/ru';
+
+vi.mock('../../room/socket', () => ({})); // the real one connects as soon as it is imported
+
+const room = (game: Partial<WhoRoomView['game']> = {}): WhoRoomView => ({
+  code: 'ABCD',
+  players: [],
+  phase: 'lobby',
+  company: null,
+  game: {
+    id: 'who',
+    settings: { length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal' },
+    tripNumber: 0,
+    stopsAvailable: 13,
+    adults: null,
+    trip: null,
+    results: null,
+    ...game,
+  },
+});
+
+describe('"Кто из нас?" for the common screens', () => {
+  it('starts a trip, then a new one', () => {
+    expect(whoScreens.startLabel(common, room())).toBe(getWhoTexts().start);
+    expect(whoScreens.startLabel(common, room({ tripNumber: 1 }))).toBe(getWhoTexts().startNew);
+  });
+
+  it('says what the start waits for: the themes first, then 18+', () => {
+    const adults = { confirmed: 2, total: 3, mine: true };
+    expect(startHint(texts, room(), true)).toEqual({ text: texts.ready });
+    expect(startHint(texts, room(), false)).toEqual({ text: texts.waitHost });
+    expect(startHint(texts, room({ adults }), true)).toEqual({ text: '18+ · Confirmed: 2 of 3', blocked: true });
+    expect(startHint(texts, room({ adults: { ...adults, confirmed: 3 } }), true).blocked).toBeUndefined();
+    expect(startHint(texts, room({ adults, stopsAvailable: 3 }), true)).toEqual({ text: texts.settings.fewStops(3, 4), blocked: true });
+  });
+
+  it('has words of its own for every refusal, and no word of a round or the spy', () => {
+    const codes: Record<WhoErrorCode, true> = {
+      NOT_IN_ROOM: true, NOT_HOST: true, NOT_ENOUGH_PLAYERS: true, GAME_IN_PROGRESS: true, NO_GAME: true, NO_RESULTS: true,
+      INVALID_ACTION: true, NOT_ENOUGH_STOPS: true, NOT_ALL_ADULTS: true, STEP_OVER: true, TOO_EARLY: true, INVALID_ANSWER: true,
+      SWAP_OVER: true, SWAP_USED: true, NO_OTHER_CARD: true,
+    };
+    for (const code of [...Object.keys(codes), 'NO_RESPONSE', 'SOMETHING_NEW']) {
+      expect(whoError(common, ru, code), code).toMatch(/\S/);
+      expect(whoError(common, ru, code), code).not.toMatch(/раунд|шпион/i);
+    }
+    expect(whoError(common, ru, 'NOT_ENOUGH_PLAYERS')).toBe('Нужно минимум 3 игрока');
+  });
+});

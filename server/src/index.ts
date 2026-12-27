@@ -53,7 +53,7 @@ const builtinPacks = loadBuiltinPacks(`${CONTENT_DIR}/packs`);
 const packs = createPackStore(db, builtinPacks.map((pack) => pack.ru));
 log.info({ builtIn: builtinPacks.length }, 'packs ready');
 
-// The game itself is not there yet, but a mistake in its texts must not wait for it.
+// Checked here too: a mistake in the texts stops the server, not a game.
 const whoContent = loadWhoContent(CONTENT_DIR);
 log.info({ stops: whoContent.stops.length, facts: whoContent.facts.length }, 'questions ready');
 
@@ -61,6 +61,7 @@ const { httpServer, io, rooms, metrics } = createApp({
   db,
   packs,
   spyCatalog: spyCatalog(builtinPacks),
+  whoContent,
   staticDir: STATIC_DIR,
   log,
 });

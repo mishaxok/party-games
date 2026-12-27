@@ -1,0 +1,64 @@
+// The settings of a trip: defaults, checks of what a phone has sent, and 18+, which the host can't decide alone.
+import {
+  ADULT_LEVEL,
+  WHO_LENGTHS,
+  WHO_LEVELS,
+  WHO_PACES,
+  WHO_THEMES,
+  type SettingsErrorCode,
+  type WhoCatalogInfo,
+  type WhoErrorCode,
+  type WhoSettings,
+} from '@party/shared';
+import type { GameContext, SlotResult } from '../../core/game.js';
+import type { WhoContent } from './content.js';
+import type { WhoSlot } from './state.js';
+
+export const defaultSettings = (): WhoSettings => ({ length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal' });
+
+/** One of the options, or undefined if it is anything else. */
+const oneOf = <T>(options: readonly T[], value: unknown): T | undefined => options.find((option) => option === value);
+
+/** What a phone sent, which may be anything, as a patch; null if any field is wrong. */
+function parsePatch(patch: unknown): Partial<WhoSettings> | null {
+  if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return null;
+  const { length, level, themes, pace } = patch as Record<string, unknown>;
+  const result: Partial<WhoSettings> = {};
+  if (length !== undefined && !(result.length = oneOf(WHO_LENGTHS, length))) return null;
+  if (level !== undefined && (result.level = oneOf(WHO_LEVELS, level)) === undefined) return null;
+  if (pace !== undefined && !(result.pace = oneOf(WHO_PACES, pace))) return null;
+  if (themes !== undefined) {
+    if (!Array.isArray(themes) || !themes.every((theme) => oneOf(WHO_THEMES, theme))) return null;
+    result.themes = WHO_THEMES.filter((theme) => themes.includes(theme));
+  }
+  return result;
+}
+
+export function changeSettings(slot: WhoSlot, patch: unknown): SlotResult<WhoSlot, SettingsErrorCode> {
+  if (slot.state?.phase === 'playing') return { ok: false, error: 'GAME_IN_PROGRESS' };
+  const changes = parsePatch(patch);
+  if (!changes) return { ok: false, error: 'INVALID_SETTINGS' };
+  const settings = { ...slot.settings, ...changes };
+  // Another level is another question: whoever agreed to the old one is asked again.
+  const memory = settings.level === slot.settings.level ? slot.memory : { ...slot.memory, adults: [] };
+  return { ok: true, slot: { ...slot, settings, memory } };
+}
+
+/** "I am 18, I play." Everybody says it for themselves, while the trip has not begun. */
+export function confirmAdult(slot: WhoSlot, playerId: string): SlotResult<WhoSlot, WhoErrorCode> {
+  if (slot.state?.phase === 'playing') return { ok: false, error: 'GAME_IN_PROGRESS' };
+  if (slot.settings.level !== ADULT_LEVEL) return { ok: false, error: 'INVALID_ACTION' };
+  if (slot.memory.adults.includes(playerId)) return { ok: true, slot };
+  return { ok: true, slot: { ...slot, memory: { ...slot.memory, adults: [...slot.memory.adults, playerId] } } };
+}
+
+/** How many players of the room have agreed; null: the level needs no agreement. */
+export function adultsOf({ settings, memory }: WhoSlot, players: GameContext['players']): string[] | null {
+  if (settings.level !== ADULT_LEVEL) return null;
+  return memory.adults.filter((id) => players.some((p) => p.id === id));
+}
+
+export function catalogOf({ stops }: WhoContent): WhoCatalogInfo {
+  const count = (theme: string, level: number) => stops.filter((stop) => stop.theme === theme && stop.level <= level).length;
+  return { themes: WHO_THEMES.map((id) => ({ id, stops: { 0: count(id, 0), 1: count(id, 1), 2: count(id, 2) } })) };
+}

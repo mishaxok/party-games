@@ -1,0 +1,100 @@
+import { countEn } from '../../../i18n/plural';
+import type { WhoTexts } from './ru';
+
+export const en: WhoTexts = {
+  start: 'Let’s go!',
+  startNew: 'New trip',
+  ready: 'Everybody here? Off you go',
+  waitHost: 'Waiting for the host to start the trip',
+  questionsLanguage: 'The questions are only in Russian so far',
+
+  settings: {
+    length: 'Length',
+    lengths: { short: 'Short', normal: 'Normal', long: 'Long' },
+    stops: (n) => countEn(n, 'stop'),
+    level: 'Who is at the table',
+    levels: { 0: 'Parents', 1: 'Friends', 2: '18+' },
+    levelHint: {
+      0: 'No exes, no parties, no edgy jokes.',
+      1: 'Irony, dates, work, money and awkward moments.',
+      2: 'Exes, parties and texts at 3 a.m. Everybody confirms that they are 18.',
+    },
+    pace: 'Pace',
+    paces: { calm: 'Calm', normal: 'Normal', fast: 'Fast' },
+    paceHint: 'How much time there is for an answer.',
+    themes: 'Themes',
+    themeNames: {
+      travel: 'Travel',
+      love: 'Love',
+      internet: 'Internet',
+      home: 'Home',
+      work: 'Work and study',
+      family: 'Family',
+      money: 'Money',
+      nostalgia: 'Nostalgia',
+      tech: 'Technology',
+      health: 'Sport',
+      party: 'Party',
+    },
+    fewStops: (have, need) => `Too few themes: they have ${countEn(have, 'stop')}, the trip needs ${need}`,
+    fewHeroes: (heroes) => `Such a trip has ${heroes} heroes: not everybody gets to be one. Choose a longer trip for that.`,
+  },
+
+  adults: {
+    title: 'The 18+ level',
+    about: 'We start when everybody agrees. Nobody can see who hasn’t pressed the button yet.',
+    confirm: 'I am 18, I play',
+    mine: 'You have agreed ✓',
+    count: (confirmed, total) => `Confirmed: ${confirmed} of ${total}`,
+  },
+
+  game: {
+    stop: (n, total) => `Stop ${n} of ${total}`,
+    card: (n, total) => `Question ${n} of ${total}`,
+    vote: 'Choose a name. Yourself is fine too.',
+    youAreHero: 'This question is about you. Be honest: the others are guessing.',
+    guessHero: (name) => `Guess what ${name} will choose`,
+    answered: (n, total) => `Answered: ${n} of ${total}`,
+    canChange: 'You can change your answer while there is time',
+    timeLeft: 'Time left',
+    swap: 'Another question',
+    swapHint: 'Once a trip. Nobody will know who asked.',
+    swapped: 'The question was replaced — answer again',
+    next: 'Next',
+    waitNext: 'The host turns the page',
+    votes: (n) => countEn(n, 'vote'),
+    nobodyVoted: 'Nobody answered',
+    heroChoice: (name) => `The hero’s choice: ${name}`,
+    nobodyGuessed: 'nobody',
+    cancelled: 'The hero didn’t answer — this question doesn’t count',
+    stopOver: 'That was the stop',
+    stopOverAbout: 'Talked it over? On we go.',
+    fewPlayers: (time) => `Few players are connected. Waiting for ${time} more, then the results.`,
+  },
+
+  results: {
+    title: 'The trip is over 🏁',
+    early: 'The trip ended early: too few players were left',
+    summary: (stops, cards) => `${countEn(stops, 'stop')} and ${countEn(cards, 'question')} behind you`,
+    again: 'One more trip',
+  },
+
+  rules: [
+    { icon: '🚂', title: 'The trip', text: 'You travel together. Every stop has questions about each other.' },
+    { icon: '👉', title: 'Who of us?', text: 'Everybody secretly chooses who the question is about. Then you see who named whom.' },
+    { icon: '🎭', title: 'What will the hero choose?', text: 'The hero honestly says what they would do. The others guess it.' },
+    { icon: '🔄', title: 'Another question', text: 'Don’t like a question? Once a trip you can replace it. Nobody will know who did.' },
+  ],
+
+  errors: {
+    GAME_IN_PROGRESS: 'The trip is already on',
+    NO_GAME: 'The trip is already over',
+    NOT_ENOUGH_STOPS: 'Too few themes — turn on some more',
+    NOT_ALL_ADULTS: 'Not everybody has confirmed 18+ yet',
+    TOO_EARLY: 'Only the host can go on so far',
+    INVALID_ANSWER: 'There is no such answer — choose another one',
+    SWAP_OVER: 'A question can be replaced only in the first 10 seconds',
+    SWAP_USED: 'You have one replacement a trip, and it is used',
+    NO_OTHER_CARD: 'There are no other questions left',
+  },
+};

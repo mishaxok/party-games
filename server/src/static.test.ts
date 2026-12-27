@@ -37,7 +37,7 @@ describe('static files', () => {
     expect(res.headers.get('location')).toBe('/spy');
   });
 
-  it.each(['/spy', '/spy/', '/spy/ABCD'])('serves the app for %s', async (route) => {
+  it.each(['/spy', '/spy/', '/spy/ABCD', '/who', '/who/ABCD'])('serves the app for %s', async (route) => {
     const res = await fetch(`${baseUrl}${route}`);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/html');
@@ -50,7 +50,7 @@ describe('static files', () => {
     expect(res.headers.get('content-type')).toContain('text/javascript');
   });
 
-  it.each(['/assets/missing.js', '/nope', '/spyware', '/who'])('returns 404 for %s', async (route) => {
+  it.each(['/assets/missing.js', '/nope', '/spyware', '/whom', '/who/content.ru.json'])('returns 404 for %s', async (route) => {
     expect((await fetch(`${baseUrl}${route}`)).status).toBe(404);
   });
 

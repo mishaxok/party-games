@@ -1,0 +1,128 @@
+// Which stops and cards a trip is made of, and whose turn it is to be the hero. Pure: chance comes in `random`.
+import { ADULT_LEVEL, WHO_STOPS, type WhoLevel, type WhoSettings } from '@party/shared';
+import { shuffle } from '../../random.js';
+import type { Stop, StopCard, WhoContent } from './content.js';
+import type { PlannedStop, WhoMemory } from './state.js';
+
+type Random = () => number;
+
+/** The cards this version can play. */
+export type TripCardType = 'vote' | 'hero';
+export type TripCard = Extract<StopCard, { type: TripCardType }>;
+
+/** HEROES_PER_STOP in shared counts the heroes of this list. */
+const CARDS_OF_A_STOP: readonly TripCardType[] = ['vote', 'vote', 'vote', 'hero', 'hero'];
+
+/** With friends: this part of the cards is for friends, the rest would do with parents as well. */
+const FRIENDS_SHARE = 0.7;
+
+/** The stops 18+ is chosen for: this many of them, if the themes allow. */
+const ADULT_STOPS = { short: 1, normal: 2, long: 2 } as const;
+
+export function allowedStops({ stops }: Pick<WhoContent, 'stops'>, { level, themes }: Pick<WhoSettings, 'level' | 'themes'>): Stop[] {
+  return stops.filter((stop) => stop.level <= level && themes.includes(stop.theme));
+}
+
+export function cardById({ stops }: Pick<WhoContent, 'stops'>, id: string): TripCard {
+  for (const stop of stops) {
+    const card = stop.cards.find((c) => c.id === id);
+    if (card && isTripCard(card)) return card;
+  }
+  throw new Error(`No card "${id}"`);
+}
+
+const isTripCard = (card: StopCard): card is TripCard => (CARDS_OF_A_STOP as readonly string[]).includes(card.type);
+
+function cardsOf(stops: readonly Stop[], type: TripCardType, level: WhoLevel, except: ReadonlySet<string>): TripCard[] {
+  return stops.flatMap((stop) => stop.cards.filter(isTripCard)).filter((c) => c.type === type && c.level <= level && !except.has(c.id));
+}
+
+const anyOf = <T>(items: readonly T[], random: Random): T | undefined => items[Math.floor(random() * items.length)];
+
+/** The level is not only a limit: 18+ made of questions for parents would be no 18+. */
+function levelsInOrder(level: WhoLevel, random: Random): WhoLevel[] {
+  if (level === 0) return [0];
+  if (level === 1) return random() < FRIENDS_SHARE ? [1, 0] : [0, 1];
+  return [2, 1, 0];
+}
+
+function pickFresh(cards: readonly TripCard[], seen: readonly string[], level: WhoLevel, random: Random): TripCard | undefined {
+  const fresh = cards.filter((card) => !seen.includes(card.id));
+  for (const wanted of levelsInOrder(level, random)) {
+    const card = anyOf(fresh.filter((c) => c.level === wanted), random);
+    if (card) return card;
+  }
+  return undefined;
+}
+
+/** What was shown the longest time ago. */
+function pickOldest(cards: readonly TripCard[], seen: readonly string[]): TripCard | undefined {
+  return cards.toSorted((a, b) => seen.indexOf(a.id) - seen.indexOf(b.id))[0];
+}
+
+/** Random stops, those the room has not been to first, then the ones it was at the longest time ago. */
+function chooseStops(stops: readonly Stop[], { length, level }: WhoSettings, seen: readonly string[], random: Random): Stop[] {
+  const inOrder = shuffle(stops, random).sort((a, b) => seen.indexOf(a.id) - seen.indexOf(b.id));
+  const adult = inOrder.filter((stop) => stop.level === ADULT_LEVEL);
+  const first = level === ADULT_LEVEL ? adult.slice(0, ADULT_STOPS[length]) : [];
+  const others = inOrder.filter((stop) => stop.level !== ADULT_LEVEL);
+  const chosen = [...first, ...others, ...adult.slice(first.length)].slice(0, WHO_STOPS[length]);
+  return shuffle(chosen, random);
+}
+
+/**
+ * The whole trip at once: which stops, and which cards at each. No card twice in a trip; what the
+ * room has seen comes only when there is nothing new left. Only for settings with enough stops.
+ */
+export function buildPlan(
+  content: Pick<WhoContent, 'stops'>,
+  settings: WhoSettings,
+  seen: Pick<WhoMemory, 'seenCards' | 'seenStops'>,
+  random: Random,
+): PlannedStop[] {
+  return chooseStops(allowedStops(content, settings), settings, seen.seenStops, random).map((stop) => {
+    const used = new Set<string>();
+    const cards = CARDS_OF_A_STOP.map((type) => {
+      const cards = cardsOf([stop], type, settings.level, used);
+      const card = pickFresh(cards, seen.seenCards, settings.level, random) ?? pickOldest(cards, seen.seenCards);
+      if (!card) throw new Error(`Stop "${stop.id}" has too few "${type}" cards`);
+      used.add(card.id);
+      return { type, id: card.id };
+    });
+    return { id: stop.id, cards };
+  });
+}
+
+/** Another card of the same type: of this stop if it has a new one, else new from another stop, else an old one. */
+export function anotherCard(
+  content: Pick<WhoContent, 'stops'>,
+  settings: WhoSettings,
+  { stopId, type, except, seen }: { stopId: string; type: TripCardType; except: ReadonlySet<string>; seen: readonly string[] },
+  random: Random,
+): TripCard | undefined {
+  const allowed = allowedStops(content, settings);
+  const here = cardsOf(allowed.filter((stop) => stop.id === stopId), type, settings.level, except);
+  const anywhere = cardsOf(allowed, type, settings.level, except);
+  return (
+    pickFresh(here, seen, settings.level, random) ??
+    pickFresh(anywhere, seen, settings.level, random) ??
+    pickOldest(anywhere, seen)
+  );
+}
+
+/**
+ * The next hero: whoever has been one the fewest times, by chance among equals, and never the same
+ * player twice in a row. Somebody whose phone is offline only if there is nobody else.
+ */
+export function nextHero(
+  players: readonly { id: string; offlineSince: number | null }[],
+  { heroCounts, lastHero }: { heroCounts: Record<string, number>; lastHero: string | null },
+  random: Random,
+): string {
+  const others = players.filter((p) => p.id !== lastHero);
+  const here = others.filter((p) => p.offlineSince === null);
+  const candidates = here.length > 0 ? here : others.length > 0 ? others : players;
+  const count = (id: string) => heroCounts[id] ?? 0;
+  const fewest = Math.min(...candidates.map((p) => count(p.id)));
+  return anyOf(candidates.filter((p) => count(p.id) === fewest), random)!.id;
+}
