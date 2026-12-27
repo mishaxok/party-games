@@ -1,12 +1,6 @@
 import { spyHint, type SpyDifficulty, type SpyMode } from '@party/shared';
 import type { Texts } from '../i18n';
-
-/** One card of the "how to play" screen. */
-export interface HowToPlayCard {
-  icon: string;
-  title: string;
-  text: string;
-}
+import type { HowToPlayCard } from '../room/game';
 
 /** What the spy sees, in one sentence (SPEC 2.2 via spyHint): for the lobby and the rules. */
 export function spyHintText(t: Texts, mode: SpyMode, difficulty: SpyDifficulty): string {

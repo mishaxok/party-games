@@ -1,0 +1,56 @@
+// What a game is for the site: everything the common screens ask it for. The common part (this
+// folder) brings the players together and keeps them connected; what they play is the game's.
+import type { ComponentType } from 'react';
+import type { GameInfo, RoomViewOf } from '@party/shared';
+import type { Texts } from '../i18n';
+import type { Cue } from '../sound/cues';
+import type { SettingsOutcome } from './outcomes';
+
+/** A room of whatever game: who is in it is known, what is in `game` only the game knows. */
+export type AnyRoom = RoomViewOf<{ id: string }>;
+
+/** One card of the "how to play" screen. */
+export interface HowToPlayCard {
+  icon: string;
+  title: string;
+  text: string;
+}
+
+export interface LobbySettingsProps<Room, Catalog> {
+  room: Room;
+  /** The built-in content to choose from, in the player's language. */
+  catalog: Catalog;
+  isHost: boolean;
+  /** Only the fields that change. */
+  onUpdate: (patch: object) => Promise<SettingsOutcome>;
+  /** Copies one of the host's own packs into the room and chooses it. */
+  onAddPack: (packId: string, ownerToken: string) => Promise<SettingsOutcome>;
+}
+
+export interface GameScreenProps<Room> {
+  room: Room;
+  playerId: string;
+  onLeave: () => void;
+}
+
+/** The site's part of a game. */
+export interface GameScreens<Room extends AnyRoom, Catalog> {
+  info: GameInfo;
+  name: (t: Texts) => string;
+  /** The game's settings in the lobby: the host changes them, the others read them. */
+  LobbySettings: ComponentType<LobbySettingsProps<Room, Catalog>>;
+  /** The host's button in the lobby. */
+  startLabel: (t: Texts, room: Room) => string;
+  Playing: ComponentType<GameScreenProps<Room>>;
+  Results: ComponentType<GameScreenProps<Room>>;
+  /** For the "?" button. `label`: what this room has chosen; `room` is null outside a room. */
+  rules: (t: Texts, room: Room | null) => { cards: readonly HowToPlayCard[]; label?: string };
+  /**
+   * What the phone says when the room changes. The whole table hears it: only what everybody in the
+   * room knows may decide, never what the server showed this player alone.
+   */
+  cue: (before: Room | null, now: Room | null, playerId: string) => Cue | null;
+}
+
+/** The common screens give a game only what the server sent for it, so they needn't know the types. */
+export type AnyGameScreens = GameScreens<any, any>;

@@ -1,8 +1,9 @@
 import { lazy, Suspense } from 'react';
 import { GAMES, parseGamePath } from '@party/shared';
 import { useT } from './i18n';
+import { RoomApp } from './room/RoomApp';
 import { SettingsButton } from './settings/SettingsButton';
-import { SpyApp } from './spy/SpyApp';
+import { spyScreens } from './spy/screens';
 
 // Loaded only when opened: players of the Spy don't download the pack editor (and zod).
 const PacksApp = lazy(() => import('./packs/PacksApp').then((m) => ({ default: m.PacksApp })));
@@ -52,5 +53,5 @@ function Page({ path }: { path: string }) {
       </Suspense>
     );
   }
-  return <SpyApp codeFromUrl={code} />;
+  return <RoomApp game={spyScreens} codeFromUrl={code} />;
 }

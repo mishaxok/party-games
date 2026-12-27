@@ -1,23 +1,14 @@
-import type { GameActionResult, SpyAction } from '@party/shared';
-import type { GameOutcome } from './errors';
-import { socket } from './socket';
+import type { GameErrorCode, SpyAction } from '@party/shared';
+import type { MoveOutcome } from '../room/outcomes';
+import { sendMove, startGame } from '../room/socket';
 
-const TIMEOUT_MS = 5000;
+export type GameOutcome = MoveOutcome<GameErrorCode>;
 
-/** The server's answer, or NO_RESPONSE if it never came. */
-async function call(send: () => Promise<GameActionResult>): Promise<GameOutcome> {
-  try {
-    return await send();
-  } catch {
-    return { ok: false, error: 'NO_RESPONSE' };
-  }
-}
-
-const act = (action: SpyAction) => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:action', action));
+const act = (action: SpyAction): Promise<GameOutcome> => sendMove<GameErrorCode>(action);
 
 /** Everything a player can do in a round. New state arrives via 'room:state'. */
 export const gameActions = {
-  start: () => call(() => socket.timeout(TIMEOUT_MS).emitWithAck('game:start')),
+  start: (): Promise<GameOutcome> => startGame(),
   ask: (targetId: string) => act({ type: 'ask', targetId }),
   question: (targetId: string, text: string) => act({ type: 'question', targetId, text }),
   answer: (text: string) => act({ type: 'answer', text }),

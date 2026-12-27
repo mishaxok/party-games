@@ -1,56 +1,38 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  SPY,
-  gameById,
-  gameRoomPath,
-  spyRoom,
-  type LocationSetInfo,
-  type WordSetInfo,
-  type RoomSettings,
-  type RoomView,
-  type SavedSession,
-  type SpyEnterResult,
-  type SpyRoomView,
-} from '@party/shared';
-import { roomCue } from '../sound/cues';
+import { gameById, gameRoomPath, type SavedSession } from '@party/shared';
 import { playCue } from '../sound/play';
-import { gameActions } from './actions';
 import { loadOwnerToken, saveOwnerToken } from '../owner';
 import { getT, useLang, useT } from '../i18n';
 import type { Lang } from '../i18n/languages';
 import { getLang } from '../settings/settings';
-import type { DeleteCompanyOutcome, PinOutcome, SettingsOutcome } from './errors';
 import { syncClock } from './clock';
-import { GameScreen } from './GameScreen';
+import type { AnyGameScreens, AnyRoom } from './game';
 import { HomeScreen } from './HomeScreen';
 import { HowToPlay } from './HowToPlay';
 import { LobbyScreen } from './LobbyScreen';
-import { ResultsScreen } from './ResultsScreen';
-import { rulesLabel, spyRules } from './rules';
+import { answerOf, type DeleteCompanyOutcome, type PinOutcome, type SettingsOutcome } from './outcomes';
 import { clearSession, loadSession, saveSession, sessionToSave, shouldResume } from './session';
-import { socket } from './socket';
+import { socket, startGame, TIMEOUT_MS, type AnyEnterResult } from './socket';
 import { useWakeLock } from './useWakeLock';
 
 interface Session {
   playerId: string;
-  /** Which game the room plays: the address follows it. */
-  gameId: string;
-  room: RoomView;
-  locationSets: LocationSetInfo[];
-  wordSets: WordSetInfo[];
-  /** The language the server speaks to us in: of the locations and words, not of our own texts. */
+  room: AnyRoom;
+  /** The game's built-in content to choose from. */
+  catalog: unknown;
+  /** The language the server speaks to us in: of the game's content, not of our own texts. */
   lang: Lang;
 }
 
-const toSession = ({ playerId, room, catalog }: Extract<SpyEnterResult, { ok: true }>, lang: Lang): Session => ({
+const toSession = ({ playerId, room, catalog }: Extract<AnyEnterResult, { ok: true }>, lang: Lang): Session => ({
   playerId,
-  gameId: room.game.id,
-  room: spyRoom(room),
-  ...catalog,
+  room,
+  catalog,
   lang,
 });
 
-export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
+/** From the game's page into a room and back: the same for every game, `game` brings its own screens. */
+export function RoomApp({ game, codeFromUrl }: { game: AnyGameScreens; codeFromUrl: string }) {
   const t = useT();
   const lang = useLang();
   const [connected, setConnected] = useState(socket.connected);
@@ -75,8 +57,8 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
       const lang = getLang();
       try {
         // The owner token too: after a restart a company's room is entered again, and the owner leads it.
-        const result: SpyEnterResult = await socket
-          .timeout(5000)
+        const result: AnyEnterResult = await socket
+          .timeout(TIMEOUT_MS)
           .emitWithAck('room:resume', { ...saved, lang, ownerToken: loadOwnerToken() ?? undefined });
         if (result.ok) {
           // The same place, or (a company's room after a restart) a new one: remember what came back.
@@ -114,10 +96,8 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     };
     // Lost connection: keep the screen, the server keeps our place for a while.
     const onDisconnect = () => setConnected(false);
-    const onState = (room: SpyRoomView) =>
-      setSession((current) =>
-        current && current.room.code === room.code ? { ...current, gameId: room.game.id, room: spyRoom(room) } : current,
-      );
+    const onState = (room: AnyRoom) =>
+      setSession((current) => (current && current.room.code === room.code ? { ...current, room } : current));
     const onRestarting = () => setRestarting(true);
     const onEnded = () => {
       replaced.current = true;
@@ -140,46 +120,46 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     };
   }, []);
 
-  // Another language chosen in a room: the server's locations and words follow.
+  // Another language chosen in a room: the game's content from the server follows.
   const serverLang = session?.lang;
   useEffect(() => {
     if (!connected || !serverLang || serverLang === lang) return;
     socket
-      .timeout(5000)
+      .timeout(TIMEOUT_MS)
       .emitWithAck('player:setLang', { lang })
       .then((result) => {
         if (!result.ok) return;
-        setSession((current) => current && { ...current, ...result.catalog, lang });
+        setSession((current) => current && { ...current, catalog: result.catalog, lang });
       })
       .catch(() => undefined); // no answer: coming back to the room brings the language too
   }, [connected, serverLang, lang]);
 
   // Sounds: what has changed in the room since the last time.
-  const heardRoom = useRef<RoomView | null>(null);
+  const heardRoom = useRef<AnyRoom | null>(null);
   const room = session?.room ?? null;
   const playerId = session?.playerId ?? '';
   useEffect(() => {
-    const cue = roomCue(heardRoom.current, room, playerId);
+    const cue = game.cue(heardRoom.current, room, playerId);
     heardRoom.current = room;
     if (cue) playCue(cue);
-  }, [room, playerId]);
+  }, [game, room, playerId]);
 
   // In a room, the screen stays on (a locked phone loses its connection).
   useWakeLock(session !== null);
 
   // The tab title names the room: handy with several tabs or in the app switcher.
   useEffect(() => {
-    document.title = session ? `${t.spy} · ${session.room.code}` : t.spy;
-  }, [session, t]);
+    document.title = session ? `${game.name(t)} · ${session.room.code}` : game.name(t);
+  }, [game, session, t]);
 
   // Keep the address bar in sync, so the lobby URL is the invite link.
   useEffect(() => {
     if (resumingCode) return;
-    const path = session ? gameRoomPath(gameById(session.gameId) ?? SPY, session.room.code) : SPY.path;
+    const path = session ? gameRoomPath(gameById(session.room.game.id) ?? game.info, session.room.code) : game.info.path;
     if (window.location.pathname !== path) window.history.replaceState(null, '', path);
-  }, [session, resumingCode]);
+  }, [game, session, resumingCode]);
 
-  async function enter(request: Promise<SpyEnterResult>) {
+  async function enter(request: Promise<AnyEnterResult>) {
     setBusy(true);
     setError('');
     try {
@@ -198,41 +178,24 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
     }
   }
 
-  async function updateSettings(patch: Partial<RoomSettings>): Promise<SettingsOutcome> {
-    try {
-      // The new settings arrive for everyone (us included) via 'room:state'.
-      return await socket.timeout(5000).emitWithAck('room:updateSettings', patch);
-    } catch {
-      return { ok: false, error: 'NO_RESPONSE' };
-    }
-  }
+  // The new settings arrive for everyone (us included) via 'room:state'.
+  const updateSettings = (patch: object): Promise<SettingsOutcome> =>
+    answerOf(() => socket.timeout(TIMEOUT_MS).emitWithAck('room:updateSettings', patch));
+
+  const addPack = (packId: string, ownerToken: string): Promise<SettingsOutcome> =>
+    answerOf(() => socket.timeout(TIMEOUT_MS).emitWithAck('room:addPack', { packId, ownerToken }));
 
   async function pin(name: string): Promise<PinOutcome> {
-    try {
-      const result = await socket.timeout(5000).emitWithAck('room:pin', { name, ownerToken: loadOwnerToken() ?? undefined });
-      // The server issues a token to a browser that has none: keep it, it makes us the owner.
-      if (result.ok) saveOwnerToken(result.ownerToken);
-      return result;
-    } catch {
-      return { ok: false, error: 'NO_RESPONSE' };
-    }
+    const result: PinOutcome = await answerOf(() =>
+      socket.timeout(TIMEOUT_MS).emitWithAck('room:pin', { name, ownerToken: loadOwnerToken() ?? undefined }),
+    );
+    // The server issues a token to a browser that has none: keep it, it makes us the owner.
+    if (result.ok) saveOwnerToken(result.ownerToken);
+    return result;
   }
 
-  async function deleteCompany(): Promise<DeleteCompanyOutcome> {
-    try {
-      return await socket.timeout(5000).emitWithAck('company:delete');
-    } catch {
-      return { ok: false, error: 'NO_RESPONSE' };
-    }
-  }
-
-  async function addPack(packId: string, ownerToken: string): Promise<SettingsOutcome> {
-    try {
-      return await socket.timeout(5000).emitWithAck('room:addPack', { packId, ownerToken });
-    } catch {
-      return { ok: false, error: 'NO_RESPONSE' };
-    }
-  }
+  const deleteCompany = (): Promise<DeleteCompanyOutcome> =>
+    answerOf(() => socket.timeout(TIMEOUT_MS).emitWithAck('company:delete'));
 
   function leave() {
     socket.emit('room:leave');
@@ -244,40 +207,40 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
   if (resumingCode && !session) {
     screen = <p className="muted hint">{t.connection.returning(resumingCode)} ⏳</p>;
   } else if (session?.room.phase === 'playing') {
-    screen = <GameScreen room={session.room} playerId={session.playerId} actions={gameActions} onLeave={leave} />;
+    screen = <game.Playing room={session.room} playerId={session.playerId} onLeave={leave} />;
   } else if (session?.room.phase === 'results') {
-    screen = <ResultsScreen room={session.room} playerId={session.playerId} actions={gameActions} onLeave={leave} />;
+    screen = <game.Results room={session.room} playerId={session.playerId} onLeave={leave} />;
   } else if (session) {
     screen = (
       <LobbyScreen
+        game={game}
         room={session.room}
         playerId={session.playerId}
-        locationSets={session.locationSets}
-        wordSets={session.wordSets}
+        catalog={session.catalog}
         onUpdateSettings={updateSettings}
         onAddPack={addPack}
         onPin={pin}
         onDeleteCompany={deleteCompany}
-        onStartRound={gameActions.start}
+        onStart={startGame}
         onLeave={leave}
       />
     );
   } else {
     screen = (
       <HomeScreen
+        title={game.name(t)}
         initialCode={codeFromUrl}
         busy={busy || !connected}
         error={error}
-        onCreate={(name) => enter(socket.timeout(5000).emitWithAck('room:create', { name, game: SPY.id, lang }))}
+        onCreate={(name) => enter(socket.timeout(TIMEOUT_MS).emitWithAck('room:create', { name, game: game.info.id, lang }))}
         onJoin={(code, name) =>
           // The owner token makes the company's owner its host (it goes to our server only).
-          enter(socket.timeout(5000).emitWithAck('room:join', { code, name, lang, ownerToken: loadOwnerToken() ?? undefined }))
+          enter(socket.timeout(TIMEOUT_MS).emitWithAck('room:join', { code, name, lang, ownerToken: loadOwnerToken() ?? undefined }))
         }
       />
     );
   }
 
-  const settings = session?.room.settings;
   return (
     <main className="app">
       {restarting ? (
@@ -300,11 +263,7 @@ export function SpyApp({ codeFromUrl }: { codeFromUrl: string }) {
         ?
       </button>
       {showRules && (
-        <HowToPlay
-          cards={spyRules(t, settings?.mode, settings?.difficulty, settings?.online)}
-          label={settings && rulesLabel(t, settings.mode, settings.difficulty, settings.online)}
-          onClose={() => setShowRules(false)}
-        />
+        <HowToPlay {...game.rules(t, room)} onClose={() => setShowRules(false)} />
       )}
     </main>
   );

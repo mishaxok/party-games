@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MAX_MESSAGE_LENGTH, type FeedEntry, type PlayerView, type RoundInfo } from '@party/shared';
 import { useT } from '../i18n';
-import type { GameOutcome } from './errors';
+import type { GameOutcome } from './actions';
 
 interface Props {
   round: RoundInfo;

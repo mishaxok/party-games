@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
-import type { HowToPlayCard } from './rules';
+import type { HowToPlayCard } from './game';
 
 interface Props {
   cards: readonly HowToPlayCard[];

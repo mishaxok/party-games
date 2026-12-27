@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { MIN_PLAYERS, type RoomView, type RoundOutcome, type SpyMode } from '@party/shared';
-import type { GameActions } from './actions';
-import { StatsLink } from './StatsLink';
-import type { GameOutcome } from './errors';
+import { MIN_PLAYERS, SPY, type RoomView, type RoundOutcome, type SpyMode } from '@party/shared';
+import type { GameActions, GameOutcome } from './actions';
 import { useT, type Texts } from '../i18n';
+import { StatsLink } from '../room/StatsLink';
 
 interface Props {
   room: RoomView;
@@ -111,7 +110,7 @@ export function ResultsScreen({ room, playerId, actions, onLeave }: Props) {
       )}
       {error && <p className="error">{error}</p>}
 
-      <StatsLink room={room} />
+      <StatsLink game={SPY} room={room} />
 
       <button type="button" onClick={onLeave}>
         {t.leaveRoom}

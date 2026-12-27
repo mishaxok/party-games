@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { MAX_COMPANY_NAME_LENGTH, type CompanyView } from '@party/shared';
 import { useT } from '../i18n';
-import type { DeleteCompanyOutcome, PinOutcome } from './errors';
+import type { DeleteCompanyOutcome, PinOutcome } from './outcomes';
 
 interface Props {
   code: string;
