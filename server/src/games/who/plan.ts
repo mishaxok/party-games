@@ -1,17 +1,28 @@
 // Which stops and cards a trip is made of, and whose turn it is to be the hero. Pure: chance comes in `random`.
-import { ADULT_LEVEL, WHO_STOPS, type WhoLevel, type WhoSettings } from '@party/shared';
+import { ADULT_LEVEL, WHO_STOPS, type WhoLength, type WhoLevel, type WhoSettings } from '@party/shared';
 import { shuffle } from '../../random.js';
 import type { Stop, StopCard, WhoContent } from './content.js';
+import { pairUp } from './battles.js';
+import type { QuipCard } from './cards/quip.js';
 import type { PlannedStop, WhoMemory } from './state.js';
 
 type Random = () => number;
 
 /** The cards this version can play. */
-export type TripCardType = 'vote' | 'hero';
-export type TripCard = Extract<StopCard, { type: TripCardType }>;
+export type TripCardType = 'vote' | 'hero' | 'quip';
+/** As it is in the content. */
+export type PlannedCard = Extract<StopCard, { type: TripCardType }>;
+/** As it is played: the jokes come several at once, each with its authors. */
+export type TripCard = Exclude<PlannedCard, { type: 'quip' }> | QuipCard;
 
 /** HEROES_PER_STOP in shared counts the heroes of this list. */
 const CARDS_OF_A_STOP: readonly TripCardType[] = ['vote', 'vote', 'vote', 'hero', 'hero'];
+const PLAYABLE: readonly string[] = ['vote', 'hero', 'quip'] satisfies TripCardType[];
+
+/** The stops (from 0) that end with jokes. Three players will have other special cards in between. */
+const QUIP_STOPS = { short: [1], normal: [2], long: [2, 4] } as const;
+const QUIP_STOPS_OF_THREE = { short: [1], normal: [1], long: [1, 4] } as const;
+const quipStops = (length: WhoLength, players: number): readonly number[] => (players > 3 ? QUIP_STOPS : QUIP_STOPS_OF_THREE)[length];
 
 /** With friends: this part of the cards is for friends, the rest would do with parents as well. */
 const FRIENDS_SHARE = 0.7;
@@ -23,7 +34,7 @@ export function allowedStops({ stops }: Pick<WhoContent, 'stops'>, { level, them
   return stops.filter((stop) => stop.level <= level && themes.includes(stop.theme));
 }
 
-export function cardById({ stops }: Pick<WhoContent, 'stops'>, id: string): TripCard {
+export function cardById({ stops }: Pick<WhoContent, 'stops'>, id: string): PlannedCard {
   for (const stop of stops) {
     const card = stop.cards.find((c) => c.id === id);
     if (card && isTripCard(card)) return card;
@@ -31,9 +42,9 @@ export function cardById({ stops }: Pick<WhoContent, 'stops'>, id: string): Trip
   throw new Error(`No card "${id}"`);
 }
 
-const isTripCard = (card: StopCard): card is TripCard => (CARDS_OF_A_STOP as readonly string[]).includes(card.type);
+const isTripCard = (card: StopCard): card is PlannedCard => PLAYABLE.includes(card.type);
 
-function cardsOf(stops: readonly Stop[], type: TripCardType, level: WhoLevel, except: ReadonlySet<string>): TripCard[] {
+function cardsOf(stops: readonly Stop[], type: TripCardType, level: WhoLevel, except: ReadonlySet<string>): PlannedCard[] {
   return stops.flatMap((stop) => stop.cards.filter(isTripCard)).filter((c) => c.type === type && c.level <= level && !except.has(c.id));
 }
 
@@ -46,7 +57,7 @@ function levelsInOrder(level: WhoLevel, random: Random): WhoLevel[] {
   return [2, 1, 0];
 }
 
-function pickFresh(cards: readonly TripCard[], seen: readonly string[], level: WhoLevel, random: Random): TripCard | undefined {
+function pickFresh(cards: readonly PlannedCard[], seen: readonly string[], level: WhoLevel, random: Random): PlannedCard | undefined {
   const fresh = cards.filter((card) => !seen.includes(card.id));
   for (const wanted of levelsInOrder(level, random)) {
     const card = anyOf(fresh.filter((c) => c.level === wanted), random);
@@ -56,7 +67,7 @@ function pickFresh(cards: readonly TripCard[], seen: readonly string[], level: W
 }
 
 /** What was shown the longest time ago. */
-function pickOldest(cards: readonly TripCard[], seen: readonly string[]): TripCard | undefined {
+function pickOldest(cards: readonly PlannedCard[], seen: readonly string[]): PlannedCard | undefined {
   return cards.toSorted((a, b) => seen.indexOf(a.id) - seen.indexOf(b.id))[0];
 }
 
@@ -79,10 +90,12 @@ export function buildPlan(
   settings: WhoSettings,
   seen: Pick<WhoMemory, 'seenCards' | 'seenStops'>,
   random: Random,
+  players: number,
 ): PlannedStop[] {
-  return chooseStops(allowedStops(content, settings), settings, seen.seenStops, random).map((stop) => {
+  return chooseStops(allowedStops(content, settings), settings, seen.seenStops, random).map((stop, i) => {
     const used = new Set<string>();
-    const cards = CARDS_OF_A_STOP.map((type) => {
+    const types = quipStops(settings.length, players).includes(i) ? [...CARDS_OF_A_STOP, 'quip' as const] : CARDS_OF_A_STOP;
+    const cards = types.map((type) => {
       const cards = cardsOf([stop], type, settings.level, used);
       const card = pickFresh(cards, seen.seenCards, settings.level, random) ?? pickOldest(cards, seen.seenCards);
       if (!card) throw new Error(`Stop "${stop.id}" has too few "${type}" cards`);
@@ -99,7 +112,7 @@ export function anotherCard(
   settings: WhoSettings,
   { stopId, type, except, seen }: { stopId: string; type: TripCardType; except: ReadonlySet<string>; seen: readonly string[] },
   random: Random,
-): TripCard | undefined {
+): PlannedCard | undefined {
   const allowed = allowedStops(content, settings);
   const here = cardsOf(allowed.filter((stop) => stop.id === stopId), type, settings.level, except);
   const anywhere = cardsOf(allowed, type, settings.level, except);
@@ -125,4 +138,31 @@ export function nextHero(
   const count = (id: string) => heroCounts[id] ?? 0;
   const fewest = Math.min(...candidates.map((p) => count(p.id)));
   return anyOf(candidates.filter((p) => count(p.id) === fewest), random)!.id;
+}
+
+/**
+ * A task for every battle, the first one is the plan's: of this stop while it has new ones. The hero
+ * of a task is not among those who write about them, unless everybody is.
+ */
+export function dealQuips(
+  content: Pick<WhoContent, 'stops'>,
+  settings: WhoSettings,
+  { stopId, first, except, seen }: { stopId: string; first: string; except: ReadonlySet<string>; seen: readonly string[] },
+  players: readonly { id: string; name: string }[],
+  random: Random,
+): QuipCard {
+  const cards = [cardById(content, first)];
+  const groups = pairUp(players.map(({ id }) => id), random);
+  while (cards.length < groups.length) {
+    const used = new Set([...except, ...cards.map(({ id }) => id)]);
+    const card = anotherCard(content, settings, { stopId, type: 'quip', except: used, seen }, random);
+    if (!card) throw new Error('Too few "quip" cards');
+    cards.push(card);
+  }
+  const tasks = groups.map((authors, i) => {
+    const others = players.filter(({ id }) => !authors.includes(id));
+    const hero = anyOf(others.length > 0 ? others : players, random)!;
+    return { text: cards[i]!.text.replaceAll('{hero}', () => hero.name), authors };
+  });
+  return { type: 'quip', id: first, ids: cards.map(({ id }) => id), tasks };
 }

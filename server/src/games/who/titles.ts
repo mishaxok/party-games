@@ -35,6 +35,7 @@ const MAIN: readonly [WhoTitle, Merit][] = [
   // A hero is an open book or a dark horse, whatever the other heroes are.
   ['openBook', (deeds) => ((openness(deeds) ?? 0) >= 0.5 ? openness(deeds) : null)],
   ['darkHorse', (deeds) => ((openness(deeds) ?? 1) < 0.5 ? minus(openness(deeds)) : null)],
+  ['soul', ({ laughs }) => some(laughs)],
   ['allIn', ({ jokerPoints }) => some(jokerPoints)],
   ['lightning', (deeds, trip) => minus(thinking(deeds, trip))],
 ];
@@ -47,6 +48,7 @@ const SPARE: readonly [WhoTitle, Merit][] = [
   ['secondThought', ({ changes }) => some(changes)],
   // The votes were promised to stay secret.
   ['selfCritic', ({ self }, { anonymous }) => (anonymous ? null : some(self))],
+  ['knockout', ({ knockouts }) => some(knockouts)],
   ['thrifty', ({ jokersLeft }) => some(jokersLeft)],
 ];
 

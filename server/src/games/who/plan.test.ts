@@ -15,22 +15,29 @@ describe('buildPlan', () => {
       for (const level of WHO_LEVELS) {
         for (let i = 0; i < 200; i++) {
           const settings = settingsOf({ length, level });
-          const plan = buildPlan(content, settings, nothingSeen, random);
+          const plan = buildPlan(content, settings, nothingSeen, random, 4);
           expect(plan).toHaveLength(WHO_STOPS[length]);
           expect(new Set(plan.map((stop) => stop.id)).size).toBe(plan.length);
           const ids = plan.flatMap((stop) => stop.cards.map((card) => card.id));
           expect(new Set(ids).size).toBe(ids.length);
-          for (const stop of plan) {
+          const withJokes = plan.flatMap((stop, i) => (stop.cards.some((card) => card.type === 'quip') ? [i + 1] : []));
+          expect(withJokes).toEqual({ short: [2], normal: [3], long: [3, 5] }[length]);
+          for (const [i, stop] of plan.entries()) {
             expect(stopOf(stop.id).level).toBeLessThanOrEqual(level);
-            expect(stop.cards.map((card) => card.type)).toEqual(['vote', 'vote', 'vote', 'hero', 'hero']);
-            for (const { id, type } of stop.cards) {
-              const card = cardById(content, id);
-              expect(id.startsWith(`${stop.id}.${type}.`)).toBe(true);
-              expect(card.level).toBeLessThanOrEqual(level);
-            }
+            expect(stop.cards.map((card) => card.type)).toEqual(['vote', 'vote', 'vote', 'hero', 'hero', ...(withJokes.includes(i + 1) ? ['quip'] : [])]);
+            // One comparison for all the cards: thousands of them are slow.
+            const wrong = stop.cards.filter(({ id, type }) => !id.startsWith(`${stop.id}.${type}.`) || cardById(content, id).level > level);
+            expect(wrong).toEqual([]);
           }
         }
       }
+    }
+  });
+
+  it('three players have the jokes earlier: other cards will come between them', () => {
+    for (const [length, stops] of [['short', [2]], ['normal', [2]], ['long', [2, 5]]] as const) {
+      const plan = buildPlan(content, settingsOf({ length }), nothingSeen, seeded(), 3);
+      expect(plan.flatMap((stop, i) => (stop.cards.at(-1)!.type === 'quip' ? [i + 1] : []))).toEqual(stops);
     }
   });
 
@@ -38,7 +45,7 @@ describe('buildPlan', () => {
     const themes = WHO_THEMES.filter((theme) => theme !== 'love');
     const random = seeded();
     for (let i = 0; i < 100; i++) {
-      const plan = buildPlan(content, settingsOf({ level: 2, themes }), nothingSeen, random);
+      const plan = buildPlan(content, settingsOf({ level: 2, themes }), nothingSeen, random, 4);
       expect(plan.map((stop) => stopOf(stop.id).theme)).not.toContain('love');
       expect(plan.map((stop) => stop.id)).toContain('party'); // the only 18+ stop left
     }
@@ -48,14 +55,14 @@ describe('buildPlan', () => {
   it.each([['short', 1], ['normal', 2], ['long', 2]] as const)('18+, %s: %i of the stops are for adults only', (length, adult) => {
     const random = seeded(3);
     for (let i = 0; i < 100; i++) {
-      const plan = buildPlan(content, settingsOf({ level: 2, length }), nothingSeen, random);
+      const plan = buildPlan(content, settingsOf({ level: 2, length }), nothingSeen, random, 4);
       expect(plan.filter((stop) => stopOf(stop.id).level === 2)).toHaveLength(adult);
     }
   });
 
   it('the level is a preference too: 18+ takes the hottest there is, friends mostly their own', () => {
     const random = seeded(5);
-    const friends = Array.from({ length: 200 }, () => buildPlan(content, settingsOf({ level: 1 }), nothingSeen, random))
+    const friends = Array.from({ length: 200 }, () => buildPlan(content, settingsOf({ level: 1 }), nothingSeen, random, 4))
       .flat()
       .flatMap((stop) => stop.cards.map((card) => cardById(content, card.id).level));
     const share = friends.filter((level) => level === 1).length / friends.length;
@@ -64,7 +71,7 @@ describe('buildPlan', () => {
 
     // 18+: a lower level only when the stop has no more of the higher one.
     const settings = settingsOf({ level: 2 });
-    for (const stop of Array.from({ length: 100 }, () => buildPlan(content, settings, nothingSeen, random)).flat()) {
+    for (const stop of Array.from({ length: 100 }, () => buildPlan(content, settings, nothingSeen, random, 4)).flat()) {
       for (const type of ['vote', 'hero'] as const) {
         const chosen = stop.cards.filter((card) => card.type === type).map((card) => cardById(content, card.id).level);
         const best = stopOf(stop.id).cards.filter((card) => card.type === type).map((card) => card.level);
@@ -88,7 +95,7 @@ describe('buildPlan', () => {
     // One theme with two stops: soon there is nothing new, and what comes was seen the longest ago.
     const settings = settingsOf({ level: 0, length: 'short', themes: ['internet', 'home'] });
     const votes = stopOf('group-chat').cards.filter((c) => c.type === 'vote' && c.level === 0).map((c) => c.id);
-    const plan = buildPlan(content, settings, { seenCards: votes, seenStops: [] }, seeded());
+    const plan = buildPlan(content, settings, { seenCards: votes, seenStops: [] }, seeded(), 4);
     const again = plan.find((stop) => stop.id === 'group-chat')!.cards.slice(0, 3).map((card) => card.id);
     expect(again).toEqual(votes.slice(0, 3));
   });

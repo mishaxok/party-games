@@ -9,6 +9,10 @@ export const POINTS = {
   guess: 1000,
   /** …and to the hero, if everybody has guessed. */
   hero: 1000,
+  /** A battle of two jokes: for all the votes. */
+  quip: 1500,
+  /** …and this if there were enough of them. */
+  knockout: 250,
 } as const;
 
 /** The last stop counts double: this version has no final to end with. */

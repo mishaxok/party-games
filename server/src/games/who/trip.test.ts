@@ -88,7 +88,7 @@ describe('18+', () => {
 });
 
 describe('the steps', () => {
-  it('a whole trip: the intro, five cards with their reveals, the table; then the results', () => {
+  it('a whole trip: the intro, five cards with their reveals, the jokes at the end, the table; then the results', () => {
     const table = new Table(4, { length: 'short' });
     table.start();
     const kinds: string[] = [];
@@ -97,9 +97,11 @@ describe('the steps', () => {
       if (table.trip.step.kind === 'choice') table.answerAll();
       else expect(table.next()).toBe('ok');
     }
-    const stop = ['intro', ...Array.from({ length: 5 }, () => ['choice', 'reveal']).flat(), 'table'];
-    expect(kinds).toEqual([...stop, ...stop]);
-    expect(table.view().game).toMatchObject({ trip: null, results: { early: false, stops: 2, cards: 10 } });
+    const cards = ['intro', ...Array.from({ length: 5 }, () => ['choice', 'reveal']).flat()];
+    // Writing, then two battles of four players.
+    const jokes = ['choice', 'choice', 'reveal', 'choice', 'reveal'];
+    expect(kinds).toEqual([...cards, 'table', ...cards, ...jokes, 'table']);
+    expect(table.view().game).toMatchObject({ trip: null, results: { early: false, stops: 2, cards: 11 } });
     expect(table.send('p2', { type: 'toLobby' })).toBe('NOT_HOST');
     expect(table.send('p1', { type: 'toLobby' })).toBe('ok');
     expect(table.view().phase).toBe('lobby');

@@ -88,6 +88,20 @@ export const en: WhoTexts = {
     fewPlayers: (time) => `Few players are connected. Waiting for ${time} more, then the results.`,
   },
 
+  quip: {
+    battle: (n: number, total: number) => `Battle ${n} of ${total}`,
+    write: 'Finish the joke where the gap is. Somebody else has the same task.',
+    choose: 'Which is funnier? You’ll see whose they are after the vote.',
+    chooseThree: 'Which is funnier? You can’t vote for your own joke.',
+    yours: 'yours',
+    watch: 'This battle is yours: the others vote. Keep a straight face.',
+    voted: 'Your vote is in. You can change it.',
+    nobodyWrote: 'Nobody has written anything. A joke of its own kind.',
+    same: 'The same joke twice — no points for it',
+    noRival: 'The rival kept silent: half of the points without a fight',
+    knockout: 'Knockout!',
+  },
+
   writing: {
     ready: 'Ready',
     change: 'Change',
@@ -121,6 +135,8 @@ export const en: WhoTexts = {
     secondThought: { icon: '🔁', name: 'Second thoughts', about: 'An answer can always be changed' },
     selfCritic: { icon: '🪞', name: 'Self-critic', about: 'Votes for themselves. Honest' },
     thrifty: { icon: '🐿️', name: 'Thrifty', about: 'Jokers saved for a rainy day' },
+    soul: { icon: '😂', name: 'Life of the party', about: 'Their jokes got many votes' },
+    knockout: { icon: '🥊', name: 'Knockout of the evening', about: 'Every vote went to one joke' },
     company: { icon: '🤝', name: 'Good company', about: 'It would not be the same without them' },
   },
 
@@ -128,6 +144,7 @@ export const en: WhoTexts = {
     { icon: '🚂', title: 'The trip', text: 'You travel together. Every stop has questions about each other.' },
     { icon: '👉', title: 'Who of us?', text: 'Everybody secretly chooses who the question is about. Then you see who named whom.' },
     { icon: '🎭', title: 'What will the hero choose?', text: 'The hero honestly says what they would do. The others guess it.' },
+    { icon: '😂', title: 'The funniest', text: 'Finish a joke. A secret rival has the same task. The others choose which is funnier.' },
     { icon: '🃏', title: 'Points and jokers', text: 'Agree with the others or guess the hero to get points. A joker doubles them for one question. The last stop is double.' },
     { icon: '🔄', title: 'Another question', text: 'Don’t like a question? Once a trip you can replace it. Nobody will know who did.' },
     { icon: '🏆', title: 'The results', text: 'At the end there is a podium and a title for everybody, the last place too.' },

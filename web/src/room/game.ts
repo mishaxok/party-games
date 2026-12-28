@@ -31,6 +31,8 @@ export interface LobbySettingsProps<Room, Catalog> {
 export interface GameScreenProps<Room> {
   room: Room;
   playerId: string;
+  /** false: moves would be lost, so the buttons are disabled. */
+  connected: boolean;
   onLeave: () => void;
 }
 
@@ -48,6 +50,11 @@ export interface GameScreens<Room extends AnyRoom, Catalog> {
   errorText: (t: Texts, code: string) => string;
   Playing: ComponentType<GameScreenProps<Room>>;
   Results: ComponentType<GameScreenProps<Room>>;
+  /**
+   * Is the player writing now? Then a lost connection doesn't lock the screen: the keyboard stays and
+   * the text goes on. The screen has to disable its buttons itself (`connected`).
+   */
+  isWriting?: (room: Room) => boolean;
   /** For the "?" button. `label`: what this room has chosen; `room` is null outside a room. */
   rules: (t: Texts, room: Room | null) => { cards: readonly HowToPlayCard[]; label?: string };
   /**

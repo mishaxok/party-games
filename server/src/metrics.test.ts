@@ -22,6 +22,7 @@ describe('metrics', () => {
       ...['short', 'normal', 'long'].flatMap((length) => ['full', 'early'].map((end) => `party_trips_finished_total{length="${length}",end="${end}"} 0`)),
       'party_cards_played_total{type="vote"} 0',
       'party_cards_played_total{type="hero"} 0',
+      'party_cards_played_total{type="quip"} 0',
       'party_errors_total{kind="round_not_saved"} 0',
       'party_errors_total{kind="settings_not_saved"} 0',
       'party_errors_total{kind="http_handler"} 0',

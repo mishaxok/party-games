@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from '@playwright/test';
-import { openPhone, test, typeName, type Phone } from './phones';
+import { openPhone, test, typeName, unreliableNetwork, type Phone } from './phones';
 
 // "Кто из нас?": from the page of the game to the results, on several phones.
 
@@ -10,7 +10,11 @@ const NAMES = ['Миша', 'Аня', 'Олег', 'Ира'];
 
 async function gather(browser: Browser, names = NAMES): Promise<Phone[]> {
   const phones = await Promise.all(names.map((name) => openPhone(browser, name)));
-  const [host, ...guests] = phones;
+  await gatherIn(phones);
+  return phones;
+}
+
+async function gatherIn([host, ...guests]: Phone[]) {
   await host!.page.goto('/who');
   await typeName(host!.page, host!.name);
   await host!.page.getByRole('button', { name: 'Создать комнату' }).click();
@@ -21,13 +25,35 @@ async function gather(browser: Browser, names = NAMES): Promise<Phone[]> {
     await guest.page.getByRole('button', { name: 'Войти в комнату' }).click();
     await expect(guest.page.getByText('Настройки выбирает хост')).toBeVisible();
   }
-  return phones;
 }
 
 const choice = (page: Page) => page.locator('.choice-list button');
 const next = (page: Page) => page.getByRole('button', { name: 'Дальше' });
 const start = (page: Page) => page.getByRole('button', { name: 'Поехали!' });
 const onAll = (phones: Phone[], check: (page: Page) => Promise<void>) => Promise.all(phones.map(({ page }) => check(page)));
+
+/** The last card of the short trip: everybody writes, then the battles; `next` turns the last reveal too. */
+async function playJokes(phones: Phone[]) {
+  const [host] = phones;
+  await onAll(phones, async (page) => {
+    await page.getByLabel('Твой ответ').fill(`Шутка ${Math.random()}`);
+    await page.getByRole('button', { name: 'Готово' }).click();
+  });
+  for (let battle = 1; battle <= 2; battle++) {
+    await onAll(phones, (page) => expect(page.getByText(`Битва ${battle} из 2`)).toBeVisible());
+    await voteInBattle(phones);
+    await next(host!.page).click();
+  }
+}
+
+/** Those who may vote choose the first joke. */
+async function voteInBattle(phones: Phone[]) {
+  await onAll(phones, async (page) => {
+    await expect(page.getByText(/Это твоя битва|Что смешнее/)).toBeVisible();
+    if (await page.getByText('Что смешнее?').isVisible()) await choice(page).first().click();
+  });
+  await onAll(phones, (page) => expect(page.locator('.reveal .joke')).toHaveCount(2));
+}
 
 test('a short trip of four, with a reload in the middle of a question', async ({ browser }) => {
   const phones = await gather(browser);
@@ -43,7 +69,7 @@ test('a short trip of four, with a reload in the middle of a question', async ({
     await expect(next(guest!.page)).toBeHidden(); // the host's for the first seconds
     await next(host!.page).click();
     for (let card = 1; card <= 5; card++) {
-      await onAll(phones, (page) => expect(page.getByText(`Вопрос ${card} из 5`)).toBeVisible());
+      await onAll(phones, (page) => expect(page.getByText(`Вопрос ${card} из ${stop === 1 ? 5 : 6}`)).toBeVisible());
       await choice(guest!.page).first().click();
       await expect(host!.page.getByText('Ответили: 1 из 4')).toBeVisible();
       if (card === 2) {
@@ -56,14 +82,68 @@ test('a short trip of four, with a reload in the middle of a question', async ({
       await onAll(phones, (page) => expect(page.locator('.players')).toBeVisible()); // who answered what
       await next(host!.page).click();
     }
+    if (stop === 2) await playJokes(phones);
     await expect(guest!.page.getByText('Остановка позади')).toBeVisible();
     await next(host!.page).click();
   }
 
   await onAll(phones, (page) => expect(page.getByText('Итоги поездки')).toBeVisible());
-  await expect(guest!.page.getByText('Позади 2 остановки и 10 вопросов')).toBeVisible();
+  await expect(guest!.page.getByText('Позади 2 остановки и 11 вопросов')).toBeVisible();
   await host!.page.getByRole('button', { name: 'Ещё поездка' }).click();
   await onAll(phones, (page) => expect(page.getByText('Остановка 1 из 2')).toBeVisible());
+});
+
+test('a battle of jokes: a reload and a lost connection while writing, the votes, the authors', async ({ browser }) => {
+  const phones = await Promise.all(NAMES.map((name) => openPhone(browser, name)));
+  const network = await unreliableNetwork(phones[2]!.page);
+  await gatherIn(phones);
+  const [host, guest, lost] = phones;
+  await host!.page.getByRole('radio', { name: 'Короткая' }).click();
+  await start(host!.page).click();
+  const field = (page: Page) => page.getByLabel('Твой ответ');
+  // To the jokes: ten questions before them.
+  for (const cards of [5, 5]) {
+    await next(host!.page).click();
+    for (let card = 1; card <= cards; card++) {
+      await onAll(phones, (page) => choice(page).first().click());
+      await next(host!.page).click();
+    }
+    if (await guest!.page.getByText('Остановка позади').isVisible()) await next(host!.page).click();
+  }
+
+  await expect(guest!.page.getByText('Это увидят только игроки этой комнаты')).toBeVisible();
+  await expect(guest!.page.getByRole('button', { name: /Джокер|Другой вопрос/ })).toHaveCount(0);
+  await field(guest!.page).fill('Рыжий кот');
+  await guest!.page.waitForTimeout(1200); // the draft leaves within a second
+  await guest!.page.reload();
+  await expect(field(guest!.page)).toHaveValue('Рыжий кот');
+  await guest!.page.getByRole('button', { name: 'Готово' }).click();
+  // Without a connection one can go on writing, but not send.
+  await network.drop();
+  await expect(lost!.page.getByText('Нет связи')).toBeVisible();
+  await field(lost!.page).fill('Без сети');
+  await expect(lost!.page.getByRole('button', { name: 'Готово' })).toBeDisabled();
+  await network.restore();
+  await expect(lost!.page.getByRole('button', { name: 'Готово' })).toBeEnabled({ timeout: 15_000 });
+  await expect(field(lost!.page)).toHaveValue('Без сети');
+  await expect(host!.page.getByText('Ответили: 1 из 4')).toBeVisible();
+  for (const { page, name } of phones.filter((phone) => phone !== guest)) {
+    await field(page).fill(`Шутка от ${name}`);
+    await field(page).press('Enter');
+  }
+
+  const seen: string[] = [];
+  for (let battle = 1; battle <= 2; battle++) {
+    await onAll(phones, (page) => expect(page.getByText(`Битва ${battle} из 2`)).toBeVisible());
+    await voteInBattle(phones);
+    await expect(host!.page.locator('.reveal .leader')).toHaveCount(1);
+    for (const row of await host!.page.locator('.reveal > li').all()) seen.push((await row.innerText()).replace(/\s+/g, ' '));
+    await next(host!.page).click();
+  }
+  expect(seen).toHaveLength(4);
+  expect(seen.find((row) => row.includes('Рыжий кот'))).toContain('Аня');
+  for (const name of ['Миша', 'Олег', 'Ира']) expect(seen.find((row) => row.includes(`Шутка от ${name}`))!.split(name).length).toBeGreaterThan(2);
+  await expect(guest!.page.getByText('Остановка позади')).toBeVisible();
 });
 
 test('18+ starts when everybody has confirmed; too few themes do not start at all', async ({ browser }) => {
@@ -240,7 +320,7 @@ test('from the lobby to the results: a title for everybody, a new trip with new 
       await onAll(phones, (page) => expect(page.getByText(`Остановка ${stop} из 2`)).toBeVisible());
       await next(host!.page).click();
       for (let card = 1; card <= 5; card++) {
-        await onAll(phones, (page) => expect(page.getByText(`Вопрос ${card} из 5`)).toBeVisible());
+        await onAll(phones, (page) => expect(page.getByText(`Вопрос ${card} из ${stop === 1 ? 5 : 6}`)).toBeVisible());
         questions.push(await guest!.page.locator('.trip-question').innerText());
         await choice(guest!.page).first().click();
         await expect(guest!.page.getByText('Готово, ждём остальных')).toBeVisible();
@@ -255,6 +335,7 @@ test('from the lobby to the results: a title for everybody, a new trip with new 
         if (stop === 1 && card === 1) await onAll(phones, (page) => expect(page.locator('.narrator')).toHaveCount(1));
         await next(host!.page).click();
       }
+      if (stop === 2) await playJokes(phones);
       await expect(guest!.page.getByText('Остановка позади')).toBeVisible();
       await next(host!.page).click();
     }

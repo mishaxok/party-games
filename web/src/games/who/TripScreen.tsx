@@ -5,15 +5,16 @@ import { formatRemaining } from '../../room/clock';
 import type { GameScreenProps } from '../../room/game';
 import { act, useMoves } from './actions';
 import { Avatars } from './Avatar';
-import { CardChoice } from './Choice';
+import { CardChoice, type ChoiceCard } from './Choice';
 import { Narrator } from './Narrator';
 import { PointsTable } from './PointsTable';
 import { CardReveal } from './Reveal';
+import { QuipStep } from './Quip';
 import { StepTimer } from './StepTimer';
 import { useWhoTexts } from './texts';
 import { useNow } from './useNow';
 
-export function TripScreen({ room, playerId, onLeave }: GameScreenProps<WhoRoomView>) {
+export function TripScreen({ room, playerId, connected, onLeave }: GameScreenProps<WhoRoomView>) {
   const t = useT();
   const { trip, avatars, line } = room.game;
   if (!trip) return null;
@@ -21,15 +22,23 @@ export function TripScreen({ room, playerId, onLeave }: GameScreenProps<WhoRoomV
   return (
     <Avatars value={avatars}>
       {/* key: a new step begins without the errors of the last one. */}
-      <Step key={trip.step.id} trip={trip} line={line} playerId={playerId} isHost={isHost} />
-      <button type="button" className="quiet leave" onClick={onLeave}>
+      <Step key={trip.step.id} trip={trip} line={line} playerId={playerId} isHost={isHost} connected={connected} />
+      <button type="button" className="quiet leave" disabled={!connected} onClick={onLeave}>
         {t.leaveRoom}
       </button>
     </Avatars>
   );
 }
 
-function Step({ trip, line, playerId, isHost }: { trip: WhoTrip; line: string | null; playerId: string; isHost: boolean }) {
+interface StepProps {
+  trip: WhoTrip;
+  line: string | null;
+  playerId: string;
+  isHost: boolean;
+  connected: boolean;
+}
+
+function Step({ trip, line, playerId, isHost, connected }: StepProps) {
   const text = useWhoTexts().game;
   const now = useNow();
   const { stop, step, card, names, intro, endsWithoutPlayersAt } = trip;
@@ -50,7 +59,19 @@ function Step({ trip, line, playerId, isHost }: { trip: WhoTrip; line: string | 
     </p>
   );
 
-  if (card && step.kind === 'choice') {
+  if (card?.type === 'quip' && step.kind === 'choice') {
+    return (
+      <>
+        <div className="trip-top">
+          {place}
+          <Question card={card} step={step} now={now} />
+        </div>
+        {few}
+        <QuipStep card={card} step={step} connected={connected} line={line} />
+      </>
+    );
+  }
+  if (card && card.type !== 'quip' && step.kind === 'choice') {
     return <Choosing card={card} step={step} names={names} playerId={playerId} now={now} place={place} few={few} line={line} />;
   }
   return (
@@ -85,10 +106,14 @@ function Step({ trip, line, playerId, isHost }: { trip: WhoTrip; line: string | 
 }
 
 function Question({ card, step, now }: { card: WhoCard; step: WhoStep; now: number }) {
-  const text = useWhoTexts().game;
+  const { game: text, quip } = useWhoTexts();
+  const labelOf = ({ number, total }: WhoCard) => {
+    const battle = card.type === 'quip' ? card.battle : null;
+    return battle ? quip.battle(battle.number, battle.total) : text.card(number, total);
+  };
   return (
     <div className="trip-text">
-      <StepTimer label={text.card(card.number, card.total)} step={step} now={now} />
+      <StepTimer label={labelOf(card)} step={step} now={now} />
       <p className="trip-question">{card.text}</p>
     </div>
   );
@@ -114,7 +139,7 @@ function NextButton({ step, isHost, now }: { step: WhoStep; isHost: boolean; now
 }
 
 interface ChoosingProps {
-  card: WhoCard;
+  card: ChoiceCard;
   step: WhoStep;
   names: Record<string, string>;
   playerId: string;
