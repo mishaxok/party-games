@@ -5,6 +5,7 @@ import {
   WHO_LENGTHS,
   WHO_LEVELS,
   WHO_PACES,
+  WHO_PROGRAMS,
   WHO_STOPS,
   type WhoCatalogInfo,
   type WhoRoomView,
@@ -57,6 +58,8 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
   const [error, setError] = useState('');
   const { settings, stopsAvailable, adults } = room.game;
 
+  const isTrip = settings.program === 'trip';
+  const jokes = settings.jokes ? 'on' : 'off';
   const stops = WHO_STOPS[settings.length];
   const heroes = stops * HEROES_PER_STOP;
   // A theme with nothing for this level would be a switch that does nothing.
@@ -86,8 +89,20 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
         <section className="settings">
           <h2>{t.settings.title}</h2>
           <p>
-            {text.length}: <b>{text.lengths[settings.length]}</b> <span className="muted">· {text.stops(stops)}</span>
+            {text.program}: <b>{text.programs[settings.program]}</b>
+            <br />
+            <span className="muted hint-left">{text.programHint[settings.program]}</span>
           </p>
+          {isTrip && (
+            <>
+              <p>
+                {text.length}: <b>{text.lengths[settings.length]}</b> <span className="muted">· {text.stops(stops)}</span>
+              </p>
+              <p>
+                {text.jokes}: <b>{text.jokesNames[jokes]}</b>
+              </p>
+            </>
+          )}
           <p>
             {text.level}: <b>{text.levels[settings.level]}</b>
             <br />
@@ -103,9 +118,11 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
               <span className="muted hint-left">{text.votesHint[votes]}</span>
             </p>
           )}
-          <p>
-            {text.themes}: <b>{chosenThemes.map((theme) => text.themeNames[theme.id]).join(', ') || '—'}</b>
-          </p>
+          {isTrip && (
+            <p>
+              {text.themes}: <b>{chosenThemes.map((theme) => text.themeNames[theme.id]).join(', ') || '—'}</b>
+            </p>
+          )}
           <p className="muted hint-left">{t.settings.hostOnly}</p>
           {language}
         </section>
@@ -120,14 +137,24 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
       <section className="settings">
         <h2>{t.settings.title}</h2>
         <Choice
-          label={text.length}
-          options={WHO_LENGTHS}
-          names={text.lengths}
-          chosen={settings.length}
-          onChoose={(length) => void update({ length })}
-          hint={text.stops(stops)}
+          label={text.program}
+          options={WHO_PROGRAMS}
+          names={text.programs}
+          chosen={settings.program}
+          onChoose={(program) => void update({ program })}
+          hint={text.programHint[settings.program]}
         />
-        {heroes < room.players.length && <p className="muted hint-left">{text.fewHeroes(heroes)}</p>}
+        {isTrip && (
+          <Choice
+            label={text.length}
+            options={WHO_LENGTHS}
+            names={text.lengths}
+            chosen={settings.length}
+            onChoose={(length) => void update({ length })}
+            hint={text.stops(stops)}
+          />
+        )}
+        {isTrip && heroes < room.players.length && <p className="muted hint-left">{text.fewHeroes(heroes)}</p>}
         <Choice
           label={text.level}
           options={WHO_LEVELS}
@@ -154,23 +181,35 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
             hint={text.votesHint[votes]}
           />
         )}
-        <div className="setting">
-          <span>
-            {text.themes} <span className="muted">· {text.stops(stopsAvailable)}</span>
-          </span>
-          <ul className="toggle-list">
-            {themes.map((theme) => (
-              <li key={theme.id}>
-                <label>
-                  <input type="checkbox" checked={settings.themes.includes(theme.id)} onChange={() => toggle(theme.id)} />
-                  <span className="toggle-name">{text.themeNames[theme.id]}</span>
-                  <span className="muted">{theme.stops[settings.level]}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          {stopsAvailable < stops && <p className="problem">{text.fewStops(stopsAvailable, stops)}</p>}
-        </div>
+        {isTrip && (
+          <Choice
+            label={text.jokes}
+            options={['on', 'off'] as const}
+            names={text.jokesNames}
+            chosen={jokes}
+            onChoose={(option) => void update({ jokes: option === 'on' })}
+            hint={text.jokesHint}
+          />
+        )}
+        {isTrip && (
+          <div className="setting">
+            <span>
+              {text.themes} <span className="muted">· {text.stops(stopsAvailable)}</span>
+            </span>
+            <ul className="toggle-list">
+              {themes.map((theme) => (
+                <li key={theme.id}>
+                  <label>
+                    <input type="checkbox" checked={settings.themes.includes(theme.id)} onChange={() => toggle(theme.id)} />
+                    <span className="toggle-name">{text.themeNames[theme.id]}</span>
+                    <span className="muted">{theme.stops[settings.level]}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {stopsAvailable < stops && <p className="problem">{text.fewStops(stopsAvailable, stops)}</p>}
+          </div>
+        )}
         {language}
         {error && <p className="error">{error}</p>}
       </section>

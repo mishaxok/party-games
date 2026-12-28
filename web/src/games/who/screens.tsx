@@ -20,12 +20,15 @@ export const whoScreens: GameScreens<WhoRoomView, WhoCatalogInfo> = {
       <Avatar id={playerId} />
     </Avatars>
   ),
-  startLabel: (_t, room) => (room.game.tripNumber > 0 ? getWhoTexts().startNew : getWhoTexts().start),
+  startLabel(_t, { game }) {
+    const { start, startNew } = game.settings.program === 'trip' ? getWhoTexts() : getWhoTexts().jokes;
+    return game.tripNumber > 0 ? startNew : start;
+  },
   startHint: (_t, room, isHost) => startHint(getWhoTexts(), room, isHost),
   errorText: (t, code) => whoError(t, getWhoTexts(), code),
   Playing: TripScreen,
   Results: ResultsScreen,
   isWriting: ({ game }) => game.trip?.card?.type === 'quip' && game.trip.card.entry !== null,
-  rules: () => ({ cards: getWhoTexts().rules }),
+  rules: (_t, room) => ({ cards: room?.game.settings.program === 'jokes' ? getWhoTexts().jokes.rules : getWhoTexts().rules }),
   cue: (before, now) => tripCue(before && publicTrip(before), now && publicTrip(now)),
 };

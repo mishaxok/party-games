@@ -8,7 +8,7 @@ import { allowedStops } from './plan.js';
 import { lobbyLine } from './narrator.js';
 import { adultsOf } from './settings.js';
 import { tripOf, type CurrentCard, type Finished, type Trip, type WhoSlot } from './state.js';
-import { isLastStop, jokersLeft, nextForAllAt, swapUntil, tableOf, WAIT_PLAYERS_MS } from './trip.js';
+import { jokersLeft, nextForAllAt, swapUntil, tableOf, timesOf, WAIT_PLAYERS_MS } from './trip.js';
 
 export type WhoLobbyView = Pick<WhoGameView, 'settings' | 'tripNumber' | 'stopsAvailable' | 'adults' | 'avatars' | 'line'>;
 export type WhoPlayView = Pick<WhoGameView, 'trip' | 'results'>;
@@ -81,15 +81,16 @@ export function whoView(slot: WhoSlot, { playerId }: Viewer, ctx: GameContext, c
   return { trip: trip && tripView(slot, trip, playerId, ctx, content), results };
 }
 
-function resultsView({ early, stops, cards, table, titles }: Finished): WhoResults {
-  return { early, stops, cards, table, titles };
+function resultsView({ program, early, stops, cards, table, titles }: Finished): WhoResults {
+  return { program, early, stops, cards, table, titles };
 }
 
 function tripView(slot: WhoSlot, trip: Trip, playerId: string | null, ctx: GameContext, content: WhoContent): WhoTrip {
   const { step, plan, position, current, fewSince } = trip;
-  const stop = content.stops.find(({ id }) => id === plan[position.stop]!.id)!;
+  const title = content.stops.find(({ id }) => id === plan[position.stop]!.id)?.title ?? null;
   return {
-    stop: { number: position.stop + 1, total: plan.length, title: stop.title, double: isLastStop(trip) },
+    program: trip.program,
+    stop: { number: position.stop + 1, total: plan.length, title, times: timesOf(trip) },
     anonymous: trip.anonymous,
     table: step.kind === 'table' ? tableOf(trip, ctx) : null,
     step: {
@@ -99,7 +100,7 @@ function tripView(slot: WhoSlot, trip: Trip, playerId: string | null, ctx: GameC
       durationMs: step.endsAt === null ? null : step.endsAt - step.startedAt,
       nextForAllAt: step.kind === 'choice' ? null : nextForAllAt(trip),
     },
-    intro: step.kind === 'intro' ? trip.intro : null,
+    intro: step.kind === 'intro' && title !== null ? trip.intro : null,
     card: current && cardView(slot, trip, current, playerId),
     names: { ...trip.names },
     endsWithoutPlayersAt: fewSince === null ? null : fewSince + WAIT_PLAYERS_MS,

@@ -39,9 +39,10 @@ interface StepProps {
 }
 
 function Step({ trip, line, playerId, isHost, connected }: StepProps) {
-  const text = useWhoTexts().game;
+  const { game: text, jokes } = useWhoTexts();
   const now = useNow();
   const { stop, step, card, names, intro, endsWithoutPlayersAt } = trip;
+  const isTrip = trip.program === 'trip';
   const few = endsWithoutPlayersAt !== null && (
     <p className="banner" role="status">
       {text.fewPlayers(formatRemaining(endsWithoutPlayersAt - now))}
@@ -49,8 +50,8 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
   );
   const place = (
     <p className="muted trip-place">
-      {text.stop(stop.number, stop.total)}
-      {card && (
+      {isTrip ? text.stop(stop.number, stop.total) : jokes.rounds[stop.number - 1]}
+      {card && isTrip && (
         <>
           <br />
           {stop.title}
@@ -80,15 +81,16 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
       {few}
       {step.kind === 'intro' && (
         <div className="card trip-text trip-intro">
-          <h2>{stop.title}</h2>
-          <p>{intro}</p>
-          {stop.double && <p className="turn">{text.double}</p>}
+          <h2>{isTrip ? stop.title : jokes.rounds[stop.number - 1]}</h2>
+          <p>{isTrip ? intro : jokes.about[stop.number - 1]}</p>
+          {stop.times > 1 && <p className="turn">{isTrip ? text.double : jokes.times(stop.times)}</p>}
         </div>
       )}
+      {step.kind === 'intro' && <Narrator line={line} />}
       {step.kind === 'table' && (
         <div className="trip-text">
-          <h2>{text.stopOver}</h2>
-          <p className="muted">{text.stopOverAbout}</p>
+          <h2>{isTrip ? text.stopOver : jokes.over}</h2>
+          <p className="muted">{isTrip ? text.stopOverAbout : jokes.overAbout}</p>
         </div>
       )}
       {trip.table && <PointsTable rows={trip.table} playerId={playerId} withGained />}
@@ -109,12 +111,14 @@ function Question({ card, step, now }: { card: WhoCard; step: WhoStep; now: numb
   const { game: text, quip } = useWhoTexts();
   const labelOf = ({ number, total }: WhoCard) => {
     const battle = card.type === 'quip' ? card.battle : null;
-    return battle ? quip.battle(battle.number, battle.total) : text.card(number, total);
+    if (battle) return quip.battle(battle.number, battle.total);
+    // An evening of jokes has one card in a round: nothing to count.
+    return total > 1 ? text.card(number, total) : '';
   };
   return (
     <div className="trip-text">
       <StepTimer label={labelOf(card)} step={step} now={now} />
-      <p className="trip-question">{card.text}</p>
+      <p className="trip-question">{card.text || quip.writeTwo}</p>
     </div>
   );
 }

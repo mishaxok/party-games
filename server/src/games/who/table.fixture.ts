@@ -122,7 +122,7 @@ export class Table {
   someAnswer(playerId: string): string | number | string[] | null {
     const card = this.view(playerId).game.trip!.card!;
     if (card.type !== 'quip') return card.type === 'vote' ? 'p1' : 0;
-    if (card.entry) return [`joke of ${playerId}`];
+    if (card.entry) return card.entry.texts.map((_, i) => `joke of ${playerId}${i > 0 ? `, ${i + 1}` : ''}`);
     return card.battle!.canVote ? card.battle!.jokes.findIndex((_, i) => i !== card.battle!.own) : null;
   }
   /** `answer`: the same for everybody; jokes are never the same. */

@@ -25,6 +25,7 @@ const openness = ({ guesses, guessed }: Deeds) => (guesses > 0 ? guessed / guess
 const thinking = ({ answers, thinkingMs }: Deeds, { cardsPlayed }: TripFacts) =>
   answers > 0 && answers * 2 >= cardsPlayed ? thinkingMs / answers : null;
 const moves = (places: readonly number[]) => places.filter((place, i) => i > 0 && place !== places[i - 1]).length;
+const wordiness = ({ texts, letters }: Deeds) => (texts > 0 ? letters / texts : null);
 const minus = (n: number | null) => (n === null ? null : -n);
 
 const MAIN: readonly [WhoTitle, Merit][] = [
@@ -49,6 +50,8 @@ const SPARE: readonly [WhoTitle, Merit][] = [
   // The votes were promised to stay secret.
   ['selfCritic', ({ self }, { anonymous }) => (anonymous ? null : some(self))],
   ['knockout', ({ knockouts }) => some(knockouts)],
+  ['brevity', (deeds) => minus(wordiness(deeds))],
+  ['novelist', (deeds) => wordiness(deeds)],
   ['thrifty', ({ jokersLeft }) => some(jokersLeft)],
 ];
 

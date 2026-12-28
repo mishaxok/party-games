@@ -44,7 +44,16 @@ export const SWAP_MS = 10_000;
 /** With fewer players the points would tell who voted how anyway. */
 export const MIN_ANONYMOUS_PLAYERS = 4;
 
+/** What the evening is made of: the trip with all kinds of cards, or battles of jokes only. */
+export const WHO_PROGRAMS = ['trip', 'jokes'] as const;
+export type WhoProgram = (typeof WHO_PROGRAMS)[number];
+/** The evening of jokes: two rounds and the final. Their points count once, twice, three times. */
+export const JOKES_ROUNDS = 3;
+
 export interface WhoSettings {
+  program: WhoProgram;
+  /** Battles of jokes on a trip. `length`, `themes` and this are only for the trip. */
+  jokes: boolean;
   length: WhoLength;
   level: WhoLevel;
   /** In the order of WHO_THEMES. May be too few to start (`stopsAvailable`). */
@@ -141,11 +150,14 @@ export interface WhoHeroCard extends WhoCardBase {
 /**
  * "The funniest of all": first everybody writes a joke (`entry`), then the battles, one by one
  * (`battle`). `text` is your own task, then the task of the battle.
+ * A joke of three answers has them on three lines.
  */
 export interface WhoQuipCard extends WhoCardBase {
   type: 'quip';
   /** While they write; null for whoever doesn't, and later. */
   entry: WhoTextEntry | null;
+  /** While they write, if you have several: one for each field, and `text` is empty. */
+  ownTasks: string[] | null;
   /** null: they still write, or (on the reveal) nobody has written anything. */
   battle: {
     number: number;
@@ -198,14 +210,15 @@ export interface WhoTableRow {
 }
 
 export interface WhoTrip {
-  /** `double`: its points count double, and there are no jokers. */
-  stop: { number: number; total: number; title: string; double: boolean };
+  program: WhoProgram;
+  /** A stop, or a round of the evening of jokes, which has no title. `times`: its points count so many times. */
+  stop: { number: number; total: number; title: string | null; times: number };
   /** The votes of this trip are shown without names. */
   anonymous: boolean;
   /** After a stop: who is where. */
   table: WhoTableRow[] | null;
   step: WhoStep;
-  /** What the narrator says on the intro. */
+  /** What the narrator says on the intro of a stop. */
   intro: string | null;
   card: WhoCard | null;
   /** Everybody who set off, by id: those who have left are still in the answers. */
@@ -217,11 +230,12 @@ export interface WhoTrip {
 /** One for each player at the end; only "company" may be given to several. */
 export const WHO_TITLES = [
   'telepath', 'ownOpinion', 'star', 'greyCardinal', 'openBook', 'darkHorse', 'allIn', 'lightning',
-  'philosopher', 'comeback', 'steady', 'secondThought', 'selfCritic', 'thrifty', 'soul', 'knockout', 'company',
+  'philosopher', 'comeback', 'steady', 'secondThought', 'selfCritic', 'thrifty', 'soul', 'knockout', 'brevity', 'novelist', 'company',
 ] as const;
 export type WhoTitle = (typeof WHO_TITLES)[number];
 
 export interface WhoResults {
+  program: WhoProgram;
   /** Too few players were left to finish. */
   early: boolean;
   stops: number;

@@ -24,6 +24,8 @@ describe('a title is given for what the player did', () => {
     ['selfCritic', { self: 3 }, { self: 1 }],
     ['thrifty', { jokersLeft: 3 }, { jokersLeft: 1 }],
     ['soul', { laughs: 6 }, { laughs: 1 }],
+    ['brevity', { texts: 2, letters: 10 }, { texts: 2, letters: 60 }],
+    ['novelist', { texts: 2, letters: 100 }, { texts: 2, letters: 20 }],
     ['knockout', { laughs: 3, knockouts: 1 }, { laughs: 3 }],
   ];
   it.each(cases)('%s', (title, most, others) => {

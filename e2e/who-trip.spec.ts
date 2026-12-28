@@ -361,3 +361,40 @@ test('from the lobby to the results: a title for everybody, a new trip with new 
   const second = await play(1);
   expect(first.filter((question) => second.includes(question))).toEqual([]);
 });
+
+test('an evening of jokes: chosen in the lobby, two rounds, a final of three answers, the results', async ({ browser }) => {
+  const phones = await gather(browser, NAMES.slice(0, 3));
+  const [host, guest] = phones;
+  await host!.page.getByRole('radio', { name: 'Вечер шуток' }).click();
+  await expect(guest!.page.getByText('Программа: Вечер шуток')).toBeVisible();
+  // Nothing to choose about stops, and it doesn't wait for themes.
+  await expect(host!.page.getByRole('radiogroup', { name: 'Длина' })).toHaveCount(0);
+  await expect(host!.page.getByRole('checkbox', { name: 'Любовь' })).toHaveCount(0);
+  await host!.page.getByRole('button', { name: 'Начать вечер' }).click();
+
+  for (const [round, fields, battles, times] of [['Раунд 1', 2, 2, ''], ['Раунд 2', 2, 2, 'Очки ×2'], ['Финал', 3, 1, 'Очки ×3']] as const) {
+    await onAll(phones, (page) => expect(page.getByRole('heading', { name: round })).toBeVisible());
+    if (times) await expect(guest!.page.getByText(times)).toBeVisible();
+    await next(host!.page).click();
+    await Promise.all(
+      phones.map(async ({ page, name }) => {
+        await expect(page.locator('textarea')).toHaveCount(fields);
+        for (let i = 0; i < fields; i++) await page.locator('textarea').nth(i).fill(`${name} шутит ${i + 1}`);
+        await page.getByRole('button', { name: 'Готово' }).click();
+      }),
+    );
+    for (let battle = 1; battle <= battles; battle++) {
+      await onAll(phones, (page) => expect(page.getByText(`Битва ${battle} из ${battles}`)).toBeVisible());
+      for (const { page } of phones) await choice(page).and(page.locator(':enabled')).first().click();
+      await expect(guest!.page.locator('.reveal .joke')).toHaveCount(3);
+      if (round === 'Финал') await expect(guest!.page.locator('.reveal .joke').first()).toContainText('3. ');
+      await next(host!.page).click();
+    }
+    await expect(guest!.page.getByText('Часть позади')).toBeVisible();
+    await next(host!.page).click();
+  }
+  await onAll(phones, (page) => expect(page.getByRole('heading', { name: 'Итоги вечера' })).toBeVisible());
+  await expect(guest!.page.getByText('Два раунда и финал позади')).toBeVisible();
+  await expect(guest!.page.locator('.player-title')).toHaveCount(3);
+  await expect(host!.page.getByRole('button', { name: 'Новый вечер шуток' })).toBeVisible();
+});

@@ -811,6 +811,22 @@ button.quiet.leave {
   overflow-wrap: anywhere;
 }
 
+.joke-lines {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+}
+
+.joke-lines + .joke-note {
+  display: block;
+  margin-top: 4px;
+  text-align: left;
+}
+
+.joke-line {
+  animation: appear 0.4s backwards;
+}
+
 .knockout {
   font-weight: 700;
 }
@@ -937,6 +953,7 @@ button.quiet.leave {
   .fly-in,
   .pop,
   .later,
+  .joke-line,
   .players li.hero-answer {
     animation: none;
   }

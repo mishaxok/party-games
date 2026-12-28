@@ -13,7 +13,7 @@ import { whoLobbyView, whoView, type WhoLobbyView, type WhoPlayView } from './vi
 
 export type WhoDefinition = GameDefinition<WhoSlot, WhoMove, WhoErrorCode, WhoCatalogInfo, WhoLobbyView, WhoPlayView>;
 
-export function whoGame(content: WhoContent, { metrics }: { metrics: Pick<Metrics, 'tripStarted' | 'tripFinished' | 'cardPlayed'> }): WhoDefinition {
+export function whoGame(content: WhoContent, { metrics }: { metrics: Pick<Metrics, 'programStarted' | 'tripStarted' | 'tripFinished' | 'cardPlayed'> }): WhoDefinition {
   const catalog = catalogOf(content);
   return {
     info: WHO,
@@ -60,13 +60,14 @@ export function whoGame(content: WhoContent, { metrics }: { metrics: Pick<Metric
       if (from === state?.phase) return;
       const trip = { room: after.code, trip: memory.tripNumber, players: after.players.length };
       if (is) {
-        metrics.tripStarted(settings.length);
-        log.info({ ...trip, length: settings.length, level: settings.level, pace: settings.pace }, 'trip started');
+        metrics.programStarted(is.program);
+        if (is.program === 'trip') metrics.tripStarted(settings.length);
+        log.info({ ...trip, program: is.program, ...(is.program === 'trip' && { length: settings.length, jokes: settings.jokes }), level: settings.level, pace: settings.pace }, 'trip started');
       }
       else if (state?.phase === 'results') {
-        const { early, stops, cards } = state.finished; // not the table: it has names
-        metrics.tripFinished(settings.length, early ? 'early' : 'full');
-        log.info({ ...trip, early, stops, cards }, 'trip finished');
+        const { program, early, stops, cards } = state.finished; // not the table: it has names
+        if (program === 'trip') metrics.tripFinished(settings.length, early ? 'early' : 'full');
+        log.info({ ...trip, program, early, stops, cards }, 'trip finished');
       }
     },
   };
