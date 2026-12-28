@@ -8,6 +8,7 @@ import { openDatabase } from '../../db/database.js';
 import { createLogger } from '../../logger.js';
 import { testCatalog } from '../spy/catalog.fixture.js';
 import { content } from './table.fixture.js';
+import { playWriting, type WritingView } from './writing.fixture.js';
 
 const NAMES = ['Ann', 'Bob', 'Carl', 'Dora'];
 
@@ -15,6 +16,8 @@ describe('the protocol of "Кто из нас?"', () => {
   let app: ReturnType<typeof createApp>;
   let url: string;
   let logs: string;
+  let stopWriting = () => {};
+  let db: ReturnType<typeof openDatabase>;
   const phones: Socket[] = [];
   /** The last state each phone got, and everything it ever got. */
   let states: WhoRoomView[];
@@ -24,13 +27,15 @@ describe('the protocol of "Кто из нас?"', () => {
   beforeEach(async () => {
     [logs, states, traffic, ids] = ['', [], [], []];
     const log = createLogger({ level: 'debug', destination: { write: (line: string) => void (logs += line) } });
-    app = createApp({ db: openDatabase(':memory:'), spyCatalog: testCatalog, whoContent: content, limits: { messages: 1e6 }, log });
+    db = openDatabase(':memory:');
+    app = createApp({ db, spyCatalog: testCatalog, whoContent: content, limits: { messages: 1e6 }, log });
     await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
     url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}`;
   });
   afterEach(async () => {
     phones.splice(0).forEach((phone) => phone.disconnect());
     await app.io.close();
+    stopWriting();
   });
 
   /** Everybody in one room; `settings` are the host's. */
@@ -153,5 +158,55 @@ describe('the protocol of "Кто из нас?"', () => {
     await send(1, { type: 'answer', step: trip().step.id, answer: ids[2] });
     expect(logs).toContain('trip started');
     for (const secret of [...NAMES, trip().card!.text, ids[2]!]) expect(logs).not.toContain(secret);
+  });
+
+  describe('texts of the players', () => {
+    beforeEach(() => void (stopWriting = playWriting()));
+    const own = (i: number) => trip(i).card as unknown as WritingView;
+
+    it('a draft reaches no other phone, not even as news without the text', async () => {
+      await onFirstCard();
+      const step = trip().step.id;
+      traffic.fill('');
+      expect(await send(1, { type: 'draft', step, texts: ['тайна', ''] })).toEqual({ ok: true });
+      expect(await send(1, { type: 'draft', step, texts: ['тайна', 'секрет'] })).toEqual({ ok: true });
+      // A round trip of every phone: whatever was sent before it has come.
+      for (const phone of phones) await phone.emitWithAck('clock:sync');
+      expect(traffic).toEqual(['', '', '', '']);
+
+      expect(await send(1, { type: 'answer', step, answer: ['тайна', 'секрет'] })).toEqual({ ok: true });
+      await expect.poll(() => trip(3).card!.answered.count).toBe(1);
+      expect(traffic[3]).toBe(traffic[2]);
+      // Changing it: the others have to know that they wait again.
+      await send(1, { type: 'draft', step, texts: ['тайна', ''] });
+      await expect.poll(() => trip(3).card!.answered.count).toBe(0);
+      expect(own(1).entry).toMatchObject({ texts: ['тайна', ''], ready: false });
+      for (const i of [0, 2, 3]) expect(traffic[i]).not.toMatch(/тайна|секрет/);
+
+      await send(1, { type: 'answer', step, answer: ['тайна', 'секрет'] });
+      for (const i of [0, 2, 3]) await send(i, { type: 'answer', step, answer: ['а', 'б'] });
+      await stepIs('reveal');
+      expect(own(3).texts![ids[1]!]).toEqual(['тайна', 'секрет']);
+    });
+
+    it('are never in the logs, the metrics or the database', async () => {
+      await onFirstCard();
+      const step = trip().step.id;
+      await send(1, { type: 'draft', step, texts: ['черновая тайна', ''] });
+      await send(1, { type: 'draft', step, texts: ['тайна'.repeat(20), ''] }); // refused
+      for (const i of [0, 1, 2, 3]) await send(i, { type: 'answer', step, answer: ['тайна', 'секрет'] });
+      await stepIs('reveal');
+      for (const i of [2, 3]) phones[i]!.emit('room:leave');
+      await expect.poll(() => states[0]!.phase).toBe('results');
+      const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[];
+      expect(tables.length).toBeGreaterThan(3);
+      const rows = JSON.stringify(tables.map(({ name }) => db.prepare(`SELECT * FROM "${name}"`).all()));
+      expect(logs).toContain('trip finished');
+      for (const place of [logs, rows, app.metrics.render({ rooms: 1, playersOnline: 2, roundsInProgress: 0 })]) {
+        expect(place).not.toMatch(/тайна|секрет/);
+      }
+      // The results don't have them either.
+      expect(JSON.stringify(states[0])).not.toMatch(/тайна|секрет/);
+    });
   });
 });

@@ -13,7 +13,7 @@ import { registerRooms, type RoomServer } from './socket.js';
 const GRACE_MS = 80;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-type Move = { type: 'deadlineIn'; ms: number | null } | { type: 'touch' } | { type: 'finish' };
+type Move = { type: 'deadlineIn'; ms: number | null } | { type: 'touch' } | { type: 'quietDeadlineIn'; ms: number } | { type: 'finish' };
 type Slot = GameSlot<object, object, { phase: 'playing' | 'results'; deadline: number | null }>;
 
 /** Steps end when a player says; everything the core tells the game is written down. */
@@ -29,6 +29,7 @@ function clockGame(told: string[], options: { keepsPlaces: boolean; stuck?: bool
     start: (slot) => playing(slot, null),
     parseMove({ type, ms }) {
       if (type === 'deadlineIn') return { type, ms: ms as number | null };
+      if (type === 'quietDeadlineIn') return { type, ms: ms as number };
       return type === 'touch' || type === 'finish' ? { type } : null;
     },
     reduce(slot, action: GameAction<Move>, ctx) {
@@ -36,6 +37,7 @@ function clockGame(told: string[], options: { keepsPlaces: boolean; stuck?: bool
         const { move } = action;
         if (move.type === 'finish') return { ok: true, slot: { ...slot, state: { phase: 'results', deadline: null } } };
         if (move.type === 'touch') return { ok: true, slot: { ...slot } };
+        if (move.type === 'quietDeadlineIn') return { ok: true, slot: playing(slot, ctx.now + move.ms), quiet: true };
         return { ok: true, slot: playing(slot, move.ms === null ? null : ctx.now + move.ms) };
       }
       const player = 'playerId' in action ? ctx.players.find((p) => p.id === action.playerId) : undefined;
@@ -260,6 +262,20 @@ describe('the core over Socket.IO', () => {
       expect(await plug().emitWithAck('room:create', { name: 'Ann', game })).toEqual({ ok: false, error: 'UNKNOWN_GAME' });
       expect(server.rooms()).toBe(0);
     });
+  });
+
+  it('a quiet move changes the room, but no phone is told', async () => {
+    await start();
+    const { ann, bob, carl } = await playing();
+    for (const { socket } of [ann, bob, carl]) await socket.emitWithAck('clock:sync'); // the start is behind
+    const news: string[] = [];
+    for (const { socket } of [ann, bob, carl]) socket.on('room:state', () => news.push('state'));
+    expect(await bob.socket.emitWithAck('game:action', { type: 'quietDeadlineIn', ms: 120 })).toEqual({ ok: true });
+    for (const { socket } of [ann, bob, carl]) await socket.emitWithAck('clock:sync');
+    expect(news).toEqual([]);
+    // It has counted all the same: the new deadline works, and that everybody hears of.
+    await expect.poll(() => told).toEqual(['timeout']);
+    await expect.poll(() => news).toHaveLength(3);
   });
 
   it('refuses what is not a move, and goes on', async () => {

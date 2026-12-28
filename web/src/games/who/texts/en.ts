@@ -88,6 +88,16 @@ export const en: WhoTexts = {
     fewPlayers: (time) => `Few players are connected. Waiting for ${time} more, then the results.`,
   },
 
+  writing: {
+    ready: 'Ready',
+    change: 'Change',
+    answer: 'Your answer',
+    answerNumber: (n: number) => `Answer ${n}`,
+    sent: 'Your answer is sent, waiting for the others.',
+    draftCounts: 'When the time is up, what you have written counts.',
+    privacy: 'Only the players in this room will see this. The texts are deleted after the game.',
+  },
+
   results: {
     podium: 'The podium',
     title: 'The trip in numbers 🏁',

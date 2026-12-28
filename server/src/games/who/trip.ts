@@ -158,8 +158,9 @@ function finish(slot: WhoSlot, trip: Trip, ctx: GameContext, content: Content, e
 }
 
 /** Everybody has answered, or the time is over: the answers are shown. */
-function endChoice(slot: WhoSlot, trip: Trip, current: CurrentCard, ctx: GameContext, content: Content): WhoSlot {
-  const module = CARD_MODULES[current.card.type];
+function endChoice(slot: WhoSlot, trip: Trip, answered: CurrentCard, ctx: GameContext, content: Content): WhoSlot {
+  const module = CARD_MODULES[answered.card.type];
+  const current: CurrentCard = module.endStep ? { ...answered, data: module.endStep(answered.data) } : answered;
   const needed = module.cannotDoWithout(current.data);
   const cancelled = current.cancelled || (needed !== null && !module.hasAnswered(current.data, needed));
   const next: Trip = { ...trip, current: { ...current, cancelled } };
@@ -299,6 +300,20 @@ export function answer(
   const answers = { ...current.answering, [playerId]: answering(current.answering[playerId], value, ctx.now - current.shownAt) };
   const answered = { ...trip, current: { ...current, data, jokers, answering: answers } };
   return { ok: true, slot: settle(withTrip(slot, hurry(answered, ctx, content)), ctx, content) };
+}
+
+/** What a player has typed so far. The others hear of it only if the player had answered: they wait again. */
+export function draft(slot: WhoSlot, ctx: GameContext, playerId: string, step: unknown, texts: unknown, content: Content): Result {
+  const trip = tripOf(slot);
+  if (!trip) return refuse('NO_GAME');
+  const { current } = trip;
+  if (trip.step.id !== step || trip.step.kind !== 'choice' || !current) return refuse('STEP_OVER');
+  const module = CARD_MODULES[current.card.type];
+  const data: unknown = module.draft?.(current.data, playerId, texts) ?? null;
+  if (data === null) return refuse('INVALID_ANSWER');
+  const after = settle(withTrip(slot, { ...trip, current: { ...current, data } }), ctx, content);
+  const quiet = !module.hasAnswered(current.data, playerId) && tripOf(after)?.step.id === step;
+  return { ok: true, slot: after, quiet };
 }
 
 /** Everybody waits for one player, and not for the first second: a line once a stop. It never says for whom. */

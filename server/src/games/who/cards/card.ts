@@ -29,6 +29,10 @@ export interface CardModule<Card extends TripCard, Data> {
   cannotDoWithout(data: Data): string | null;
   /** `answer` is as the phone sent it: anything. null: it can't be an answer here. */
   submit(data: Data, playerId: string, answer: unknown): Data | null;
+  /** Cards where players write (writing.ts): what is typed so far, `texts` as the phone sent it. null: it can't be that. */
+  draft?(data: Data, playerId: string, texts: unknown): Data | null;
+  /** The answers are over: what was typed but not sent counts now. */
+  endStep?(data: Data): Data;
   playerLeft(data: Data, playerId: string): Data | 'cancelled';
   /** Whom the answers have chosen, more than one if equal: the story may go on about them. */
   leaders(data: Data): readonly string[];
