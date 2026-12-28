@@ -27,7 +27,7 @@ export interface Tally extends Required<CardFacts> {
 
 /** How a player has been answering the card in play. */
 export interface Answering {
-  /** Only to see if the next one is another. */
+  /** Only to see if the next one is another; never sent, gone with the card. */
   last: unknown;
   ms: number;
   changes: number;
@@ -58,5 +58,7 @@ export function addPlaces(places: Places, table: readonly WhoTableRow[]): Places
 /** A joker's tap sends the same answer again: it is neither a change nor a longer thought. */
 export function answering(before: Answering | undefined, answer: unknown, ms: number): Answering {
   if (!before) return { last: answer, ms, changes: 0 };
-  return before.last === answer ? before : { last: answer, ms, changes: before.changes + 1 };
+  // Texts are a list: a new one every time, even with the same in it.
+  const isSame = JSON.stringify(before.last) === JSON.stringify(answer);
+  return isSame ? before : { last: answer, ms, changes: before.changes + 1 };
 }

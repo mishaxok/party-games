@@ -161,14 +161,14 @@ export function registerRooms(
     save(room);
   }
 
-  function save(room: GameRoom): void {
+  function save(room: GameRoom, quiet = false): void {
     const before = rooms.get(room.code);
     const log = logOf(room.code);
     if (before) gameIn(room.code).onChange?.(momentOf(before), momentOf(room), { log, now: Date.now() });
     else log.info({ room: room.code, company: room.company !== null }, 'room created');
     rememberSettings(before, room);
     rooms.set(room.code, room);
-    broadcast(room);
+    if (!quiet) broadcast(room);
     watchDeadline(room);
     dropOverdue(room.code); // the game may have just ended, and with it the reason to keep places
   }
@@ -346,7 +346,7 @@ export function registerRooms(
   /** Runs a room change for the sender; on success stores it and tells everyone. */
   function applyToRoom<E extends string>(
     socket: PlayerSocket,
-    change: (room: GameRoom, playerId: string, game: AnyGame) => { ok: true; room: GameRoom } | { ok: false; error: E },
+    change: (room: GameRoom, playerId: string, game: AnyGame) => { ok: true; room: GameRoom; quiet?: boolean } | { ok: false; error: E },
   ): { ok: true } | { ok: false; error: E | 'NOT_IN_ROOM' } {
     const { roomCode, playerId } = socket.data;
     const room = roomCode ? rooms.get(roomCode) : undefined;
@@ -354,7 +354,7 @@ export function registerRooms(
 
     const result = change(room, playerId, gameIn(room.code));
     if (!result.ok) return result;
-    save(result.room);
+    save(result.room, result.quiet);
     return { ok: true };
   }
 

@@ -791,6 +791,16 @@ button.quiet.leave {
   font-weight: 600;
 }
 
+/* ---- writing an answer ---- */
+
+.written {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
 /* ---- the reveal ---- */
 .reveal li {
   flex-direction: column;

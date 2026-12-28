@@ -139,6 +139,16 @@ export interface WhoHeroCard extends WhoCardBase {
 
 export type WhoCard = WhoVoteCard | WhoHeroCard;
 
+/** What you are writing on a card, for your phone only: it is there again after a reload. */
+export interface WhoTextEntry {
+  /** One for each field; '': nothing in it yet. */
+  texts: string[];
+  /** Sent, and not being changed. */
+  ready: boolean;
+  /** Of each text, in characters as `maxLength` of an input counts them. */
+  maxLength: number;
+}
+
 export interface WhoTableRow {
   playerId: string;
   name: string;
@@ -210,8 +220,10 @@ export type WhoEnterResult = EnterResult<WhoRoomView, WhoCatalogInfo>;
 
 /** What a player may do (the event game:action). `step` is the id of the step it is meant for. */
 export type WhoAction =
-  /** A player's id, or the number of an option; `joker`: with your joker on it. Can be changed until the step ends. */
-  | { type: 'answer'; step: string; answer: string | number; joker?: boolean }
+  /** A player's id, the number of an option, or the texts; `joker`: with your joker on it. Can be changed until the step ends. */
+  | { type: 'answer'; step: string; answer: string | number | string[]; joker?: boolean }
+  /** What is typed so far: it counts if the time runs out. After an answer: you are changing it. */
+  | { type: 'draft'; step: string; texts: string[] }
   | { type: 'next'; step: string }
   /** Another question instead of this one: once a trip for each player. */
   | { type: 'swap'; step: string }

@@ -44,7 +44,8 @@ export interface Viewer {
   lang: PackLang;
 }
 
-export type SlotResult<Slot, E extends string> = { ok: true; slot: Slot } | { ok: false; error: E };
+/** `quiet`: nobody else has anything new to see, so the room isn't sent to the phones. */
+export type SlotResult<Slot, E extends string> = { ok: true; slot: Slot; quiet?: boolean } | { ok: false; error: E };
 
 /** The server's part of a game. Every function is pure: a new slot instead of a changed one. */
 export interface GameDefinition<
@@ -107,7 +108,7 @@ export interface Moment<Slot> {
 /** A game among others: the core never looks inside its slot. */
 export type AnyGame = GameDefinition<any, any, string, object, object, object>;
 
-type RoomChange<Slot extends AnyGameSlot, E extends string> = { ok: true; room: Room<Slot> } | { ok: false; error: E };
+type RoomChange<Slot extends AnyGameSlot, E extends string> = { ok: true; room: Room<Slot>; quiet?: boolean } | { ok: false; error: E };
 
 function withoutTokens(room: Room): GamePlayer[] {
   return room.players.map(({ id, name, lang, offlineSince }) => ({ id, name, lang, offlineSince }));
@@ -138,7 +139,8 @@ export function withSlot<Slot extends AnyGameSlot, E extends string>(
   room: Room<Slot>,
   result: SlotResult<Slot, E>,
 ): RoomChange<Slot, E> {
-  return result.ok ? { ok: true, room: { ...room, game: result.slot } } : result;
+  if (!result.ok) return result;
+  return { ok: true, room: { ...room, game: result.slot }, ...(result.quiet && { quiet: true }) };
 }
 
 /** Settings, packs and the start are the host's in every game. */
