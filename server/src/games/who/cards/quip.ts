@@ -6,10 +6,22 @@ import type { Happening } from '../narrator.js';
 import { closeWriting, entryOf, isReady, newWriting, saveDraft, sendTexts, textsSent, withoutWriter, writersOf, type Writing } from '../writing.js';
 import { without, type CardModule } from './card.js';
 
+/** How much everybody writes, how long they have for it, and how long the others have to vote. */
+const FORMATS = {
+  /** On a trip: one joke. */
+  single: { fields: 1, writing: 60, voting: 20 },
+  /** A round of the evening of jokes: two tasks, a joke for each. */
+  double: { fields: 2, writing: 80, voting: 20 },
+  /** Its final: one task, three answers. */
+  triple: { fields: 3, writing: 100, voting: 30 },
+} as const;
+export type QuipFormat = keyof typeof FORMATS;
+
 /** The card as it is dealt: a task for every battle, the names are in the texts already. */
 export interface QuipCard {
   type: 'quip';
-  /** Of its first task: the one in the plan. */
+  format: QuipFormat;
+  /** Of its first task. */
   id: string;
   /** Of all the tasks. */
   ids: readonly string[];
@@ -17,6 +29,7 @@ export interface QuipCard {
 }
 
 export interface QuipData {
+  format: QuipFormat;
   tasks: readonly Task[];
   /** Who is still in the room. */
   players: readonly string[];
@@ -32,13 +45,19 @@ export interface QuipData {
 }
 
 export const MAX_QUIP_LENGTH = 60;
-const WRITING_SECONDS = 60;
-const VOTING_SECONDS = 20;
 
 function openBattle(data: QuipData, at: number): QuipData {
   const battle = data.battles[at];
   const isVoted = battle !== undefined && needsVotes(battle);
   return { ...data, at, votes: {}, voters: isVoted ? votersOf(battle, data.players) : [], isOver: !isVoted };
+}
+
+const tasksOf = ({ tasks }: Pick<QuipData, 'tasks'>, playerId: string | null) => tasks.filter(({ authors }) => playerId !== null && authors.includes(playerId));
+
+/** Three answers are one joke of three lines (a player can't write a line break); else a text for each task. */
+function jokeFor(data: QuipData, task: Task, playerId: string, texts: readonly string[]): string {
+  if (data.format === 'triple') return texts.filter((text) => text !== '').join('\n');
+  return texts[tasksOf(data, playerId).indexOf(task)] ?? '';
 }
 
 const hasVoted = ({ votes }: QuipData, playerId: string) => Object.hasOwn(votes, playerId);
@@ -47,10 +66,10 @@ export const quip: CardModule<QuipCard, QuipData> = {
   type: 'quip',
   hasHero: false,
   withoutExtras: true,
-  begin: ({ tasks }, _heroId, playerIds) => ({
-    tasks, players: playerIds, writing: newWriting(playerIds, MAX_QUIP_LENGTH), battles: [], at: 0, voters: [], votes: {}, isOver: false,
+  begin: ({ format, tasks }, _heroId, playerIds) => ({
+    format, tasks, players: playerIds, writing: newWriting(playerIds, MAX_QUIP_LENGTH, FORMATS[format].fields), battles: [], at: 0, voters: [], votes: {}, isOver: false,
   }),
-  seconds: ({ writing }) => (writing ? WRITING_SECONDS : VOTING_SECONDS),
+  seconds: ({ format, writing }) => (writing ? FORMATS[format].writing : FORMATS[format].voting),
   waitsFor: ({ writing, voters }) => (writing ? writersOf(writing) : voters),
   hasAnswered: (data, playerId) => (data.writing ? isReady(data.writing, playerId) : hasVoted(data, playerId)),
   cannotDoWithout: () => null,
@@ -68,8 +87,11 @@ export const quip: CardModule<QuipCard, QuipData> = {
   },
   endStep(data) {
     if (!data.writing) return { ...data, isOver: true };
-    const written = Object.fromEntries(Object.entries(textsSent(closeWriting(data.writing))).map(([id, [joke]]) => [id, joke!]));
-    const battles = data.tasks.flatMap((task) => battleOf(task, written) ?? []);
+    const written = Object.entries(textsSent(closeWriting(data.writing)));
+    const battles = data.tasks.flatMap((task) => {
+      const jokes = written.map(([id, texts]) => [id, jokeFor(data, task, id, texts)]);
+      return battleOf(task, Object.fromEntries(jokes)) ?? [];
+    });
     return openBattle({ ...data, writing: null, battles }, 0);
   },
   isShown: ({ isOver }) => isOver,
@@ -91,7 +113,10 @@ export const quip: CardModule<QuipCard, QuipData> = {
     const battle = battles[at];
     if (!battle) return {};
     const [counts, knockout] = [countVotes(battle, votes), knockoutOf(battle, votes)];
-    return Object.fromEntries(battle.jokes.map(({ authorId }, i) => [authorId, { laughs: counts[i]!, knockouts: knockout === i ? 1 : 0 }]));
+    return Object.fromEntries(battle.jokes.map(({ authorId, text }, i) => {
+      const lines = text.split('\n');
+      return [authorId, { laughs: counts[i]!, knockouts: knockout === i ? 1 : 0, texts: lines.length, letters: lines.join('').length }];
+    }));
   },
   happenings({ battles, at, votes }): Happening[] {
     const battle = battles[at];
@@ -100,15 +125,17 @@ export const quip: CardModule<QuipCard, QuipData> = {
     return isTie(battle, votes) ? [{ event: 'quip_tie', name: null }] : [];
   },
   view(_card, data, playerId, revealed) {
-    const { tasks, writing, battles, at, voters, votes } = data;
+    const { writing, battles, at, voters, votes } = data;
     if (writing) {
-      const task = tasks.find(({ authors }) => playerId !== null && authors.includes(playerId));
-      return { type: 'quip', text: task?.text ?? '', entry: entryOf(writing, playerId), battle: null, mine: null };
+      const own = tasksOf(data, playerId).map(({ text }) => text);
+      const isOne = own.length === 1;
+      return { type: 'quip', text: isOne ? own[0]! : '', ownTasks: isOne ? null : own, entry: entryOf(writing, playerId), battle: null, mine: null };
     }
     const battle = battles[at];
     return {
       type: 'quip',
       text: battle?.text ?? '',
+      ownTasks: null,
       entry: null,
       battle: battle ? battleView(battle, { number: at + 1, total: battles.length }, voters, votes, playerId, revealed) : null,
       mine: (playerId !== null && hasVoted(data, playerId) ? votes[playerId] : null) ?? null,

@@ -1,5 +1,5 @@
 // What the game keeps in a room (`room.game`). Secret: what a player may see of it is in view.ts.
-import type { WhoSettings, WhoStepKind, WhoTableRow, WhoTitle } from '@party/shared';
+import type { WhoProgram, WhoSettings, WhoStepKind, WhoTableRow, WhoTitle } from '@party/shared';
 import type { GameSlot } from '../../core/rooms.js';
 import type { Points } from './scoring.js';
 import type { TripCard, TripCardType } from './plan.js';
@@ -40,6 +40,7 @@ export interface CurrentCard {
 
 /** A trip being played. */
 export interface Trip {
+  program: WhoProgram;
   plan: PlannedStop[];
   /** `card`: its index at the stop; -1 on the intro, the number of cards on the table. */
   position: { stop: number; card: number };
@@ -83,6 +84,7 @@ export interface Trip {
 }
 
 export interface Finished {
+  program: WhoProgram;
   early: boolean;
   stops: number;
   cards: number;

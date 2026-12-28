@@ -4,7 +4,7 @@
 // Label values only ever come from the fixed lists below: no room codes, names or
 // anything else a player typed. A value outside the lists is ignored, not counted.
 // Counters start from zero after every restart; Prometheus' increase()/rate() handle that.
-import { SPY_MODES, WHO_LENGTHS, type SpyMode, type WhoLength, type Winner } from '@party/shared';
+import { SPY_MODES, WHO_LENGTHS, WHO_PROGRAMS, type SpyMode, type WhoLength, type WhoProgram, type Winner } from '@party/shared';
 import { CARD_MODULES } from './games/who/cards/index.js';
 import type { TripCardType } from './games/who/plan.js';
 
@@ -43,6 +43,7 @@ export interface Metrics {
   roundFinished: (mode: SpyMode, winner: Winner) => void;
   tripStarted: (length: WhoLength) => void;
   tripFinished: (length: WhoLength, end: TripEnd) => void;
+  programStarted: (program: WhoProgram) => void;
   /** A card of a trip that has counted. */
   cardPlayed: (type: TripCardType) => void;
   error: (kind: ErrorKind) => void;
@@ -105,6 +106,11 @@ export function createMetrics(): Metrics {
     'Trips of "Who of us" that got to the results, by how they ended.',
     WHO_LENGTHS.flatMap((length) => TRIP_ENDS.map((end) => ({ length, end }))),
   );
+  const programs = createCounter(
+    'party_who_programs_started_total',
+    'Games of "Who of us" started since the server started, by programme; a trip is one of them.',
+    WHO_PROGRAMS.map((program) => ({ program })),
+  );
   const cards = createCounter(
     'party_cards_played_total',
     'Cards played on trips, by type; cancelled ones do not count.',
@@ -126,6 +132,7 @@ export function createMetrics(): Metrics {
     roundFinished: (mode, winner) => finished.inc({ mode, winner }),
     tripStarted: (length) => tripsStarted.inc({ length }),
     tripFinished: (length, end) => tripsFinished.inc({ length, end }),
+    programStarted: (program) => programs.inc({ program }),
     cardPlayed: (type) => cards.inc({ type }),
     error: (kind) => errors.inc({ kind }),
     blocked: (kind) => blocked.inc({ kind }),
@@ -138,6 +145,7 @@ export function createMetrics(): Metrics {
         finished.render(),
         tripsStarted.render(),
         tripsFinished.render(),
+        programs.render(),
         cards.render(),
         errors.render(),
         blocked.render(),

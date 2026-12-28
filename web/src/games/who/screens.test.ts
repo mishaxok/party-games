@@ -17,7 +17,7 @@ const room = (game: Partial<WhoRoomView['game']> = {}): WhoRoomView => ({
   company: null,
   game: {
     id: 'who',
-    settings: { length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', anonymous: false },
+    settings: { program: 'trip', jokes: true, length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', anonymous: false },
     tripNumber: 0,
     stopsAvailable: 13,
     avatars: {},
@@ -42,6 +42,16 @@ describe('"Кто из нас?" for the common screens', () => {
     expect(startHint(texts, room({ adults }), true)).toEqual({ text: '18+ · Confirmed: 2 of 3', blocked: true });
     expect(startHint(texts, room({ adults: { ...adults, confirmed: 3 } }), true).blocked).toBeUndefined();
     expect(startHint(texts, room({ adults, stopsAvailable: 3 }), true)).toEqual({ text: texts.settings.fewStops(3, 4), blocked: true });
+  });
+
+  it('an evening of jokes has its own words, and themes do not matter', () => {
+    const jokes = room({ settings: { ...room().game.settings, program: 'jokes' }, stopsAvailable: 0 });
+    expect(whoScreens.startLabel(common, jokes)).toBe(getWhoTexts().jokes.start);
+    expect(startHint(texts, jokes, true)).toEqual({ text: texts.jokes.ready });
+    expect(whoScreens.rules(common, jokes).cards).toBe(getWhoTexts().jokes.rules);
+    expect(whoScreens.rules(common, null).cards).toBe(getWhoTexts().rules);
+    // What the players see on such an evening has no trip or stops in it.
+    expect(JSON.stringify([ru.jokes, ru.quip])).not.toMatch(/поезд|остановк|джокер/i);
   });
 
   it('has words of its own for every refusal, and no word of a round or the spy', () => {

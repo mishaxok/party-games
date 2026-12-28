@@ -30,8 +30,8 @@ export function QuipStep({ card, step, connected, line }: Props) {
     <>
       {entry && (
         <>
-          <p className="muted hint">{text.write}</p>
-          <TextAnswer entry={entry} step={step} busy={busy} connected={connected} onSend={send} />
+          <p className="muted hint">{entry.texts.length === 3 ? text.writeThree : text.write}</p>
+          <TextAnswer entry={entry} labels={card.ownTasks ?? undefined} step={step} busy={busy} connected={connected} onSend={send} />
         </>
       )}
       {battle && <Jokes card={card} battle={battle} busy={busy} onVote={(i) => void send(i)} />}
@@ -44,6 +44,27 @@ export function QuipStep({ card, step, connected, line }: Props) {
       </div>
     </>
   );
+}
+
+/** A joke of three answers: one after another, the last one is what it was all for. */
+export function JokeText({ joke, atOnce = false }: { joke: string; atOnce?: boolean }) {
+  const lines = joke.split('\n');
+  if (lines.length === 1) return joke;
+  return (
+    <span className="joke-lines">
+      {lines.map((line, i) => (
+        <span key={i} className={atOnce ? '' : 'joke-line'} style={atOnce ? undefined : { animationDelay: `${i * 1.5}s` }}>
+          {i + 1}. {line}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Whose joke it is and its votes: in the same line, or under a joke of three answers. */
+function JokeNote({ parts }: { parts: (string | false | null)[] }) {
+  const note = parts.filter(Boolean).join(' · ');
+  return note && <span className="joke-note"> {note}</span>;
 }
 
 /** Without names. Those whose battle it is only watch, unless there is nobody else to vote. */
@@ -74,9 +95,8 @@ function Jokes({
               disabled={busy || !canVote || i === own}
               onClick={() => onVote(i)}
             >
-              {joke}
-              {i === own && ` (${text.yours})`}
-              {counts && ` · ${game.votes(counts[i]!)}`}
+              <JokeText joke={joke} />
+              <JokeNote parts={[i === own && `(${text.yours})`, counts && game.votes(counts[i]!)]} />
             </button>
           </li>
         ))}

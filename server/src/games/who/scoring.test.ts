@@ -42,8 +42,8 @@ describe('"What will the hero do": 1000 for a right guess, a share for the hero'
 describe('the arithmetic', () => {
   it('rounds first and doubles then', () => {
     expect(share(1000, 1, 9)).toBe(100); // 111
-    expect(multiply({ a: share(1000, 1, 9), b: 0, c: 250 }, ['a', 'b'], false)).toEqual({ a: 200, b: 0, c: 250 });
-    expect(multiply({ a: 500, b: 0 }, [], true)).toEqual({ a: 1000, b: 0 });
+    expect(multiply({ a: share(1000, 1, 9), b: 0, c: 250 }, ['a', 'b'], 1)).toEqual({ a: 200, b: 0, c: 250 });
+    expect(multiply({ a: 500, b: 0 }, [], 2)).toEqual({ a: 1000, b: 0 });
     expect(add({ a: 50 }, { a: 100, b: 0 })).toEqual({ a: 150, b: 0 });
   });
   it('equal points share a place', () => {
@@ -102,7 +102,7 @@ describe('jokers', () => {
     expect(table.answer(heroId!, 0, undefined, true)).toBe('NO_JOKER');
 
     table.playUntil((trip) => trip.position.stop === 1);
-    expect(table.view().game.trip!.stop.double).toBe(true);
+    expect(table.view().game.trip!.stop.times).toBe(2);
     table.toCard('vote');
     expect(cardOf(table).joker).toBeNull();
     expect(table.answer('p1', 'p2', undefined, true)).toBe('NO_JOKER');

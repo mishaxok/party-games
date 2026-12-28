@@ -1,4 +1,4 @@
-import type { WhoErrorCode, WhoLength, WhoLevel, WhoPace, WhoTheme, WhoTitle } from '@party/shared';
+import type { WhoErrorCode, WhoLength, WhoLevel, WhoPace, WhoProgram, WhoTheme, WhoTitle } from '@party/shared';
 import { count, type NumberText } from '../../../i18n/plural';
 
 const STOPS = ['остановка', 'остановки', 'остановок'] as const;
@@ -13,6 +13,15 @@ export const ru = {
   questionsLanguage: 'Вопросы пока только на русском',
 
   settings: {
+    program: 'Программа',
+    programs: { trip: 'Поездка', jokes: 'Вечер шуток' } satisfies Record<WhoProgram, string>,
+    programHint: {
+      trip: 'Остановки с вопросами друг о друге и битвами шуток.',
+      jokes: 'Только битвы шуток: два раунда и финал. 7–15 минут.',
+    } satisfies Record<WhoProgram, string>,
+    jokes: 'Битвы шуток',
+    jokesNames: { on: 'Есть', off: 'Нет' },
+    jokesHint: 'Раз или два за поездку все пишут шутки и выбирают лучшую.',
     length: 'Длина',
     lengths: { short: 'Короткая', normal: 'Обычная', long: 'Длинная' } satisfies Record<WhoLength, string>,
     stops: (n: number) => count(n, STOPS),
@@ -92,7 +101,35 @@ export const ru = {
     fewPlayers: (time: string) => `Игроков на связи мало. Ждём ещё ${time}, потом покажем итоги.`,
   },
 
+  /** The evening of jokes, where the words of the trip don't fit. */
+  jokes: {
+    start: 'Начать вечер',
+    startNew: 'Новый вечер шуток',
+    ready: 'Все в сборе? Можно начинать',
+    waitHost: 'Ждём, пока хост начнёт вечер',
+    title: 'Итоги вечера 🏁',
+    early: 'Вечер закончился раньше: игроков осталось мало',
+    summary: 'Два раунда и финал позади',
+    rounds: ['Раунд 1', 'Раунд 2', 'Финал'],
+    about: [
+      'У каждого два задания. Допишите шутки: соперники в битвах разные.',
+      'Ещё два задания, а очки уже двойные.',
+      'Одно задание, три ответа. Третий — самый важный.',
+    ],
+    times: (times: number) => `Очки ×${times}`,
+    over: 'Часть позади',
+    overAbout: 'Отсмеялись? Идём дальше.',
+    rules: [
+      { icon: '✍️', title: 'Раунды', text: 'Каждый дописывает по две шутки. Такое же задание тайно есть у соперника.' },
+      { icon: '🥊', title: 'Битвы', text: 'Шутки выходят по две без имён. Остальные выбирают, что смешнее. Все голоса за одну — нокаут.' },
+      { icon: '🏁', title: 'Финал', text: 'Одно задание на три ответа. Очки растут: ×1, ×2, а в финале ×3.' },
+      { icon: '🏆', title: 'Итоги', text: 'В конце — пьедестал и титул каждому, даже последнему месту.' },
+    ],
+  },
+
   quip: {
+    writeTwo: 'Допиши две шутки',
+    writeThree: 'Напиши три ответа. То же задание сейчас у кого-то ещё.',
     battle: (n: number, total: number) => `Битва ${n} из ${total}`,
     write: 'Допиши шутку вместо пропуска. То же задание сейчас у кого-то ещё.',
     choose: 'Что смешнее? Чьи это шутки, узнаем после голосования.',
@@ -141,6 +178,8 @@ export const ru = {
     thrifty: { icon: '🐿️', name: 'Запасливость', about: 'Джокеры целы. На чёрный день' },
     soul: { icon: '😂', name: 'Душа компании', about: 'Шутки собрали много голосов' },
     knockout: { icon: '🥊', name: 'Нокаут вечера', about: 'Все голоса — одной шутке' },
+    brevity: { icon: '✂️', name: 'Краткость', about: 'Шутки короткие, как выстрел' },
+    novelist: { icon: '📚', name: 'Лев Толстой', about: 'Шутки с прологом и эпилогом' },
     company: { icon: '🤝', name: 'За компанию', about: 'Без этого человека было бы не то' },
   } satisfies Record<WhoTitle, { icon: string; name: string; about: string }>,
 
@@ -155,8 +194,8 @@ export const ru = {
   ],
 
   errors: {
-    GAME_IN_PROGRESS: 'Поездка уже идёт',
-    NO_GAME: 'Поездка уже закончилась',
+    GAME_IN_PROGRESS: 'Игра уже идёт',
+    NO_GAME: 'Игра уже закончилась',
     NOT_ENOUGH_STOPS: 'Тем мало — включи ещё',
     NOT_ALL_ADULTS: '18+ подтвердили ещё не все',
     TOO_EARLY: 'Пока дальше листает хост',

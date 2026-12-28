@@ -31,8 +31,8 @@ export function share(max: number, part: number, whole: number): number {
 export type Points = Readonly<Record<string, number>>;
 
 /** What the card brings in the end: `points` are rounded already, only then they are multiplied. */
-export function multiply(points: Points, jokers: readonly string[], isLastStop: boolean): Points {
-  const factor = (id: string) => (isLastStop ? LAST_STOP : 1) * (jokers.includes(id) ? JOKER : 1);
+export function multiply(points: Points, jokers: readonly string[], times: number): Points {
+  const factor = (id: string) => times * (jokers.includes(id) ? JOKER : 1);
   return Object.fromEntries(Object.entries(points).map(([id, n]) => [id, n * factor(id)]));
 }
 

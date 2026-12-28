@@ -20,13 +20,16 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
   const isHost = room.players.some((p) => p.id === playerId && p.isHost);
   const missing = WHO.minPlayers - room.players.length;
   const hint = startHint(texts, room, isHost);
+  const isTrip = results.program === 'trip';
+  const { title, early } = isTrip ? texts.results : texts.jokes;
 
   return (
     <>
       <div className="card trip-text">
-        <h2>{texts.results.title}</h2>
-        {results.early && <p>{texts.results.early}</p>}
-        <p className="muted">{texts.results.summary(results.stops, results.cards)}</p>
+        <h2>{title}</h2>
+        {results.early && <p>{early}</p>}
+        {isTrip && <p className="muted">{texts.results.summary(results.stops, results.cards)}</p>}
+        {!isTrip && !results.early && <p className="muted">{texts.jokes.summary}</p>}
       </div>
 
       <Avatars value={room.game.avatars}>
@@ -41,7 +44,7 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
       {isHost ? (
         <>
           <button type="button" className="primary" disabled={busy || missing > 0 || hint.blocked} onClick={() => void run(startTrip)}>
-            {texts.results.again}
+            {isTrip ? texts.results.again : texts.jokes.startNew}
           </button>
           {missing > 0 ? (
             <p className="muted hint">{t.results.needPlayers(missing)}</p>
@@ -53,7 +56,7 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
           </button>
         </>
       ) : (
-        <p className="muted hint">{texts.waitHost}</p>
+        <p className="muted hint">{isTrip ? texts.waitHost : texts.jokes.waitHost}</p>
       )}
       {error && <p className="error">{error}</p>}
 

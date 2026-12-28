@@ -137,9 +137,11 @@ const contentSchema = z
     sync: z.array(promptSchema),
     topics: z.record(z.string(), text(MAX_OPTION_LENGTH)),
     facts: z.array(factSchema),
+    /** Lines about the trip or about lies: silent on an evening of jokes. */
+    notForJokes: z.array(z.string()),
     lines: z.record(z.enum(LINE_EVENTS), z.array(template(MAX_QUESTION_LENGTH, { name: [0, 1] })).min(1)),
   })
-  .superRefine(({ stops, triples, sync, topics, facts }, ctx) => {
+  .superRefine(({ stops, triples, sync, topics, facts, lines, notForJokes }, ctx) => {
     const problem = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
     const lists = { triples: 'triple', sync: 'sync', facts: 'fact' } as const;
     for (const [list, prefix] of Object.entries(lists)) {
@@ -148,6 +150,9 @@ const contentSchema = z
       }
     }
     for (const [i, { topic }] of facts.entries()) if (!Object.hasOwn(topics, topic)) problem(['facts', i], `no topic "${topic}"`);
+
+    const said = new Set(Object.values(lines).flat());
+    for (const [i, line] of notForJokes.entries()) if (!said.has(line)) problem(['notForJokes', i], 'no such line');
 
     // A room remembers by the id what it has played: two cards must never share one.
     const seen = new Set<string>();

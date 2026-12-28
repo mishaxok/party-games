@@ -9,6 +9,15 @@ export const en: WhoTexts = {
   questionsLanguage: 'The questions are only in Russian so far',
 
   settings: {
+    program: 'Programme',
+    programs: { trip: 'The trip', jokes: 'Evening of jokes' },
+    programHint: {
+      trip: 'Stops with questions about each other and battles of jokes.',
+      jokes: 'Battles of jokes only: two rounds and a final. 7–15 minutes.',
+    },
+    jokes: 'Battles of jokes',
+    jokesNames: { on: 'On', off: 'Off' },
+    jokesHint: 'Once or twice a trip everybody writes a joke and the best one is chosen.',
     length: 'Length',
     lengths: { short: 'Short', normal: 'Normal', long: 'Long' },
     stops: (n) => countEn(n, 'stop'),
@@ -88,7 +97,35 @@ export const en: WhoTexts = {
     fewPlayers: (time) => `Few players are connected. Waiting for ${time} more, then the results.`,
   },
 
+  /** The evening of jokes, where the words of the trip don't fit. */
+  jokes: {
+    start: 'Start the evening',
+    startNew: 'New evening of jokes',
+    ready: 'Everybody here? You can start',
+    waitHost: 'Waiting for the host to start the evening',
+    title: 'The evening in numbers 🏁',
+    early: 'The evening ended early: too few players were left',
+    summary: 'Two rounds and the final behind you',
+    rounds: ['Round 1', 'Round 2', 'The final'],
+    about: [
+      'Two tasks for everybody. Finish the jokes: each has another rival.',
+      'Two more tasks, and the points are double now.',
+      'One task, three answers. The third one matters most.',
+    ],
+    times: (times: number) => `Points ×${times}`,
+    over: 'That part is over',
+    overAbout: 'Done laughing? On we go.',
+    rules: [
+      { icon: '✍️', title: 'Rounds', text: 'Everybody finishes two jokes. A secret rival has the same task.' },
+      { icon: '🥊', title: 'Battles', text: 'The jokes come in twos without names. The others choose the funnier one. Every vote for one joke is a knockout.' },
+      { icon: '🏁', title: 'The final', text: 'One task, three answers. The points grow: ×1, ×2, and ×3 in the final.' },
+      { icon: '🏆', title: 'The results', text: 'At the end there is a podium and a title for everybody, the last place too.' },
+    ],
+  },
+
   quip: {
+    writeTwo: 'Finish two jokes',
+    writeThree: 'Write three answers. Somebody else has the same task.',
     battle: (n: number, total: number) => `Battle ${n} of ${total}`,
     write: 'Finish the joke where the gap is. Somebody else has the same task.',
     choose: 'Which is funnier? You’ll see whose they are after the vote.',
@@ -137,6 +174,8 @@ export const en: WhoTexts = {
     thrifty: { icon: '🐿️', name: 'Thrifty', about: 'Jokers saved for a rainy day' },
     soul: { icon: '😂', name: 'Life of the party', about: 'Their jokes got many votes' },
     knockout: { icon: '🥊', name: 'Knockout of the evening', about: 'Every vote went to one joke' },
+    brevity: { icon: '✂️', name: 'Brevity', about: 'Jokes as short as a shot' },
+    novelist: { icon: '📚', name: 'The novelist', about: 'Jokes with a prologue and an epilogue' },
     company: { icon: '🤝', name: 'Good company', about: 'It would not be the same without them' },
   },
 
@@ -151,8 +190,8 @@ export const en: WhoTexts = {
   ],
 
   errors: {
-    GAME_IN_PROGRESS: 'The trip is already on',
-    NO_GAME: 'The trip is already over',
+    GAME_IN_PROGRESS: 'The game is already on',
+    NO_GAME: 'The game is already over',
     NOT_ENOUGH_STOPS: 'Too few themes — turn on some more',
     NOT_ALL_ADULTS: 'Not everybody has confirmed 18+ yet',
     TOO_EARLY: 'Only the host can go on so far',

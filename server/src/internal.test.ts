@@ -99,7 +99,7 @@ describe('internal server', () => {
       for (const text of [playing, await metrics()]) {
         for (const secret of [code, 'Аня', 'Борис', 'Вера']) expect(text).not.toContain(secret);
         const labelNames = [...text.matchAll(/[{,]([a-z_]+)="/g)].map((m) => m[1]);
-        expect(new Set(labelNames)).toEqual(new Set(['mode', 'winner', 'kind', 'length', 'end', 'type']));
+        expect(new Set(labelNames)).toEqual(new Set(['mode', 'winner', 'kind', 'length', 'program', 'end', 'type']));
       }
     });
   });

@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import type { WhoCard, WhoHeroCard, WhoQuipCard, WhoVoteCard } from '@party/shared';
 import { Avatar } from './Avatar';
+import { JokeText } from './Quip';
 import { useWhoTexts } from './texts';
 
 interface Props<Card> {
@@ -145,7 +146,9 @@ function QuipReveal({ card, names, playerId }: Props<WhoQuipCard>) {
           const count = counts?.[i] ?? 0;
           return (
             <li key={i} className={outcome.voted && count > 0 && count === most ? 'leader' : ''}>
-              <p className="joke">{joke}</p>
+              <p className="joke">
+                <JokeText joke={joke} atOnce />
+              </p>
               <span className="reveal-name later">
                 <Avatar id={author} />
                 <b>{names[author]}</b>

@@ -31,6 +31,15 @@ export function pairUp(playerIds: readonly string[], random: () => number): stri
   return groups;
 }
 
+/** Everybody twice, each time against somebody else; three players are all together, twice. */
+export function inCircle(playerIds: readonly string[], random: () => number): string[][] {
+  const ids = shuffle(playerIds, random);
+  if (ids.length <= 3) return [ids, shuffle(ids, random)];
+  const pairs = ids.map((id, i) => shuffle([id, ids[(i + 1) % ids.length]!], random));
+  // In order, the first battle would tell who is in the second one.
+  return shuffle(pairs, random);
+}
+
 /** null: nobody has written anything. */
 export function battleOf({ text, authors }: Task, written: Readonly<Record<string, string>>): Battle | null {
   const all = authors.flatMap((id) => (written[id] ? [{ authorId: id, text: written[id] }] : []));
