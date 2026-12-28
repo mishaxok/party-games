@@ -16,7 +16,7 @@ import { onlyHere } from './avatars.js';
 import { CARD_MODULES } from './cards/index.js';
 import type { WhoContent } from './content.js';
 import { endHappenings, jokerHappenings, lineFor, tableHappenings, type Happening } from './narrator.js';
-import { allowedStops, anotherCard, buildPlan, cardById, nextHero, type TripCard } from './plan.js';
+import { allowedStops, anotherCard, buildPlan, cardById, dealQuips, nextHero, type TripCard } from './plan.js';
 import { add, JOKER, JOKERS, multiply, ranking, type Points } from './scoring.js';
 import { adultsOf } from './settings.js';
 import { tripOf, type CurrentCard, type PlannedStop, type Trip, type WhoSlot } from './state.js';
@@ -51,7 +51,7 @@ export function startTrip(slot: WhoSlot, ctx: GameContext, content: Content): Wh
   const tripNumber = slot.memory.tripNumber + 1;
   const started = { ...slot, memory: { ...slot.memory, tripNumber, avatars: onlyHere(slot.memory.avatars, ctx) } };
   const trip: Trip = {
-    plan: buildPlan(content, slot.settings, slot.memory, ctx.random),
+    plan: buildPlan(content, slot.settings, slot.memory, ctx.random, ctx.players.length),
     position: { stop: 0, card: -1 },
     step: { id: '', kind: 'intro', startedAt: ctx.now, endsAt: null },
     stepCount: 0,
@@ -115,22 +115,38 @@ function showCard(
   const module = CARD_MODULES[card.type];
   const hero = heroId ?? (module.hasHero ? nextHero(ctx.players, trip, ctx.random) : null);
   const data: unknown = module.begin(card, hero, ctx.players.map((p) => p.id));
-  const seenCards = [...slot.memory.seenCards.filter((seen) => seen !== card.id), card.id];
+  const ids = card.type === 'quip' ? card.ids : [card.id];
+  const seenCards = [...slot.memory.seenCards.filter((seen) => !ids.includes(seen)), ...ids];
   const next: Trip = {
     ...trip,
     current: { card, heroId: hero, data, shownAt: ctx.now, swapped, cancelled: false, jokers: [], points: null, answering: {} },
-    shown: [...trip.shown, card.id],
+    shown: [...trip.shown, ...ids],
     lastHero: hero ?? trip.lastHero,
   };
-  const durationMs = Math.round(module.seconds(data) * WHO_PACE[slot.settings.pace] * 1000);
-  return withTrip({ ...slot, memory: { ...slot.memory, seenCards } }, newStep(slot, next, 'choice', ctx, durationMs));
+  return askFor({ ...slot, memory: { ...slot.memory, seenCards } }, next, ctx);
+}
+
+/** The next answers to the card on the screens: of many cards the only ones. */
+function askFor(slot: WhoSlot, trip: Trip, ctx: GameContext): WhoSlot {
+  const { card, data } = trip.current!;
+  const durationMs = Math.round(CARD_MODULES[card.type].seconds(data) * WHO_PACE[slot.settings.pace] * 1000);
+  return withTrip(slot, newStep(slot, trip, 'choice', ctx, durationMs));
 }
 
 function openCard(slot: WhoSlot, trip: Trip, index: number, ctx: GameContext, content: Content): WhoSlot {
   const { stop } = trip.position;
-  const card = cardById(content, trip.plan[stop]!.cards[index]!.id);
+  const planned = cardById(content, trip.plan[stop]!.cards[index]!.id);
+  const card = planned.type === 'quip' ? dealQuips(content, slot.settings, {
+    stopId: trip.plan[stop]!.id,
+    first: planned.id,
+    except: cardsOfTrip(trip),
+    seen: slot.memory.seenCards,
+  }, ctx.players, ctx.random) : planned;
   return showCard(slot, { ...trip, position: { stop, card: index } }, card, ctx);
 }
+
+/** What has been shown on it and what is still ahead. */
+const cardsOfTrip = ({ shown, plan }: Trip) => new Set([...shown, ...plan.flatMap((stop) => stop.cards.map(({ id }) => id))]);
 
 /** Who is where: those who are still in the room, offline too. */
 export const tableOf = ({ scores, stopScores, position }: Trip, ctx: GameContext) =>
@@ -161,6 +177,13 @@ function finish(slot: WhoSlot, trip: Trip, ctx: GameContext, content: Content, e
 function endChoice(slot: WhoSlot, trip: Trip, answered: CurrentCard, ctx: GameContext, content: Content): WhoSlot {
   const module = CARD_MODULES[answered.card.type];
   const current: CurrentCard = module.endStep ? { ...answered, data: module.endStep(answered.data) } : answered;
+  return goOnWith(slot, trip, current, ctx, content);
+}
+
+/** The card has moved on: it shows something, or asks again. */
+function goOnWith(slot: WhoSlot, trip: Trip, current: CurrentCard, ctx: GameContext, content: Content): WhoSlot {
+  const module = CARD_MODULES[current.card.type];
+  if (module.isShown && !module.isShown(current.data)) return askFor(slot, { ...trip, current }, ctx);
   const needed = module.cannotDoWithout(current.data);
   const cancelled = current.cancelled || (needed !== null && !module.hasAnswered(current.data, needed));
   const next: Trip = { ...trip, current: { ...current, cancelled } };
@@ -172,8 +195,10 @@ function endChoice(slot: WhoSlot, trip: Trip, answered: CurrentCard, ctx: GameCo
     next.scores = add(trip.scores, points);
     next.stopScores = add(trip.stopScores, points);
     next.jokersUsed = add(trip.jokersUsed, Object.fromEntries(current.jokers.map((id) => [id, 1])));
-    next.cardsPlayed++;
-    next.tallies = addFacts(addFacts(trip.tallies, module.facts(current.data)), factsOf(current, points));
+    if (current.points === null) next.cardsPlayed++; // its first reveal
+    next.tallies = addFacts(trip.tallies, module.facts(current.data));
+    // A minute of writing is no slow answer, and not everybody votes in a battle: only cards that ask once.
+    if (!module.isShown) next.tallies = addFacts(next.tallies, factsOf(current, points));
     const nameOf = (id: string) => trip.names[id]!;
     happenings.push(...module.happenings(current.data, nameOf, trip.anonymous));
     if (!trip.anonymous) happenings.push(...jokerHappenings(points, current.jokers, nameOf));
@@ -229,7 +254,8 @@ function settle(slot: WhoSlot, ctx: GameContext, content: Content): WhoSlot {
   if (fewSince !== null && ctx.now >= fewSince + WAIT_PLAYERS_MS) return finish(slot, before, ctx, content, true);
   const trip: Trip = { ...before, fewSince, at: ctx.now };
   if (trip.step.kind === 'choice' && trip.current && isChoiceOver(trip, trip.current, ctx)) {
-    return endChoice(slot, trip, trip.current, ctx, content);
+    // The next answers may have nobody to wait for either.
+    return settle(endChoice(slot, trip, trip.current, ctx, content), ctx, content);
   }
   return withTrip(slot, trip);
 }
@@ -265,7 +291,8 @@ export function playerLeft(slot: WhoSlot, ctx: GameContext, playerId: string, co
   const trip = tripOf(slot);
   if (!trip) return { ...slot, memory: slot.state ? memory : { ...memory, avatars: onlyHere(memory.avatars, ctx) } };
   let { current } = trip;
-  if (current && trip.step.kind === 'choice') {
+  // A card that has shown something may still ask for more.
+  if (current && (trip.step.kind === 'choice' || CARD_MODULES[current.card.type].goOn)) {
     const data: unknown = CARD_MODULES[current.card.type].playerLeft(current.data, playerId);
     const jokers = current.jokers.filter((id) => id !== playerId);
     current = data === 'cancelled' ? { ...current, jokers, cancelled: true } : { ...current, jokers, data };
@@ -276,6 +303,7 @@ export function playerLeft(slot: WhoSlot, ctx: GameContext, playerId: string, co
 /** How many jokers this player has, one on the card in play included; null: there can be none on it. */
 export function jokersLeft(trip: Trip, { length }: WhoSettings, playerId: string | null): number | null {
   if (playerId === null || !trip.current || trip.current.heroId === playerId || isLastStop(trip)) return null;
+  if (CARD_MODULES[trip.current.card.type].withoutExtras) return null;
   return JOKERS[length] - (trip.jokersUsed[playerId] ?? 0);
 }
 
@@ -339,6 +367,9 @@ export function next(slot: WhoSlot, ctx: GameContext, playerId: string, step: un
 
 function turn(slot: WhoSlot, trip: Trip, ctx: GameContext, content: Content): WhoSlot {
   const { stop, card } = trip.position;
+  const { current } = trip;
+  const more: unknown = current ? (CARD_MODULES[current.card.type].goOn?.(current.data) ?? null) : null;
+  if (current && more !== null) return goOnWith(slot, trip, { ...current, data: more }, ctx, content);
   const cards = trip.plan[stop]!.cards.length;
   if (card + 1 < cards) return openCard(slot, trip, card + 1, ctx, content);
   if (card < cards) return openTable(slot, { ...trip, position: { stop, card: cards }, current: null }, ctx, content);
@@ -356,6 +387,7 @@ function openTable(slot: WhoSlot, trip: Trip, ctx: GameContext, content: Content
 /** Until when this player may ask for another question; null: they may not. */
 export function swapUntil({ step, current, swappedBy }: Trip, playerId: string | null): number | null {
   if (step.kind !== 'choice' || !current || playerId === null || swappedBy.includes(playerId)) return null;
+  if (CARD_MODULES[current.card.type].withoutExtras) return null;
   return current.shownAt + SWAP_MS;
 }
 
@@ -365,6 +397,7 @@ export function swapCard(slot: WhoSlot, ctx: GameContext, playerId: string, step
   if (!trip) return refuse('NO_GAME');
   const { current, position } = trip;
   if (trip.step.id !== step || trip.step.kind !== 'choice' || !current) return refuse('STEP_OVER');
+  if (current.card.type === 'quip') return refuse('SWAP_OVER'); // it has no such button
   if (trip.swappedBy.includes(playerId)) return refuse('SWAP_USED');
   if (ctx.now > current.shownAt + SWAP_MS + CLOCK_SLACK_MS) return refuse('SWAP_OVER');
   const planned = trip.plan[position.stop]!;
@@ -374,12 +407,12 @@ export function swapCard(slot: WhoSlot, ctx: GameContext, playerId: string, step
     {
       stopId: planned.id,
       type: current.card.type,
-      except: new Set([...trip.shown, ...trip.plan.flatMap((stop) => stop.cards.map((c) => c.id))]),
+      except: cardsOfTrip(trip),
       seen: slot.memory.seenCards,
     },
     ctx.random,
   );
-  if (!card) return refuse('NO_OTHER_CARD');
+  if (!card || card.type === 'quip') return refuse('NO_OTHER_CARD');
   const cards = planned.cards.with(position.card, { type: card.type, id: card.id });
   const plan: PlannedStop[] = trip.plan.with(position.stop, { ...planned, cards });
   const changed = { ...trip, plan, swappedBy: [...trip.swappedBy, playerId] };

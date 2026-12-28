@@ -801,6 +801,20 @@ button.quiet.leave {
   overflow-wrap: anywhere;
 }
 
+.choice-list .own-joke {
+  opacity: 0.75;
+}
+
+.joke {
+  margin: 0;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.knockout {
+  font-weight: 700;
+}
+
 /* ---- the reveal ---- */
 .reveal li {
   flex-direction: column;

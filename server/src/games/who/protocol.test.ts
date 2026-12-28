@@ -2,7 +2,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
-import { ROOMS_NAMESPACE, type WhoRoomView, type WhoVoteCard } from '@party/shared';
+import { ROOMS_NAMESPACE, type WhoQuipCard, type WhoRoomView, type WhoVoteCard } from '@party/shared';
 import { createApp } from '../../app.js';
 import { openDatabase } from '../../db/database.js';
 import { createLogger } from '../../logger.js';
@@ -134,6 +134,45 @@ describe('the protocol of "Кто из нас?"', () => {
       const shown = content.stops.flatMap((stop) => stop.cards).filter((card) => 'text' in card && !card.text.includes('{') && seen.includes(card.text));
       expect(shown.length).toBeLessThanOrEqual(1);
     }
+  });
+
+  it('jokes: nobody gets one before the battles, or its author before the votes are over; the logs never', async () => {
+    await onFirstCard();
+    const quip = (i: number) => trip(i).card as WhoQuipCard;
+    /** Everybody has the step on that Ann's phone has not had before. */
+    const turned = async (old: string) => {
+      await expect.poll(() => states.every((room) => room.game.trip!.step.id !== old && room.game.trip!.step.id === trip().step.id)).toBe(true);
+    };
+    while (trip().card?.type !== 'quip') {
+      const { step, card } = trip();
+      if (step.kind !== 'choice') await send(0, { type: 'next', step: step.id });
+      else for (const i of [0, 1, 2, 3]) await send(i, { type: 'answer', step: step.id, answer: card!.type === 'vote' ? ids[0] : 0 });
+      await turned(step.id);
+    }
+    const writing = trip().step.id;
+    traffic.fill('');
+    for (const i of [0, 1, 2]) await send(i, { type: 'answer', step: writing, answer: [`шутка${i}`] });
+    await expect.poll(() => trip(3).card!.answered.count).toBe(3);
+    expect(traffic[3]).not.toMatch(/шутка|authors/);
+    for (const i of [0, 1, 2]) expect(traffic[i]!.replaceAll(`шутка${i}`, '')).not.toMatch(/шутка/);
+
+    await send(3, { type: 'answer', step: writing, answer: ['шутка3'] });
+    await turned(writing);
+    const voting = trip().step.id;
+    const voters = [0, 1, 2, 3].filter((i) => quip(i).battle!.canVote);
+    expect(voters).toHaveLength(2);
+    expect(await send(voters[0]!, { type: 'answer', step: voting, answer: 0 })).toEqual({ ok: true });
+    await expect.poll(() => trip(voters[1]!).card!.answered.count).toBe(1);
+    // Ids are everywhere (the names, the players), so look at the card itself.
+    for (const i of [0, 1, 2, 3]) {
+      expect(quip(i).battle!.outcome).toBeNull();
+      for (const id of ids) expect(JSON.stringify(quip(i))).not.toContain(id);
+    }
+    expect(quip(voters[1]!).battle!.counts).toBeNull();
+    await send(voters[1]!, { type: 'answer', step: voting, answer: 0 });
+    await turned(voting);
+    expect(quip(0).battle!.outcome!.authors).toHaveLength(2);
+    expect(logs).not.toContain('шутка');
   });
 
   it('refuses broken moves and stays alive', async () => {

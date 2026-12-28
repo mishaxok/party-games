@@ -1,7 +1,7 @@
 // Who answered what. What moves here is only CSS (index.css, "the reveal"): everything is on the
 // page at once, and a phone set to less motion shows it at once too.
 import type { ReactNode } from 'react';
-import type { WhoCard, WhoHeroCard, WhoVoteCard } from '@party/shared';
+import type { WhoCard, WhoHeroCard, WhoQuipCard, WhoVoteCard } from '@party/shared';
 import { Avatar } from './Avatar';
 import { useWhoTexts } from './texts';
 
@@ -12,7 +12,14 @@ interface Props<Card> {
 }
 
 export function CardReveal({ card, ...props }: Props<WhoCard>) {
-  return card.type === 'vote' ? <VoteReveal card={card} {...props} /> : <HeroReveal card={card} {...props} />;
+  switch (card.type) {
+    case 'vote':
+      return <VoteReveal card={card} {...props} />;
+    case 'hero':
+      return <HeroReveal card={card} {...props} />;
+    case 'quip':
+      return <QuipReveal card={card} {...props} />;
+  }
 }
 
 /** Everybody who gave this answer flies in to it, one after another. */
@@ -117,6 +124,44 @@ function HeroReveal({ card, names, playerId }: Props<WhoHeroCard>) {
       <div className="later">
         <MyPoints card={card} playerId={playerId} />
       </div>
+    </>
+  );
+}
+
+/** The jokes with their authors. Only the authors have points here. */
+function QuipReveal({ card, names, playerId }: Props<WhoQuipCard>) {
+  const { quip: text, game } = useWhoTexts();
+  const { battle } = card;
+  if (!battle?.outcome) return <p className="muted hint">{text.nobodyWrote}</p>;
+  const { jokes, counts, own, outcome } = battle;
+  const most = Math.max(0, ...(counts ?? []));
+  const about = !outcome.voted && (outcome.same.includes(true) ? text.same : text.noRival);
+  return (
+    <>
+      {about && <p className="turn">{about}</p>}
+      <ul className="players reveal">
+        {jokes.map((joke, i) => {
+          const author = outcome.authors[i]!;
+          const count = counts?.[i] ?? 0;
+          return (
+            <li key={i} className={outcome.voted && count > 0 && count === most ? 'leader' : ''}>
+              <p className="joke">{joke}</p>
+              <span className="reveal-name later">
+                <Avatar id={author} />
+                <b>{names[author]}</b>
+                {outcome.voted && <span className="badge">{game.votes(count)}</span>}
+              </span>
+              {outcome.knockout === i && <span className="knockout later pop">🥊 {text.knockout}</span>}
+              {outcome.votes && <Chosen answers={outcome.votes} answer={i} names={names} jokers={null} />}
+            </li>
+          );
+        })}
+      </ul>
+      {own !== null && (
+        <div className="later">
+          <MyPoints card={card} playerId={playerId} />
+        </div>
+      )}
     </>
   );
 }

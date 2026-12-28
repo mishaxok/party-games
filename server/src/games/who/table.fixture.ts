@@ -75,7 +75,7 @@ export class Table {
     const result = who.reduce(this.room.game, { type: 'player', playerId, move }, this.ctx);
     return this.take(result.ok ? { ok: true, room: { ...this.room, game: result.slot } } : result);
   }
-  answer(playerId: string, answer: string | number, step = this.trip.step.id, joker?: boolean): string {
+  answer(playerId: string, answer: string | number | string[], step = this.trip.step.id, joker?: boolean): string {
     return this.send(playerId, { type: 'answer', step, answer, joker });
   }
   next(playerId = 'p1', step = this.trip.step.id): string {
@@ -118,13 +118,22 @@ export class Table {
     return viewOf(who, this.room, playerId, this.now) as WhoRoomView;
   }
 
-  /** Some right answer to the card on the screens. */
-  someAnswer(): string | number {
-    return this.trip.current!.card.type === 'vote' ? 'p1' : 0;
+  /** Some right answer of this player to what is on the screens; null: they have nothing to answer. */
+  someAnswer(playerId: string): string | number | string[] | null {
+    const card = this.view(playerId).game.trip!.card!;
+    if (card.type !== 'quip') return card.type === 'vote' ? 'p1' : 0;
+    if (card.entry) return [`joke of ${playerId}`];
+    return card.battle!.canVote ? card.battle!.jokes.findIndex((_, i) => i !== card.battle!.own) : null;
   }
-  answerAll(answer: string | number = this.someAnswer()): void {
+  /** `answer`: the same for everybody; jokes are never the same. */
+  answerAll(answer?: string | number): void {
     const { id } = this.trip.step;
-    for (const player of this.ids) if (this.trip.step.id === id) this.answer(player, answer);
+    const isQuip = this.trip.current!.card.type === 'quip';
+    for (const player of this.ids) {
+      if (this.trip.step.id !== id) return;
+      const own = isQuip || answer === undefined ? this.someAnswer(player) : answer;
+      if (own !== null) this.answer(player, own);
+    }
   }
   /** Goes on until `done`; everybody answers everything. */
   playUntil(done: (trip: Trip) => boolean): void {
@@ -135,7 +144,7 @@ export class Table {
     }
   }
   /** To the next card of the type, with nobody having answered yet. */
-  toCard(type: 'vote' | 'hero'): void {
+  toCard(type: 'vote' | 'hero' | 'quip'): void {
     this.playUntil((trip) => trip.step.kind === 'choice' && trip.current!.card.type === type);
   }
   /** To the end of the trip. */

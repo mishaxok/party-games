@@ -1,6 +1,6 @@
 // What a card is for the trip. Time, "Next", other questions and the queue of heroes are the trip's
 // (trip.ts): a card knows only what is asked, what may be answered and what is shown.
-import type { WhoHeroCard, WhoVoteCard } from '@party/shared';
+import type { WhoHeroCard, WhoQuipCard, WhoVoteCard } from '@party/shared';
 import type { Happening } from '../narrator.js';
 import type { Points } from '../scoring.js';
 import type { CardFacts } from '../tally.js';
@@ -9,7 +9,9 @@ import type { TripCard, TripCardType } from '../plan.js';
 /** The part of a card's view that is its own. */
 export type CardView =
   | Omit<WhoVoteCard, keyof CommonView>
-  | Omit<WhoHeroCard, keyof CommonView>;
+  | Omit<WhoHeroCard, keyof CommonView>
+  /** Its text is not the same for everybody. */
+  | (Omit<WhoQuipCard, keyof CommonView> & Pick<WhoQuipCard, 'text'>);
 type CommonView = Pick<
   WhoVoteCard,
   'number' | 'total' | 'text' | 'swapped' | 'swapUntil' | 'answered' | 'cancelled' | 'joker' | 'points' | 'jokers'
@@ -19,6 +21,8 @@ export interface CardModule<Card extends TripCard, Data> {
   type: TripCardType;
   /** Is it about one player? */
   hasHero: boolean;
+  /** No jokers and no "another question". */
+  withoutExtras?: true;
   begin(card: Card, heroId: string | null, playerIds: readonly string[]): Data;
   /** Time to answer at the usual pace. */
   seconds(data: Data): number;
@@ -33,6 +37,13 @@ export interface CardModule<Card extends TripCard, Data> {
   draft?(data: Data, playerId: string, texts: unknown): Data | null;
   /** The answers are over: what was typed but not sent counts now. */
   endStep?(data: Data): Data;
+  /**
+   * Only cards with several steps have these two. Is there something to show now, or answers to
+   * wait for? `score`, `facts` and `happenings` are asked at every reveal, for what is on it.
+   */
+  isShown?(data: Data): boolean;
+  /** After a reveal; null: that was the last one. */
+  goOn?(data: Data): Data | null;
   playerLeft(data: Data, playerId: string): Data | 'cancelled';
   /** Whom the answers have chosen, more than one if equal: the story may go on about them. */
   leaders(data: Data): readonly string[];

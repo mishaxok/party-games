@@ -144,11 +144,17 @@ describe('the table', () => {
     for (const id of table.ids) expect(row(id)).toMatchObject({ place: 1, points: 5000, gained: 5000 });
     table.next();
     expect(table.view().game.trip!.table).toBeNull();
+    table.toCard('quip');
+    expect([table.trip.scores.p2, table.trip.stopScores.p2]).toEqual([15_000, 10_000]);
     table.playUntil((trip) => trip.step.kind === 'table');
-    expect(row('p2')).toMatchObject({ points: 15_000, gained: 10_000 });
+    // The jokes: in each battle one of the two got both votes.
+    const jokes = table.ids.map((id) => row(id).points - 15_000);
+    expect(jokes.sort((a, b) => a - b)).toEqual([0, 0, 3000, 3000]);
+    const { points } = row('p2');
+    expect(row('p2').gained).toBe(points - 5000);
     table.next();
-    expect(table.view().game.results).toMatchObject({ early: false, stops: 2, cards: 10 });
-    expect(row('p2', table.view().game.results!.table)).toMatchObject({ name: 'P2', points: 15_000 });
+    expect(table.view().game.results).toMatchObject({ early: false, stops: 2, cards: 11 });
+    expect(row('p2', table.view().game.results!.table)).toMatchObject({ name: 'P2', points });
   });
 
   it('has whoever is offline, not whoever has left; the points of the others stay', () => {

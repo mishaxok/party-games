@@ -230,9 +230,9 @@ export function RoomApp({ games, pageGame, codeFromUrl }: Props) {
   } else if (screensFailed || (session && !screens)) {
     screen = <PartStatus failed={screensFailed} />;
   } else if (session && screens && session.room.phase === 'playing') {
-    screen = <screens.Playing room={session.room} playerId={session.playerId} onLeave={leave} />;
+    screen = <screens.Playing room={session.room} playerId={session.playerId} connected={connected} onLeave={leave} />;
   } else if (session && screens && session.room.phase === 'results') {
-    screen = <screens.Results room={session.room} playerId={session.playerId} onLeave={leave} />;
+    screen = <screens.Results room={session.room} playerId={session.playerId} connected={connected} onLeave={leave} />;
   } else if (session && screens) {
     screen = (
       <LobbyScreen
@@ -265,6 +265,7 @@ export function RoomApp({ games, pageGame, codeFromUrl }: Props) {
     );
   }
 
+  const isWriting = session?.room.phase === 'playing' && (screens?.isWriting?.(session.room) ?? false);
   return (
     <main className="app">
       {restarting ? (
@@ -279,7 +280,7 @@ export function RoomApp({ games, pageGame, codeFromUrl }: Props) {
         )
       )}
       {/* Offline, every button is disabled (the card still opens): actions would be lost anyway. */}
-      <fieldset className="screen" disabled={!connected}>
+      <fieldset className="screen" disabled={!connected && !isWriting}>
         {screen}
       </fieldset>
       {/* Outside the fieldset: the rules open even without a connection. */}

@@ -1,5 +1,5 @@
 // What to press while the answers are secret.
-import type { WhoCard, WhoHeroCard, WhoVoteCard } from '@party/shared';
+import type { WhoHeroCard, WhoVoteCard } from '@party/shared';
 import { useT } from '../../i18n';
 import { Avatar } from './Avatar';
 import { useWhoTexts } from './texts';
@@ -12,7 +12,10 @@ interface ChoiceProps<Card> {
   onAnswer: (answer: string | number) => void;
 }
 
-export function CardChoice({ card, ...props }: ChoiceProps<WhoCard>) {
+/** Cards that are answered by pressing a button, once. */
+export type ChoiceCard = WhoVoteCard | WhoHeroCard;
+
+export function CardChoice({ card, ...props }: ChoiceProps<ChoiceCard>) {
   return card.type === 'vote' ? <VoteChoice card={card} {...props} /> : <HeroChoice card={card} {...props} />;
 }
 

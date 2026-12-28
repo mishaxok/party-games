@@ -10,6 +10,8 @@ interface Props {
   entry: WhoTextEntry;
   step: WhoStep;
   busy: boolean;
+  /** Without a connection one can go on writing: the text leaves when it is back. */
+  connected: boolean;
   /** Above each field; without them "your answer". */
   labels?: string[];
   /** false: the server hasn't taken it. */
@@ -17,7 +19,7 @@ interface Props {
 }
 
 /** Where players write their own answers. Give it the step's id as the key: every step begins anew. */
-export function TextAnswer({ entry, step, busy, labels, onSend }: Props) {
+export function TextAnswer({ entry, step, busy, connected, labels, onSend }: Props) {
   const { writing: text } = useWhoTexts();
   const [texts, setTexts] = useState(entry.texts);
   const [withNote] = useState(() => !isNoteRead());
@@ -49,7 +51,7 @@ export function TextAnswer({ entry, step, busy, labels, onSend }: Props) {
   }
 
   async function send() {
-    if (!isFull || busy) return;
+    if (!isFull || busy || !connected) return;
     drafts.current?.stop();
     if (await onSend(texts)) rememberNote();
     else drafts.current?.changed(texts); // still only a draft
@@ -75,7 +77,7 @@ export function TextAnswer({ entry, step, busy, labels, onSend }: Props) {
         <p className="muted hint">{text.sent}</p>
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || !connected}
           onClick={() => {
             setTexts(entry.texts);
             void sendDraft(id, entry.texts);
@@ -113,7 +115,7 @@ export function TextAnswer({ entry, step, busy, labels, onSend }: Props) {
           </span>
         </label>
       ))}
-      <button type="submit" className="primary" disabled={busy || !isFull}>
+      <button type="submit" className="primary" disabled={busy || !connected || !isFull}>
         {text.ready}
       </button>
       <p className="muted hint">{text.draftCounts}</p>

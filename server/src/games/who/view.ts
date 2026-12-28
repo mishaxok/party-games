@@ -1,6 +1,7 @@
 // What each player may see. The only way out for what state.ts keeps: explicit fields only.
 import type { WhoCard, WhoGameView, WhoResults, WhoTrip } from '@party/shared';
 import type { GameContext, Viewer } from '../../core/game.js';
+import type { CardView } from './cards/card.js';
 import { CARD_MODULES } from './cards/index.js';
 import type { WhoContent } from './content.js';
 import { allowedStops } from './plan.js';
@@ -44,13 +45,26 @@ function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: str
   const own = module.view(card, data, playerId, revealed);
   // Points and jokers would tell who voted how: they wait for the table.
   const hidden = trip.anonymous && own.type === 'vote';
+  const forEverybody = (view: CardView): CardView => {
+    switch (view.type) {
+      // The name may be in an option as well as in the question.
+      case 'hero':
+        return { ...view, options: view.options.map(named) };
+      case 'vote':
+        return { ...view, votes: hidden ? null : view.votes };
+      case 'quip': {
+        const { battle } = view;
+        if (!battle?.outcome || !trip.anonymous) return view;
+        return { ...view, battle: { ...battle, outcome: { ...battle.outcome, votes: null } } };
+      }
+    }
+  };
   const left = jokersLeft(trip, slot.settings, playerId);
   return {
-    // The name may be in an option as well as in the question.
-    ...(own.type === 'hero' ? { ...own, options: own.options.map(named) } : { ...own, votes: hidden ? null : own.votes }),
+    ...forEverybody(own),
     number: trip.position.card + 1,
     total: trip.plan[trip.position.stop]!.cards.length,
-    text: named(card.text),
+    text: 'text' in own ? own.text : named('text' in card ? card.text : ''),
     swapped,
     swapUntil: swapUntil(trip, playerId),
     answered: { count: waitsFor.filter((id) => module.hasAnswered(data, id)).length, total: waitsFor.length },

@@ -23,6 +23,8 @@ describe('a title is given for what the player did', () => {
     ['secondThought', { changes: 5 }, { changes: 1 }],
     ['selfCritic', { self: 3 }, { self: 1 }],
     ['thrifty', { jokersLeft: 3 }, { jokersLeft: 1 }],
+    ['soul', { laughs: 6 }, { laughs: 1 }],
+    ['knockout', { laughs: 3, knockouts: 1 }, { laughs: 3 }],
   ];
   it.each(cases)('%s', (title, most, others) => {
     const given = giveTitles(company(others, most, others, others), trip);
@@ -84,11 +86,16 @@ function playAtRandom(players: number, length: WhoLength, seed: number, anonymou
     }
     const { id } = table.trip.step;
     const card = table.view().game.trip!.card!;
-    const options = card.type === 'vote' ? card.candidates : card.options.map((_, n) => n);
+    const options = card.type === 'vote' ? card.candidates : card.type === 'hero' ? card.options.map((_, n) => n) : [];
     for (const player of table.ids) {
       if (table.trip.step.id !== id) break;
       table.wait(Math.floor(random() * 3000));
       if (table.trip.step.id !== id || random() < 0.05) continue;
+      if (card.type === 'quip') {
+        const own = table.someAnswer(player);
+        if (own !== null) expect(table.answer(player, own, id)).toBe('ok');
+        continue;
+      }
       const joker = Boolean(table.view(player).game.trip!.card!.joker?.left) && random() < 0.3;
       expect(table.answer(player, options[Math.floor(random() * options.length)]!, id, joker)).toBe('ok');
     }

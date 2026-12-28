@@ -71,7 +71,7 @@ export interface AdultCheck {
 export type WhoStepKind =
   /** The narrator describes the stop. */
   | 'intro'
-  /** Everybody answers in secret. */
+  /** Everybody answers in secret: chooses or writes. A card may have several of them, each with its reveal. */
   | 'choice'
   /** Who answered what. */
   | 'reveal'
@@ -137,7 +137,43 @@ export interface WhoHeroCard extends WhoCardBase {
   truth: { answer: number; guesses: Record<string, number> } | null;
 }
 
-export type WhoCard = WhoVoteCard | WhoHeroCard;
+
+/**
+ * "The funniest of all": first everybody writes a joke (`entry`), then the battles, one by one
+ * (`battle`). `text` is your own task, then the task of the battle.
+ */
+export interface WhoQuipCard extends WhoCardBase {
+  type: 'quip';
+  /** While they write; null for whoever doesn't, and later. */
+  entry: WhoTextEntry | null;
+  /** null: they still write, or (on the reveal) nobody has written anything. */
+  battle: {
+    number: number;
+    total: number;
+    jokes: string[];
+    /** Which of them is yours. */
+    own: number | null;
+    /** Are you one of those who vote? */
+    canVote: boolean;
+    /** Votes for each joke: on the reveal, and before it for the authors who only watch. */
+    counts: number[] | null;
+    /** On the reveal. `votes`: voter id -> the number of the joke; null on a trip with anonymous votes. */
+    outcome: {
+      authors: string[];
+      /** The same as another one here: no points. */
+      same: boolean[];
+      /** false: there was nothing to choose from, and nobody voted. */
+      voted: boolean;
+      /** Which joke has got every vote. */
+      knockout: number | null;
+      votes: Record<string, number> | null;
+    } | null;
+  } | null;
+  /** Your vote: the number of the joke. */
+  mine: number | null;
+}
+
+export type WhoCard = WhoVoteCard | WhoHeroCard | WhoQuipCard;
 
 /** What you are writing on a card, for your phone only: it is there again after a reload. */
 export interface WhoTextEntry {
@@ -181,7 +217,7 @@ export interface WhoTrip {
 /** One for each player at the end; only "company" may be given to several. */
 export const WHO_TITLES = [
   'telepath', 'ownOpinion', 'star', 'greyCardinal', 'openBook', 'darkHorse', 'allIn', 'lightning',
-  'philosopher', 'comeback', 'steady', 'secondThought', 'selfCritic', 'thrifty', 'company',
+  'philosopher', 'comeback', 'steady', 'secondThought', 'selfCritic', 'thrifty', 'soul', 'knockout', 'company',
 ] as const;
 export type WhoTitle = (typeof WHO_TITLES)[number];
 

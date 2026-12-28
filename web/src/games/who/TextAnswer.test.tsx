@@ -11,7 +11,7 @@ afterEach(() => vi.unstubAllGlobals());
 const step: WhoStep = { id: '1-2', kind: 'choice', endsAt: 60_000, durationMs: 60_000, nextForAllAt: null };
 const show = (entry: Partial<WhoTextEntry>, labels?: string[]) =>
   renderToStaticMarkup(
-    <TextAnswer entry={{ texts: [''], ready: false, maxLength: 60, ...entry }} step={step} busy={false} labels={labels} onSend={() => Promise.resolve(false)} />,
+    <TextAnswer entry={{ texts: [''], ready: false, maxLength: 60, ...entry }} step={step} busy={false} connected labels={labels} onSend={() => Promise.resolve(false)} />,
   );
 const text = ru.writing;
 
