@@ -69,6 +69,7 @@ export const uk: Texts = {
   },
 
   lobby: {
+    game: 'У що граємо',
     companyCode: 'Код компанії — він не змінюється',
     code: 'Код кімнати',
     qr: (code) => `QR-код для входу до кімнати ${code}`,
@@ -304,6 +305,14 @@ export const uk: Texts = {
       NOT_IN_ROOM,
       NOT_PINNED: 'Компанії вже немає',
       NOT_OWNER: 'Видалити компанію може лише її власник',
+      NO_RESPONSE,
+    },
+    setGame: {
+      NOT_IN_ROOM,
+      NOT_HOST: 'Гру змінює лише хост',
+      GAME_IN_PROGRESS: 'Партія вже триває — гру можна змінити після неї',
+      UNKNOWN_GAME: 'Такої гри на сервері немає — онови сторінку',
+      NOT_IN_THIS_GAME: 'Кімната компанії поки грає лише в одну гру',
       NO_RESPONSE,
     },
     settings: {

@@ -2,18 +2,22 @@ import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { gameRoomPath } from '@party/shared';
 import { CompanyPanel } from './CompanyPanel';
+import { GamePicker } from './GamePicker';
 import type { AnyGameScreens, AnyRoom, SiteGame } from './game';
-import type { DeleteCompanyOutcome, MoveOutcome, PinOutcome, SettingsOutcome } from './outcomes';
+import type { DeleteCompanyOutcome, MoveOutcome, PinOutcome, SetGameOutcome, SettingsOutcome } from './outcomes';
 import { useT } from '../i18n';
 import { StatsLink } from './StatsLink';
 
 interface Props {
+  /** Every game of the site: the host chooses one of them. */
+  games: readonly SiteGame[];
   game: SiteGame;
   screens: AnyGameScreens;
   room: AnyRoom;
   playerId: string;
   /** The game's built-in content, for its settings. */
   catalog: unknown;
+  onSetGame: (gameId: string) => Promise<SetGameOutcome>;
   onUpdateSettings: (patch: object) => Promise<SettingsOutcome>;
   onAddPack: (packId: string, ownerToken: string) => Promise<SettingsOutcome>;
   onPin: (name: string) => Promise<PinOutcome>;
@@ -26,11 +30,13 @@ type ShareStatus = 'idle' | 'copied' | 'failed';
 
 /** The lobby of any game: the invite, the players, the company. The settings in the middle are the game's. */
 export function LobbyScreen({
+  games,
   game,
   screens,
   room,
   playerId,
   catalog,
+  onSetGame,
   onUpdateSettings,
   onAddPack,
   onPin,
@@ -63,6 +69,11 @@ export function LobbyScreen({
     // On success the room switches to the game screen by itself ('room:state').
     if (!result.ok) setStartError(screens.errorText(t, result.error));
     setStarting(false);
+  }
+
+  function setGame(gameId: string) {
+    setStartError(''); // why the other game could not start
+    return onSetGame(gameId);
   }
 
   async function share() {
@@ -128,6 +139,9 @@ export function LobbyScreen({
           </li>
         ))}
       </ul>
+
+      {/* A company's room keeps its game: the server remembers the settings of one game only. */}
+      <GamePicker games={games} current={game} canChoose={isHost && !room.company} onChoose={setGame} />
 
       <screens.LobbySettings
         room={room}
