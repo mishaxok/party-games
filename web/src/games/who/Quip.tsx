@@ -1,5 +1,5 @@
 import type { WhoQuipCard, WhoStep } from '@party/shared';
-import { act, useMoves } from './actions';
+import { CardStep } from './CardStep';
 import { TextAnswer } from './TextAnswer';
 import { useWhoTexts } from './texts';
 
@@ -12,37 +12,22 @@ interface Props {
 
 /** Under the task: first everybody writes, then the votes for the jokes of each battle. */
 export function QuipStep({ card, step, connected, line }: Props) {
-  const { game, quip: text } = useWhoTexts();
-  const { busy, error, run } = useMoves();
+  const { quip: text } = useWhoTexts();
   const { entry, battle } = card;
-
-  async function send(answer: string[] | number): Promise<boolean> {
-    let taken = false;
-    await run(async () => {
-      const outcome = await act({ type: 'answer', step: step.id, answer });
-      taken = outcome.ok;
-      return outcome;
-    });
-    return taken;
-  }
-
   return (
-    <>
-      {entry && (
+    <CardStep card={card} step={step} hint={line ?? (battle && card.mine !== null ? text.voted : '')}>
+      {(send, busy) => (
         <>
-          <p className="muted hint">{entry.texts.length === 3 ? text.writeThree : text.write}</p>
-          <TextAnswer entry={entry} labels={card.ownTasks ?? undefined} step={step} busy={busy} connected={connected} onSend={send} />
+          {entry && (
+            <>
+              <p className="muted hint">{entry.texts.length === 3 ? text.writeThree : text.write}</p>
+              <TextAnswer entry={entry} labels={card.ownTasks ?? undefined} step={step} busy={busy} connected={connected} onSend={send} />
+            </>
+          )}
+          {battle && <Jokes card={card} battle={battle} busy={busy} onVote={(i) => void send(i)} />}
         </>
       )}
-      {battle && <Jokes card={card} battle={battle} busy={busy} onVote={(i) => void send(i)} />}
-      <div className="action-bar trip-bottom">
-        <p className="round-label" role="status">
-          {game.answered(card.answered.count, card.answered.total)}
-        </p>
-        <p className="muted hint">{line ?? (battle && card.mine !== null ? text.voted : '')}</p>
-        {error && <p className="error">{error}</p>}
-      </div>
-    </>
+    </CardStep>
   );
 }
 

@@ -13,6 +13,10 @@ export const POINTS = {
   quip: 1500,
   /** …and this if there were enough of them. */
   knockout: 250,
+  /** "Truth or nonsense": for the truth. */
+  truth: 1000,
+  /** …and for a lie, if everybody who could has believed it. */
+  lie: 1500,
 } as const;
 
 /** The last stop counts double: this version has no final to end with. */

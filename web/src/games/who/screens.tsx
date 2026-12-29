@@ -28,7 +28,10 @@ export const whoScreens: GameScreens<WhoRoomView, WhoCatalogInfo> = {
   errorText: (t, code) => whoError(t, getWhoTexts(), code),
   Playing: TripScreen,
   Results: ResultsScreen,
-  isWriting: ({ game }) => game.trip?.card?.type === 'quip' && game.trip.card.entry !== null,
+  isWriting({ game }) {
+    const card = game.trip?.card;
+    return (card?.type === 'quip' || card?.type === 'truthWorld') && card.entry !== null;
+  },
   rules: (_t, room) => ({ cards: room?.game.settings.program === 'jokes' ? getWhoTexts().jokes.rules : getWhoTexts().rules }),
   cue: (before, now) => tripCue(before && publicTrip(before), now && publicTrip(now)),
 };

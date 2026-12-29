@@ -398,3 +398,53 @@ test('an evening of jokes: chosen in the lobby, two rounds, a final of three ans
   await expect(guest!.page.locator('.player-title')).toHaveCount(3);
   await expect(host!.page.getByRole('button', { name: 'Новый вечер шуток' })).toBeVisible();
 });
+
+test('a strange fact: everybody lies, then looks for the truth', async ({ browser }) => {
+  const phones = await gather(browser, NAMES.slice(0, 3));
+  const [host, guest, third] = phones;
+  const facts = host!.page.getByRole('radiogroup', { name: 'Правда или бред' });
+  await expect(facts).toBeVisible();
+  // A short trip has no place for them.
+  await host!.page.getByRole('radio', { name: 'Короткая' }).click();
+  await expect(facts).toHaveCount(0);
+  await host!.page.getByRole('radio', { name: 'Обычная' }).click();
+  await host!.page.getByRole('radiogroup', { name: 'Битвы шуток' }).getByRole('radio', { name: 'Нет' }).click();
+  await start(host!.page).click();
+
+  // Three players: it ends the third stop.
+  for (let stop = 1; stop <= 3; stop++) {
+    await expect(host!.page.getByText(`Остановка ${stop} из 4`)).toBeVisible();
+    await next(host!.page).click();
+    for (let card = 1; card <= 5; card++) {
+      await onAll(phones, async (page) => {
+        await expect(page.getByText(`Вопрос ${card} из`)).toBeVisible();
+        await choice(page).first().click();
+      });
+      await next(host!.page).click();
+    }
+    if (stop < 3) await next(host!.page).click();
+  }
+
+  const lie = (page: Page) => page.getByLabel(/^Твоя ложь/);
+  const ready = (page: Page) => page.getByRole('button', { name: 'Готово' }).click();
+  await expect(host!.page.getByText('Факт настоящий', { exact: false })).toBeVisible();
+  for (const [i, { page }] of phones.entries()) {
+    await lie(page).fill(`Выдумка ${'абв'[i]!.repeat(6)}.`);
+    await ready(page);
+  }
+
+  const options = ['аааааа', 'бббббб', 'вввввв'].map((end) => `выдумка ${end}`);
+  await expect(choice(guest!.page)).toHaveCount(5);
+  await expect(choice(guest!.page).filter({ hasText: options[1] })).toBeDisabled();
+  // Two believe the guest; the guest takes the first there is.
+  for (const { page } of [host!, third!]) await choice(page).filter({ hasText: options[1] }).click();
+  await choice(guest!.page).and(guest!.page.locator(':enabled')).first().click();
+  await onAll(phones, async (page) => {
+    await expect(page.locator('.reveal li').last()).toContainText('✅ Правда');
+    await expect(page.locator('.reveal li', { hasText: options[1] })).toContainText('Аня');
+    await expect(page.locator('.reveal li', { hasText: options[1] })).toContainText('Миша');
+  });
+  await expect(guest!.page.getByText(/^Твои очки: \+/)).toBeVisible();
+  await next(host!.page).click();
+  await expect(guest!.page.getByText('Остановка позади')).toBeVisible();
+});

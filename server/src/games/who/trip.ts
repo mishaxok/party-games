@@ -16,7 +16,7 @@ import { onlyHere } from './avatars.js';
 import { CARD_MODULES } from './cards/index.js';
 import type { WhoContent } from './content.js';
 import { endHappenings, jokerHappenings, lineFor, tableHappenings, type Happening } from './narrator.js';
-import { allowedStops, anotherCard, buildPlan, cardById, dealQuips, dealRound, jokesPlan, nextHero, type TripCard } from './plan.js';
+import { allowedStops, anotherCard, buildPlan, cardById, dealFact, dealQuips, dealRound, jokesPlan, nextHero, type TripCard } from './plan.js';
 import { add, JOKER, JOKERS, LAST_STOP, multiply, ranking, type Points } from './scoring.js';
 import { adultsOf } from './settings.js';
 import { tripOf, type CurrentCard, type PlannedStop, type Trip, type WhoSlot } from './state.js';
@@ -33,7 +33,7 @@ export const WAITING_LINE_MS = 10_000;
 const CLOCK_SLACK_MS = 500;
 
 type Result = SlotResult<WhoSlot, WhoErrorCode>;
-type Content = Pick<WhoContent, 'stops' | 'lines' | 'triples' | 'notForJokes'>;
+type Content = Pick<WhoContent, 'stops' | 'lines' | 'triples' | 'facts' | 'notForJokes'>;
 
 const refuse = (error: WhoErrorCode): Result => ({ ok: false, error });
 const withTrip = (slot: WhoSlot, trip: Trip): WhoSlot => ({ ...slot, state: { phase: 'playing', trip } });
@@ -146,7 +146,9 @@ function openCard(slot: WhoSlot, trip: Trip, index: number, ctx: GameContext, co
   if (trip.program === 'jokes') {
     return showCard(slot, opened, dealRound(content, slot.settings.level, { round: stop, ...known }, ctx.players, ctx.random), ctx);
   }
-  const planned = cardById(content, trip.plan[stop]!.cards[index]!.id);
+  const { type, id } = trip.plan[stop]!.cards[index]!;
+  if (type === 'truthWorld') return showCard(slot, opened, dealFact(content, id, ctx.players.length, ctx.random), ctx);
+  const planned = cardById(content, id);
   const card = planned.type === 'quip' ? dealQuips(content, slot.settings, {
     stopId: trip.plan[stop]!.id,
     first: planned.id,

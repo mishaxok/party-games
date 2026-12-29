@@ -6,6 +6,7 @@ import { CARD_MODULES } from './cards/index.js';
 import type { WhoContent } from './content.js';
 import { allowedStops } from './plan.js';
 import { lobbyLine } from './narrator.js';
+import type { Points } from './scoring.js';
 import { adultsOf } from './settings.js';
 import { tripOf, type CurrentCard, type Finished, type Trip, type WhoSlot } from './state.js';
 import { jokersLeft, nextForAllAt, swapUntil, tableOf, timesOf, WAIT_PLAYERS_MS } from './trip.js';
@@ -57,8 +58,12 @@ function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: str
         if (!battle?.outcome || !trip.anonymous) return view;
         return { ...view, battle: { ...battle, outcome: { ...battle.outcome, votes: null } } };
       }
+      case 'truthWorld':
+        return view.outcome && trip.anonymous ? { ...view, outcome: { ...view.outcome, choices: null } } : view;
     }
   };
+  // Here the points would tell it too, but only the others' points: how many have believed is on the screens.
+  const pointsOf = (points: Points) => (trip.anonymous && own.type === 'truthWorld' ? { [playerId ?? '']: points[playerId ?? ''] ?? 0 } : { ...points });
   const left = jokersLeft(trip, slot.settings, playerId);
   return {
     ...forEverybody(own),
@@ -70,7 +75,7 @@ function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: str
     answered: { count: waitsFor.filter((id) => module.hasAnswered(data, id)).length, total: waitsFor.length },
     cancelled,
     joker: left === null || playerId === null ? null : { left, mine: current.jokers.includes(playerId) },
-    points: revealed && !hidden && current.points ? { ...current.points } : null,
+    points: revealed && !hidden && current.points ? pointsOf(current.points) : null,
     jokers: revealed && !hidden && current.points ? [...current.jokers] : null,
   };
 }

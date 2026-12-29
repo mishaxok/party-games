@@ -919,6 +919,15 @@ button.quiet.leave {
   animation: appear 0.3s 1s backwards;
 }
 
+/* The options of a strange fact: each has its moment, the truth comes last. */
+.by-turn {
+  animation: appear 0.4s backwards;
+}
+
+.ignored {
+  overflow-wrap: anywhere;
+}
+
 .players li.hero-answer {
   animation: light-up 0.4s 1s backwards;
 }
@@ -954,6 +963,7 @@ button.quiet.leave {
   .pop,
   .later,
   .joke-line,
+  .by-turn,
   .players li.hero-answer {
     animation: none;
   }

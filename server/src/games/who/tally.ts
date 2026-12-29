@@ -19,6 +19,9 @@ export interface CardFacts {
   /** Written by this player: answers and the letters in them. */
   texts?: number;
   letters?: number;
+  /** How many have believed this player's lies, and how many truths the player has found. */
+  fooled?: number;
+  truths?: number;
 }
 
 export interface Tally extends Required<CardFacts> {
@@ -44,7 +47,7 @@ export type Tallies = Readonly<Record<string, Tally>>;
 export type Places = Readonly<Record<string, readonly number[]>>;
 
 export const NO_TALLY: Tally = {
-  others: 0, agreed: 0, named: 0, self: 0, guesses: 0, guessed: 0, laughs: 0, knockouts: 0, texts: 0, letters: 0, jokerPoints: 0, answers: 0, thinkingMs: 0, changes: 0,
+  others: 0, agreed: 0, named: 0, self: 0, guesses: 0, guessed: 0, laughs: 0, knockouts: 0, texts: 0, letters: 0, fooled: 0, truths: 0, jokerPoints: 0, answers: 0, thinkingMs: 0, changes: 0,
 };
 
 export function addFacts(tallies: Tallies, facts: Readonly<Record<string, Partial<Tally>>>): Tallies {

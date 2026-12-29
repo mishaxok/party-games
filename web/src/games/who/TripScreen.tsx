@@ -10,6 +10,7 @@ import { Narrator } from './Narrator';
 import { PointsTable } from './PointsTable';
 import { CardReveal } from './Reveal';
 import { QuipStep } from './Quip';
+import { revealSeconds, TruthStep } from './Truth';
 import { StepTimer } from './StepTimer';
 import { useWhoTexts } from './texts';
 import { useNow } from './useNow';
@@ -60,7 +61,7 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
     </p>
   );
 
-  if (card?.type === 'quip' && step.kind === 'choice') {
+  if ((card?.type === 'quip' || card?.type === 'truthWorld') && step.kind === 'choice') {
     return (
       <>
         <div className="trip-top">
@@ -68,11 +69,15 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
           <Question card={card} step={step} now={now} />
         </div>
         {few}
-        <QuipStep card={card} step={step} connected={connected} line={line} />
+        {card.type === 'quip' ? (
+          <QuipStep card={card} step={step} connected={connected} line={line} />
+        ) : (
+          <TruthStep card={card} step={step} connected={connected} line={line} />
+        )}
       </>
     );
   }
-  if (card && card.type !== 'quip' && step.kind === 'choice') {
+  if (card && card.type !== 'quip' && card.type !== 'truthWorld' && step.kind === 'choice') {
     return <Choosing card={card} step={step} names={names} playerId={playerId} now={now} place={place} few={few} line={line} />;
   }
   return (
@@ -99,7 +104,7 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
         <>
           <Question card={card} step={step} now={now} />
           <CardReveal card={card} names={names} playerId={playerId} />
-          <Narrator line={line} later />
+          <Narrator line={line} after={card.type === 'truthWorld' && card.outcome ? revealSeconds(card.outcome) : 1} />
         </>
       )}
       <NextButton step={step} isHost={isHost} now={now} />
