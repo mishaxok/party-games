@@ -813,3 +813,88 @@ test('a full trip as it comes: whose fact, jokes, the final, the results', async
   await expect(guest!.page.getByText('Позади 2 остановки и 11 вопросов')).toBeVisible();
   await expect(guest!.page.locator('.player-title')).toHaveCount(4);
 });
+
+test('"in sync" for two: the lobby, a reload while writing, "the same thing", the percentage', async ({ browser }) => {
+  const phones = await gather(browser, NAMES.slice(0, 2));
+  const [host, guest] = phones;
+  await expect(host!.page.getByText('Вас двое: подойдут «Синхрон» и «Враньё про мир»')).toBeVisible();
+  await host!.page.getByRole('radio', { name: 'Синхрон' }).click();
+  await expect(guest!.page.getByText('Программа: Синхрон')).toBeVisible();
+  await expect(host!.page.getByRole('radiogroup', { name: 'Длина' })).toHaveCount(0);
+  await expect(host!.page.getByRole('checkbox', { name: 'Любовь' })).toBeVisible();
+
+  // A third one is too many.
+  const third = await openPhone(browser, 'Олег');
+  await third.page.goto(host!.page.url());
+  await typeName(third.page, third.name);
+  await third.page.getByRole('button', { name: 'Войти в комнату' }).click();
+  await expect(host!.page.getByText('«Синхрон» — только для двоих')).toBeVisible();
+  await expect(start(host!.page)).toBeDisabled();
+  await third.page.getByRole('button', { name: 'Выйти из комнаты' }).click();
+  await start(host!.page).click();
+
+  const field = (page: Page) => page.getByLabel('Твой ответ');
+  const write = async (page: Page, text: string) => {
+    await field(page).fill(text);
+    await page.getByRole('button', { name: 'Готово' }).click();
+  };
+  for (let stop = 1; stop <= 3; stop++) {
+    await onAll(phones, (page) => expect(page.getByText(`Остановка ${stop} из 3`)).toBeVisible());
+    await next(host!.page).click();
+    for (let card = 1; card <= 5; card++) {
+      await onAll(phones, (page) => expect(page.getByText(`Вопрос ${card} из 7`)).toBeVisible());
+      await expect(host!.page.getByRole('button', { name: /Джокер/ })).toHaveCount(0);
+      // The first vote of the trip is the only miss of the questions.
+      const isMiss = stop === 1 && card === 1;
+      await choice(host!.page).first().click();
+      await (isMiss ? choice(guest!.page).last() : choice(guest!.page).first()).click();
+      await onAll(phones, (page) => expect(page.getByText(isMiss ? 'Не совпало' : 'Совпало!')).toBeVisible());
+      await expect(host!.page.getByText('Твои очки')).toHaveCount(0);
+      await next(host!.page).click();
+    }
+
+    // The same words.
+    await onAll(phones, (page) => expect(page.getByText('Вопрос 6 из 7')).toBeVisible());
+    if (stop === 1) {
+      await field(guest!.page).fill('Палатка');
+      await guest!.page.waitForTimeout(1200); // the draft leaves within a second
+      await guest!.page.reload();
+      await expect(field(guest!.page)).toHaveValue('Палатка');
+    }
+    await write(guest!.page, 'Палатка');
+    await expect(host!.page.getByText('Ответили: 1 из 2')).toBeVisible();
+    await expect(host!.page.getByText('Палатка')).toHaveCount(0);
+    await write(host!.page, 'палатку');
+    await onAll(phones, (page) => expect(page.getByText('Совпало!')).toBeVisible());
+    await expect(host!.page.getByRole('button', { name: 'Это одно и то же' })).toHaveCount(0);
+    await next(host!.page).click();
+
+    // Other words: on the first stop both agree, then only one does.
+    await onAll(phones, (page) => expect(page.getByText('Вопрос 7 из 7')).toBeVisible());
+    await write(host!.page, 'авто');
+    await write(guest!.page, 'машина');
+    await onAll(phones, (page) => expect(page.getByText('Не совпало')).toBeVisible());
+    const same = (page: Page) => page.getByRole('button', { name: 'Это одно и то же' });
+    await same(host!.page).click();
+    await expect(host!.page.getByText('Ждём второго')).toBeVisible();
+    await expect(guest!.page.getByText('Миша считает, что это одно и то же')).toBeVisible();
+    if (stop === 1) {
+      await same(guest!.page).click();
+      await onAll(phones, (page) => expect(page.getByText('Совпало!')).toBeVisible());
+    }
+    await next(host!.page).click();
+    await onAll(phones, (page) => expect(page.getByText('Совпало 6 из 7')).toBeVisible());
+    await expect(host!.page.getByRole('list', { name: 'Таблица' })).toHaveCount(0);
+    await next(host!.page).click();
+  }
+
+  await onAll(phones, async (page) => {
+    await expect(page.getByRole('heading', { name: 'Итоги «Синхрона»' })).toBeVisible();
+    await expect(page.getByText('86%')).toBeVisible();
+    await expect(page.getByText('Почти телепаты')).toBeVisible();
+    await expect(page.getByText('Совпало 18 из 21')).toBeVisible();
+    await expect(page.locator('.player-title')).toHaveCount(0);
+  });
+  await host!.page.getByRole('button', { name: 'Ещё один «Синхрон»' }).click();
+  await onAll(phones, (page) => expect(page.getByText('Остановка 1 из 3')).toBeVisible());
+});

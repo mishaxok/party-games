@@ -1,5 +1,5 @@
 // Which stops and cards a trip is made of, and whose turn it is to be the hero. Pure: chance comes in `random`.
-import { ADULT_LEVEL, chosenSpecialCards, EVENING_ROUNDS, WHO_STOPS, type WhoLength, type WhoLevel, type WhoSettings } from '@party/shared';
+import { ADULT_LEVEL, chosenSpecialCards, EVENING_ROUNDS, stopsNeeded, WHO_STOPS, type WhoLength, type WhoLevel, type WhoSettings } from '@party/shared';
 import { shuffle } from '../../random.js';
 import type { AboutUsCard } from './cards/aboutUs.js';
 import type { Stop, StopCard, WhoContent, WorldFact } from './content.js';
@@ -8,6 +8,7 @@ import type { QuipCard } from './cards/quip.js';
 import type { FinalCard } from './cards/twoTruths.js';
 import type { HeroTruthCard } from './cards/truthHero.js';
 import type { DealtFact, FactCard } from './cards/truthWorld.js';
+import type { SyncCard } from './cards/sync.js';
 import type { WhoseCard } from './cards/whose.js';
 import { optionsAtMost } from './bluffs.js';
 import type { PlannedStop, WhoMemory } from './state.js';
@@ -15,16 +16,18 @@ import type { PlannedStop, WhoMemory } from './state.js';
 type Random = () => number;
 
 /** The cards this version can play. */
-export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose';
+export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync';
 /** As it is in the content, at the stops. */
 export type PlannedCard = Extract<StopCard, { type: TripCardType }>;
 /** As it is played: the jokes come several at once, each with its authors; the facts belong to no stop. */
-export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' | 'whose' }> | QuipCard | HeroTruthCard | FactCard | FinalCard | AboutUsCard | WhoseCard;
+export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' | 'whose' }> | QuipCard | HeroTruthCard | FactCard | FinalCard | AboutUsCard | WhoseCard | SyncCard;
 
 /** Before the special card. HEROES_PER_STOP in shared counts the heroes of this list. */
 const CARDS_OF_A_STOP: readonly TripCardType[] = ['vote', 'vote', 'hero', 'hero'];
 /** …and if the stop has none. */
 const CARDS_OF_A_PLAIN_STOP: readonly TripCardType[] = ['vote', 'vote', 'vote', 'hero', 'hero'];
+/** "In sync", after the cards of a plain stop, where each of the two is the hero once. */
+const TOPICS_OF_A_SYNC_STOP = 2;
 const PLAYABLE: readonly string[] = ['vote', 'hero', 'quip', 'truthHero', 'whose'] satisfies TripCardType[];
 
 /** An evening of lies: its rounds and its final. */
@@ -35,7 +38,7 @@ const TOPICS_TO_CHOOSE = 4;
 const FRIENDS_SHARE = 0.7;
 
 /** The stops 18+ is chosen for: this many of them, if the themes allow. */
-const ADULT_STOPS = { short: 1, normal: 2, long: 2 } as const;
+const adultStops = (stops: number): number => (stops <= WHO_STOPS.short ? 1 : 2);
 
 export function allowedStops({ stops }: Pick<WhoContent, 'stops'>, { level, themes }: Pick<WhoSettings, 'level' | 'themes'>): Stop[] {
   return stops.filter((stop) => stop.level <= level && themes.includes(stop.theme));
@@ -81,12 +84,14 @@ function pickOldest<Card extends Pickable>(cards: readonly Card[], seen: readonl
 }
 
 /** Random stops, those the room has not been to first, then the ones it was at the longest time ago. */
-function chooseStops(stops: readonly Stop[], { length, level }: WhoSettings, seen: readonly string[], random: Random): Stop[] {
+function chooseStops(stops: readonly Stop[], settings: WhoSettings, seen: readonly string[], random: Random): Stop[] {
+  const { level } = settings;
+  const count = stopsNeeded(settings);
   const inOrder = shuffle(stops, random).sort((a, b) => seen.indexOf(a.id) - seen.indexOf(b.id));
   const adult = inOrder.filter((stop) => stop.level === ADULT_LEVEL);
-  const first = level === ADULT_LEVEL ? adult.slice(0, ADULT_STOPS[length]) : [];
+  const first = level === ADULT_LEVEL ? adult.slice(0, adultStops(count)) : [];
   const others = inOrder.filter((stop) => stop.level !== ADULT_LEVEL);
-  const chosen = [...first, ...others, ...adult.slice(first.length)].slice(0, WHO_STOPS[length]);
+  const chosen = [...first, ...others, ...adult.slice(first.length)].slice(0, count);
   return shuffle(chosen, random);
 }
 
@@ -117,6 +122,31 @@ export function buildPlan(
     });
     return { id: stop.id, cards };
   });
+}
+
+/** A trip for two: the same questions, no special cards, and topics for telepathy, which belong to no stop. */
+export function syncPlan(content: Pick<WhoContent, 'stops' | 'sync'>, settings: WhoSettings, seen: Pick<WhoMemory, 'seenCards' | 'seenStops'>, random: Random): PlannedStop[] {
+  const used = new Set<string>();
+  const topics = content.sync.filter(({ level }) => level <= settings.level);
+  const pick = (type: TripCardType, cards: readonly Pickable[]) => {
+    const left = cards.filter(({ id }) => !used.has(id));
+    const card = pickFresh(left, seen.seenCards, settings.level, random) ?? pickOldest(left, seen.seenCards);
+    if (!card) throw new Error(`Too few "${type}" cards`);
+    used.add(card.id);
+    return { type, id: card.id };
+  };
+  return chooseStops(allowedStops(content, settings), settings, seen.seenStops, random).map((stop) => ({
+    id: stop.id,
+    cards: [
+      ...CARDS_OF_A_PLAIN_STOP.map((type) => pick(type, cardsOf([stop], type, settings.level, used))),
+      ...Array.from({ length: TOPICS_OF_A_SYNC_STOP }, () => pick('sync', topics)),
+    ],
+  }));
+}
+
+export function syncCard({ sync }: Pick<WhoContent, 'sync'>, id: string): SyncCard {
+  const { text } = sync.find((topic) => topic.id === id)!;
+  return { type: 'sync', id, text };
 }
 
 /** After the last stop. It is a stop of its own, so that nothing else has to know how a trip ends. */

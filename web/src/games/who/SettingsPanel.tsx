@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import {
   chosenSpecialCards,
+  minPlayersOf,
   HEROES_PER_STOP,
   MIN_ANONYMOUS_PLAYERS,
   specialCards,
+  stopsNeeded,
   WHO_LENGTHS,
   WHO_LEVELS,
   WHO_PACES,
   WHO_PROGRAMS,
-  WHO_STOPS,
   type WhoCatalogInfo,
   type WhoRoomView,
   type WhoSettings,
@@ -61,13 +62,17 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
   const { settings, stopsAvailable, adults } = room.game;
 
   const isTrip = settings.program === 'trip';
+  const isSync = settings.program === 'sync';
   const jokes = settings.jokes ? 'on' : 'off';
   const facts = settings.facts ? 'on' : 'off';
   // Its facts are for any table.
   const hasLevel = settings.program !== 'lies';
   const special = specialCards(settings.length, room.players.length);
   const hasFacts = isTrip && special.includes('truthWorld');
-  const stops = WHO_STOPS[settings.length];
+  const stops = stopsNeeded(settings);
+  const hasStops = stops > 0;
+  // Two are too few for the chosen programme: what is there for them?
+  const forTwo = room.players.length === 2 && minPlayersOf(settings.program) > 2;
   const whose = settings.whose ? 'on' : 'off';
   const hasWhose = isTrip && special.includes('whose');
   const heroTruth = settings.heroTruth ? 'on' : 'off';
@@ -89,7 +94,7 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
 
   const votes = settings.anonymous ? 'anonymous' : 'open';
   // With three players the points tell who voted how anyway.
-  const canBeAnonymous = room.players.length >= MIN_ANONYMOUS_PLAYERS;
+  const canBeAnonymous = !isSync && room.players.length >= MIN_ANONYMOUS_PLAYERS;
 
   const language = lang !== 'ru' && <p className="muted hint-left">{texts.questionsLanguage}</p>;
   const adultPanel = adults && <AdultPanel key={settings.level} adults={adults} />;
@@ -150,7 +155,7 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
               <span className="muted hint-left">{text.votesHint[votes]}</span>
             </p>
           )}
-          {isTrip && (
+          {hasStops && (
             <p>
               {text.themes}: <b>{chosenThemes.map((theme) => text.themeNames[theme.id]).join(', ') || '—'}</b>
             </p>
@@ -176,6 +181,7 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
           onChoose={(program) => void update({ program })}
           hint={text.programHint[settings.program]}
         />
+        {forTwo && <p className="muted hint-left">{text.forTwo}</p>}
         {isTrip && (
           <Choice
             label={text.length}
@@ -265,7 +271,7 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
             hint={text.finalHint[final]}
           />
         )}
-        {isTrip && (
+        {hasStops && (
           <div className="setting">
             <span>
               {text.themes} <span className="muted">· {text.stops(stopsAvailable)}</span>

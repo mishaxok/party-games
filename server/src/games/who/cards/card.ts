@@ -1,6 +1,6 @@
 // What a card is for the trip. Time, "Next", other questions and the queue of heroes are the trip's
 // (trip.ts): a card knows only what is asked, what may be answered and what is shown.
-import type { WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
+import type { WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
 import type { Happening } from '../narrator.js';
 import type { Points } from '../scoring.js';
 import type { CardFacts } from '../tally.js';
@@ -13,13 +13,14 @@ export type CardView =
   | Omit<WhoHeroTruthCard, keyof CommonView>
   | Omit<WhoFinalCard, keyof CommonView>
   | Omit<WhoWhoseCard, keyof CommonView>
+  | Omit<WhoSyncCard, keyof CommonView>
   /** Their texts are not the card's: they come later, or are not the same for everybody. */
   | (Omit<WhoHeroTruthCard, keyof CommonView> & Pick<WhoHeroTruthCard, 'text'>)
   | (Omit<WhoTruthCard, keyof CommonView> & Pick<WhoTruthCard, 'text'>)
   | (Omit<WhoQuipCard, keyof CommonView> & Pick<WhoQuipCard, 'text'>);
 type CommonView = Pick<
   WhoVoteCard,
-  'number' | 'total' | 'text' | 'swapped' | 'swapUntil' | 'answered' | 'cancelled' | 'joker' | 'points' | 'jokers'
+  'number' | 'total' | 'text' | 'swapped' | 'swapUntil' | 'answered' | 'cancelled' | 'joker' | 'points' | 'jokers' | 'isMatch'
 >;
 
 export interface CardModule<Card extends TripCard, Data> {
@@ -61,6 +62,10 @@ export interface CardModule<Card extends TripCard, Data> {
   facts(data: Data): Readonly<Record<string, CardFacts>>;
   /** What the narrator may speak of, the rarest first; `anonymous`: nobody may be told who voted how. */
   happenings(data: Data, nameOf: (id: string) => string, anonymous: boolean): readonly Happening[];
+  /** Cards of "in sync": have the two given the same answer? Asked when the answers are over. */
+  matched?(data: Data): boolean;
+  /** On the reveal: this player says that the two answers mean the same. null: there is nothing to say it about. */
+  sayIsSame?(data: Data, playerId: string): Data | null;
   /** `revealed`: false while they answer, then nothing of the others' answers may be in it. */
   view(card: Card, data: Data, playerId: string | null, revealed: boolean): CardView;
 }

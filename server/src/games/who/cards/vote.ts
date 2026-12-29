@@ -66,6 +66,10 @@ export const vote: CardModule<VoteCard, VoteData> = {
       }),
     );
   },
+  matched({ votes }) {
+    const named = Object.values(votes);
+    return named.length > 1 && new Set(named).size === 1;
+  },
   happenings: ({ votes }, nameOf, anonymous) => voteHappenings(votes, nameOf, anonymous),
   view: (_card, { candidates, votes }, playerId, revealed) => ({
     type: 'vote',

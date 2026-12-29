@@ -258,7 +258,11 @@
   `final`) и во «Вранье про нас»; `isFinal` (`trip.ts`), на сайт — `stop.isFinal`. Очередь (`fromLast`: от последнего места к первому) и порядок утверждений решает
   `dealFinal`. Очки — `FINAL` в `scoring.ts`, зависят от длины. Без финала последняя остановка даёт ×2 без джокеров (`LAST_STOP`).
 - Джокеры и «Другой вопрос» карточка запрещает по отдельности: `withoutJokers` и `maySwap(data, playerId)`.
-- Программы (`settings.program`: `trip`, `jokes`, `lies`, `aboutUs`) различаются планом: `buildPlan`, `jokesPlan`, `liesPlan` или `aboutUsPlan` в `plan.ts`; шаги, очки и титулы общие.
+- «Синхрон» (`sync`) — программа ровно для двоих (`maxPlayersOf`, ошибка `TOO_MANY_PLAYERS`), план — `syncPlan`: 3 остановки (`SYNC_STOPS`), сколько остановок нужно
+  программе — `stopsNeeded` (`shared`). Очков нет: карточка отвечает `matched`, поездка считает `matches` и `stopMatches`, когда раскрытие закрывают (`withMatch` в `trip.ts`),
+  потому что до этого двое ещё могут договориться. На телефон — `card.isMatch`, `trip.matches`, `results.matches`; таблица и титулы пустые.
+- «Телепатия»: `cards/sync.ts`, темы — `sync` в контенте, к остановкам не привязаны. Ход `same` на раскрытии («Это одно и то же») — `sayIsSame`. Экраны — `Sync.tsx`.
+- Программы (`settings.program`: `trip`, `jokes`, `lies`, `aboutUs`, `sync`) различаются планом: `buildPlan`, `jokesPlan`, `liesPlan`, `aboutUsPlan` или `syncPlan` в `plan.ts`; шаги, очки и титулы общие (кроме `sync`).
   «Вечер шуток» — три части по одной карточке `quip`: две шутки, две шутки, один ответ из трёх (`FORMATS` в `cards/quip.ts` — поля и
   время). Задания части раздаёт `dealRound`, пары соседей по кругу — `inCircle` (`battles.ts`). Множитель части — `timesOf` (`trip.ts`),
   на сайт он приходит как `stop.times`. Три ответа хранятся одной шуткой через перевод строки.

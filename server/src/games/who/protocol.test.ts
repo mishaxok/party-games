@@ -39,9 +39,9 @@ describe('the protocol of "Кто из нас?"', () => {
   });
 
   /** Everybody in one room; `settings` are the host's. */
-  async function gather(settings: object = {}) {
+  async function gather(settings: object = {}, names = NAMES) {
     let code: string | undefined;
-    for (const [i, name] of NAMES.entries()) {
+    for (const [i, name] of names.entries()) {
       const phone = connect(url + ROOMS_NAMESPACE, { transports: ['websocket'], forceNew: true });
       phones.push(phone);
       traffic[i] = '';
@@ -57,7 +57,7 @@ describe('the protocol of "Кто из нас?"', () => {
   const send = (i: number, move: object) => phones[i]!.emitWithAck('game:action', move);
   const trip = (i = 0) => states[i]!.game.trip!;
   /** Until every phone has the same step on. */
-  const stepIs = (kind: string) => expect.poll(() => states.map((room) => room.game.trip?.step.kind)).toEqual(NAMES.map(() => kind));
+  const stepIs = (kind: string) => expect.poll(() => states.map((room) => room.game.trip?.step.kind)).toEqual(phones.map(() => kind));
 
   async function onFirstCard(settings: object = {}) {
     await gather({ length: 'short', ...settings });
@@ -134,6 +134,31 @@ describe('the protocol of "Кто из нас?"', () => {
       const shown = content.stops.flatMap((stop) => stop.cards).filter((card) => 'text' in card && !card.text.includes('{') && seen.includes(card.text));
       expect(shown.length).toBeLessThanOrEqual(1);
     }
+  });
+
+  it('telepathy: the other hears that you have written, not what; the logs never', async () => {
+    await gather({ program: 'sync' }, NAMES.slice(0, 2));
+    expect(await phones[0]!.emitWithAck('game:start')).toEqual({ ok: true });
+    await stepIs('intro');
+    while (trip().card?.type !== 'sync') {
+      const { step, card } = trip();
+      if (step.kind !== 'choice') await send(0, { type: 'next', step: step.id });
+      else for (const i of [0, 1]) await send(i, { type: 'answer', step: step.id, answer: card!.type === 'vote' ? ids[0] : 0 });
+      await expect.poll(() => states.every((room) => room.game.trip!.step.id !== step.id && room.game.trip!.step.id === trip().step.id)).toBe(true);
+    }
+    const { id } = trip().step;
+    traffic.fill('');
+    await send(0, { type: 'draft', step: id, texts: ['секретное'] });
+    await send(0, { type: 'answer', step: id, answer: ['секретное слово'] });
+    await expect.poll(() => trip(1).card!.answered.count).toBe(1);
+    expect(traffic[1]).not.toContain('секретное');
+    await send(1, { type: 'answer', step: id, answer: ['другое'] });
+    await stepIs('reveal');
+    expect(trip(1).card).toMatchObject({ isMatch: false, outcome: { answers: { [ids[0]!]: 'секретное слово', [ids[1]!]: 'другое' }, same: [] } });
+    for (const i of [0, 1]) expect(await send(i, { type: 'same', step: id })).toEqual({ ok: false, error: 'STEP_OVER' });
+    for (const i of [0, 1]) expect(await send(i, { type: 'same', step: trip().step.id })).toEqual({ ok: true });
+    await expect.poll(() => trip(1).card!.isMatch).toBe(true);
+    for (const secret of ['секретное', 'другое', ...NAMES.slice(0, 2), ...ids]) expect(logs).not.toContain(secret);
   });
 
   it('jokes: nobody gets one before the battles, or its author before the votes are over; the logs never', async () => {

@@ -40,6 +40,8 @@ function anyAnswer(table: Table, playerId: string, alike: number, random: Random
       return oneOf(card.options!.length, card.own);
     case 'truthHero':
       return card.heroId === playerId ? null : oneOf(card.options!.length, card.own);
+    case 'sync':
+      return null; // not on a trip
     case 'twoTruths':
       return card.turn!.authorId === playerId ? null : oneOf(card.turn!.statements.length);
   }

@@ -15,6 +15,7 @@ export const LINE_EVENTS = [
   'lobby', 'waiting', 'timeout', 'vote_unanimous', 'vote_split', 'vote_self', 'hero_all_right', 'hero_none_right',
   'joker_win', 'joker_lost', 'lie_success', 'lie_failed', 'truth_nobody', 'whose_wrong', 'quip_knockout', 'quip_tie',
   'new_leader', 'last_place', 'final_start', 'game_end',
+  'sync_match', 'sync_miss', 'sync_end',
 ] as const;
 export type LineEvent = (typeof LINE_EVENTS)[number];
 
@@ -137,8 +138,8 @@ const contentSchema = z
     sync: z.array(promptSchema),
     topics: z.record(z.string(), text(MAX_OPTION_LENGTH)),
     facts: z.array(factSchema),
-    /** Lines that would be out of place on an evening: those about the trip, or about lies when everybody jokes. */
-    silentOn: z.strictObject({ jokes: z.array(z.string()), lies: z.array(z.string()), aboutUs: z.array(z.string()) }),
+    /** Lines that would be out of place on an evening: those about the trip, about lies when everybody jokes, or about points when there are none. */
+    silentOn: z.strictObject({ jokes: z.array(z.string()), lies: z.array(z.string()), aboutUs: z.array(z.string()), sync: z.array(z.string()) }),
     lines: z.record(z.enum(LINE_EVENTS), z.array(template(MAX_QUESTION_LENGTH, { name: [0, 1] })).min(1)),
   })
   .superRefine(({ stops, triples, sync, topics, facts, lines, silentOn }, ctx) => {
