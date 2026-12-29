@@ -1,5 +1,6 @@
 // Every kind of card the game can play: a new one is a file here and a line in this list.
 import type { TripCardType } from '../plan.js';
+import { aboutUs } from './aboutUs.js';
 import type { CardModule } from './card.js';
 import { hero } from './hero.js';
 import { quip } from './quip.js';
@@ -11,4 +12,4 @@ import { vote } from './vote.js';
 /** The trip gives a module only its own card and data, so it needn't know their types. */
 type AnyCardModule = CardModule<any, any>;
 
-export const CARD_MODULES: Record<TripCardType, AnyCardModule> = { vote, hero, quip, truthHero, truthWorld, twoTruths };
+export const CARD_MODULES: Record<TripCardType, AnyCardModule> = { vote, hero, quip, truthHero, truthWorld, twoTruths, aboutUs };

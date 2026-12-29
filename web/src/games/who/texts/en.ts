@@ -10,11 +10,12 @@ export const en: WhoTexts = {
 
   settings: {
     program: 'Programme',
-    programs: { trip: 'The trip', jokes: 'Evening of jokes', lies: 'Evening of lies' },
+    programs: { trip: 'The trip', jokes: 'Evening of jokes', lies: 'Lies about the world', aboutUs: 'Lies about us' },
     programHint: {
       trip: 'Stops with questions about each other and battles of jokes.',
       jokes: 'Battles of jokes only: two rounds and a final. 7–15 minutes.',
       lies: 'Strange facts only: lie and find the truth. Two players are enough.',
+      aboutUs: 'The truth about each of you among the others’ lies, and a final. 8–15 minutes.',
     },
     jokes: 'Battles of jokes',
     onOff: { on: 'On', off: 'Off' },
@@ -146,6 +147,23 @@ export const en: WhoTexts = {
       { icon: '🤥', title: 'The lie', text: 'The fact is real, but it has a gap. Fill it with a lie the others will believe.' },
       { icon: '🔎', title: 'The truth', text: 'Find the truth among the lies. Points are for the truth and for everybody you have fooled.' },
       { icon: '🏁', title: 'The final', text: 'The points grow: ×1, ×2, and ×3 in the final. At the end there is a title for everybody.' },
+    ],
+  },
+
+  aboutUs: {
+    startNew: 'New evening about us',
+    about: ['Everybody writes the truth about themselves. Then, one by one: the others lie about the hero and look for the truth.'],
+    overAbout: 'Met each other anew? On we go.',
+    summary: 'The lies about us and the final behind you',
+    swapOnce: 'Once an evening. Only your question changes.',
+    notEverybody: (heroes: number) => `${heroes} of the answers will be played, chosen by chance. Nobody will see the others. Heroes get no points for it: fairer that way.`,
+    lieAboutYou: 'The others are lying about you now. Your truth is written down already.',
+    nothing: 'Nobody has any more truth. On we go.',
+    rules: [
+      { icon: '✍️', title: 'The truth', text: 'Everybody writes the truth at once, each to a question about themselves. You can change the question once.' },
+      { icon: '🤥', title: 'The lie', text: 'The heroes come one by one. The others make up a lie about the hero that will be believed.' },
+      { icon: '🔎', title: 'The search', text: 'Find the truth among the lies. Points are for the truth and for everybody you have fooled. The hero sees who believes what.' },
+      { icon: '🏁', title: 'The final', text: 'Everybody writes two truths and a lie about themselves. The others look for the lie. At the end there is a title for everybody.' },
     ],
   },
 

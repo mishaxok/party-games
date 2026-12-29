@@ -452,13 +452,13 @@ test('a strange fact: everybody lies, then looks for the truth', async ({ browse
   await expect(guest!.page.getByText('Остановка позади')).toBeVisible();
 });
 
-test('an evening of lies for two: from the lobby to the results', async ({ browser }) => {
+test('an evening of lies about the world for two: from the lobby to the results', async ({ browser }) => {
   const phones = await gather(browser, NAMES.slice(0, 2));
   const [host, guest] = phones;
   // The trip needs one more.
   await expect(start(host!.page)).toBeDisabled();
-  await host!.page.getByRole('radio', { name: 'Вечер вранья' }).click();
-  await expect(guest!.page.getByText('Программа: Вечер вранья')).toBeVisible();
+  await host!.page.getByRole('radio', { name: 'Враньё про мир' }).click();
+  await expect(guest!.page.getByText('Программа: Враньё про мир')).toBeVisible();
   // The facts are for any table: no level to choose.
   await expect(host!.page.getByRole('radiogroup', { name: 'Уровень' })).toHaveCount(0);
   await host!.page.getByRole('button', { name: 'Начать вечер' }).click();
@@ -628,4 +628,85 @@ test('the final: two truths and a lie, a reload while writing, the author watche
   expect(new Set(authors).size).toBe(3);
   await onAll(phones, (page) => expect(page.getByText('Итоги поездки')).toBeVisible());
   await expect(guest!.page.locator('.player-title')).toHaveCount(3);
+});
+
+test('an evening of lies about us: from the lobby to the results, a question of one’s own changed, a reload', async ({ browser }) => {
+  const phones = await gather(browser, NAMES.slice(0, 3));
+  const [host, guest, third] = phones;
+  await host!.page.getByRole('radio', { name: 'Враньё про нас' }).click();
+  await expect(guest!.page.getByText('Программа: Враньё про нас')).toBeVisible();
+  // Every theme of the level, and no length: only the level is left to choose.
+  await expect(host!.page.getByRole('radiogroup', { name: 'Кто за столом' })).toBeVisible();
+  await expect(host!.page.getByRole('radiogroup', { name: 'Длина' })).toHaveCount(0);
+  await host!.page.getByRole('button', { name: 'Начать вечер' }).click();
+  await onAll(phones, (page) => expect(page.getByRole('heading', { name: 'Враньё про нас' })).toBeVisible());
+  await next(host!.page).click();
+
+  const field = (page: Page) => page.getByLabel(/^(Правда|Твоя ложь) —/);
+  const question = (page: Page) => page.locator('.trip-question');
+  const send = async (page: Page, text: string) => {
+    await field(page).fill(text);
+    await page.getByRole('button', { name: 'Готово' }).click();
+  };
+  await onAll(phones, (page) => expect(page.getByText('Это про тебя. Напиши правду.')).toBeVisible());
+  const before = await Promise.all(phones.map(({ page }) => question(page).innerText()));
+  expect(new Set(before).size).toBe(3);
+
+  // Only the guest's question changes; what the others have typed stays.
+  await field(host!.page).fill('правда Миша');
+  await field(guest!.page).fill('ответ на старый вопрос');
+  await guest!.page.getByRole('button', { name: 'Другой вопрос' }).click();
+  await expect(question(guest!.page)).not.toHaveText(before[1]!);
+  await expect(field(guest!.page)).toHaveValue('');
+  await expect(guest!.page.getByRole('button', { name: 'Другой вопрос' })).toHaveCount(0);
+  await expect(question(host!.page)).toHaveText(before[0]!);
+  await expect(field(host!.page)).toHaveValue('правда Миша');
+
+  await send(guest!.page, 'правда Аня');
+  await guest!.page.reload();
+  await expect(guest!.page.getByText('правда Аня')).toBeVisible();
+  await host!.page.getByRole('button', { name: 'Готово' }).click();
+  await send(third!.page, 'правда Олег');
+
+  const heroes: string[] = [];
+  for (let turn = 1; turn <= 3; turn++) {
+    await onAll(phones, (page) => expect(page.getByText(`Игрок ${turn} из 3`)).toBeVisible());
+    const waits = await Promise.all(phones.map(({ page }) => page.getByText('Сейчас остальные врут о тебе').isVisible()));
+    expect(waits.filter(Boolean)).toHaveLength(1);
+    const hero = phones[waits.indexOf(true)]!;
+    heroes.push(hero.name);
+    const liars = phones.filter((phone) => phone !== hero);
+    await expect(field(hero.page)).toHaveCount(0);
+    for (const [i, { page }] of liars.entries()) await send(page, `выдумка ${'аб'[i]!.repeat(6)}`);
+    await expect(hero.page.getByText('Смотри, кто во что поверил')).toBeVisible();
+    // One knows the hero, the other believes the first.
+    await choice(liars[0]!.page).filter({ hasText: `правда ${hero.name.toLowerCase()}` }).click();
+    await choice(liars[1]!.page).filter({ hasText: 'аааааа' }).click();
+    await onAll(phones, (page) => expect(page.locator('.reveal li').last()).toContainText(`правда ${hero.name.toLowerCase()}`));
+    await expect(hero.page.getByText('Твои очки: +500')).toBeVisible();
+    await next(host!.page).click();
+  }
+  expect(new Set(heroes).size).toBe(3);
+  await expect(guest!.page.getByText('Часть позади')).toBeVisible();
+  await next(host!.page).click();
+
+  await onAll(phones, (page) => expect(page.getByRole('heading', { name: 'Финал' })).toBeVisible());
+  await next(host!.page).click();
+  for (const { page, name } of phones) {
+    for (const [i, label] of ['Правда 1', 'Правда 2', 'Ложь'].entries()) await page.getByLabel(label).fill(`${['кот', 'пёс', 'выдумка'][i]} ${name}`);
+    await page.getByRole('button', { name: 'Готово' }).click();
+  }
+  for (let turn = 1; turn <= 3; turn++) {
+    await onAll(phones, (page) => expect(page.getByText(`Игрок ${turn} из 3`)).toBeVisible());
+    // Before anybody answers: the last answer opens the reveal.
+    const isAuthor = await Promise.all(phones.map(({ page }) => page.getByText('Это про тебя').isVisible()));
+    for (const { page } of phones.filter((_, i) => !isAuthor[i])) await choice(page).filter({ hasText: 'выдумка' }).click();
+    await expect(host!.page.locator('.reveal li').first()).toBeVisible();
+    await next(host!.page).click();
+  }
+  await onAll(phones, (page) => expect(page.getByRole('heading', { name: 'Итоги вечера' })).toBeVisible());
+  await expect(guest!.page.getByText('Враньё про нас и финал позади')).toBeVisible();
+  await expect(guest!.page.locator('.player-title')).toHaveCount(3);
+  await host!.page.getByRole('button', { name: 'Новый вечер про нас' }).click();
+  await onAll(phones, (page) => expect(page.getByRole('heading', { name: 'Враньё про нас' })).toBeVisible());
 });

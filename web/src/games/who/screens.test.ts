@@ -51,7 +51,7 @@ describe('"Кто из нас?" for the common screens', () => {
     expect(whoScreens.rules(common, jokes).cards).toBe(getWhoTexts().jokes.rules);
     expect(whoScreens.rules(common, null).cards).toBe(getWhoTexts().rules);
     // What the players see on such an evening has no trip or stops in it.
-    expect(JSON.stringify([ru.evening, ru.jokes, ru.lies, ru.quip, ru.truth])).not.toMatch(/поезд|остановк|джокер/i);
+    expect(JSON.stringify([ru.evening, ru.jokes, ru.lies, ru.aboutUs, ru.quip, ru.truth])).not.toMatch(/поезд|остановк|джокер/i);
   });
 
   it('an evening of lies has its own words, and two are enough for it', () => {
@@ -61,6 +61,14 @@ describe('"Кто из нас?" for the common screens', () => {
     expect(whoScreens.rules(common, lies).cards).toBe(getWhoTexts().lies.rules);
     expect(whoScreens.minPlayers!(lies)).toBe(2);
     expect(whoScreens.minPlayers!(room())).toBe(3);
+  });
+
+  it('an evening of lies about us has its own words, and needs three', () => {
+    const us = room({ settings: { ...room().game.settings, program: 'aboutUs' }, tripNumber: 1, stopsAvailable: 0 });
+    expect(whoScreens.startLabel(common, us)).toBe(getWhoTexts().aboutUs.startNew);
+    expect(startHint(texts, us, true)).toEqual({ text: texts.evening.ready });
+    expect(whoScreens.rules(common, us).cards).toBe(getWhoTexts().aboutUs.rules);
+    expect(whoScreens.minPlayers!(us)).toBe(3);
   });
 
   it('has words of its own for every refusal, and no word of a round or the spy', () => {

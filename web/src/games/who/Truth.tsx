@@ -38,18 +38,19 @@ function TopicStep({ card, topic, step, playerId, line }: Pick<Props, 'card' | '
 
 /** Under the fact: first everybody writes a lie, then looks for the truth. */
 export function TruthStep({ card, names, step, now, playerId, connected, line }: Props) {
-  const { truth: text, game } = useWhoTexts();
+  const { truth: text, game, aboutUs } = useWhoTexts();
   const { entry, options, own, mine } = card;
   const topic = card.type === 'truthWorld' ? card.topic : null;
   if (topic) return <TopicStep card={card} topic={topic} step={step} playerId={playerId} line={line} />;
   const knew = card.type === 'truthWorld' && card.knew;
   const heroId = card.type === 'truthHero' ? card.heroId : null;
   const isHero = heroId === playerId;
+  const survey = card.type === 'truthHero' ? card.survey : null;
   const watching = card.type === 'truthHero' ? card.watching : null;
   const canSwap = card.swapUntil !== null && now < card.swapUntil;
   const task = heroId === null ? text.write : isHero ? text.writeTruth : text.writeAbout(names[heroId] ?? '');
   return (
-    <CardStep card={card} step={step} hint={line ?? (canSwap ? game.swapOnce : mine !== null ? text.chosen : '')} canSwap={canSwap}>
+    <CardStep card={card} step={step} hint={line ?? (canSwap ? (survey ? aboutUs.swapOnce : game.swapOnce) : mine !== null ? text.chosen : '')} canSwap={canSwap}>
       {(send, busy) => (
         <>
           {entry && (
@@ -62,8 +63,15 @@ export function TruthStep({ card, names, step, now, playerId, connected, line }:
                 </p>
               )}
               {heroId === null && (knew && !entry.ready ? <p className="turn">{text.knew}</p> : <p className="muted hint">{task}</p>)}
-              <TextAnswer entry={entry} labels={[isHero ? text.myTruth(card.hint) : text.lie(card.hint)]} step={step} busy={busy} connected={connected} onSend={send} />
+              {survey && survey.heroes !== null && <p className="muted hint">{aboutUs.notEverybody(survey.heroes)}</p>}
+              <TextAnswer key={card.text} entry={entry} labels={[isHero ? text.myTruth(card.hint) : text.lie(card.hint)]} step={step} busy={busy} connected={connected} onSend={send} />
             </>
+          )}
+          {!entry && !options && isHero && (
+            <p className="turn me about-hero">
+              <Avatar id={playerId} />
+              <span>{aboutUs.lieAboutYou}</span>
+            </p>
           )}
           {options && watching && (
             <>

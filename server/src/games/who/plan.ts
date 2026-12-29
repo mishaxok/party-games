@@ -1,6 +1,7 @@
 // Which stops and cards a trip is made of, and whose turn it is to be the hero. Pure: chance comes in `random`.
 import { ADULT_LEVEL, EVENING_ROUNDS, heroTruthStops, WHO_STOPS, type WhoLength, type WhoLevel, type WhoSettings } from '@party/shared';
 import { shuffle } from '../../random.js';
+import type { AboutUsCard } from './cards/aboutUs.js';
 import type { Stop, StopCard, WhoContent, WorldFact } from './content.js';
 import { inCircle, pairUp } from './battles.js';
 import type { QuipCard } from './cards/quip.js';
@@ -13,11 +14,11 @@ import type { PlannedStop, WhoMemory } from './state.js';
 type Random = () => number;
 
 /** The cards this version can play. */
-export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths';
+export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs';
 /** As it is in the content, at the stops. */
 export type PlannedCard = Extract<StopCard, { type: TripCardType }>;
 /** As it is played: the jokes come several at once, each with its authors; the facts belong to no stop. */
-export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' }> | QuipCard | HeroTruthCard | FactCard | FinalCard;
+export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' }> | QuipCard | HeroTruthCard | FactCard | FinalCard | AboutUsCard;
 
 /** HEROES_PER_STOP in shared counts the heroes of this list. */
 const CARDS_OF_A_STOP: readonly TripCardType[] = ['vote', 'vote', 'vote', 'hero', 'hero'];
@@ -247,6 +248,46 @@ export const liesPlan = (): PlannedStop[] =>
     id: `lies.${round + 1}`,
     cards: Array.from({ length: facts }, (_, i) => ({ type: 'truthWorld', id: `lies.${round + 1}.${i + 1}` })),
   }));
+
+/** The evening of lies about us: one card with everybody's turns, then the final of a trip. */
+export const aboutUsPlan = (): PlannedStop[] => [{ id: 'us.1', cards: [{ type: 'aboutUs', id: 'us.1' }] }, FINAL_STOP];
+
+type HeroTruthQuestion = Extract<PlannedCard, { type: 'truthHero' }>;
+
+/** A question about somebody, of any theme: the evening has no stops. undefined: there is none left. */
+export function questionAboutUs(
+  { stops }: Pick<WhoContent, 'stops'>,
+  level: WhoLevel,
+  { except, seen }: { except: ReadonlySet<string>; seen: readonly string[] },
+  hero: { name: string },
+  players: number,
+  random: Random,
+): HeroTruthCard | undefined {
+  const left = cardsOf(stops, 'truthHero', level, except) as HeroTruthQuestion[];
+  const question = pickFresh(left, seen, level, random) ?? pickOldest(left, seen);
+  // Everybody's name is in their own question: the card has no single hero.
+  return question && dealHeroTruth({ ...question, text: question.text.replaceAll('{hero}', () => hero.name) }, players, random);
+}
+
+/** A question for everybody, and who comes when. */
+export function dealAboutUs(
+  content: Pick<WhoContent, 'stops'>,
+  id: string,
+  level: WhoLevel,
+  { except, seen }: { except: ReadonlySet<string>; seen: readonly string[] },
+  players: Players,
+  random: Random,
+): AboutUsCard {
+  const used = new Set(except);
+  const questions: Record<string, HeroTruthCard> = {};
+  for (const player of players) {
+    const question = questionAboutUs(content, level, { except: used, seen }, player, players.length, random);
+    if (!question) throw new Error('Too few "truthHero" cards');
+    used.add(question.id);
+    questions[player.id] = question;
+  }
+  return { type: 'aboutUs', id, questions, order: shuffle(players.map(({ id }) => id), random) };
+}
 
 /** The evening of jokes. What is on its cards is decided when each round begins: `dealRound`. */
 export const jokesPlan = (): PlannedStop[] =>

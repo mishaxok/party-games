@@ -24,6 +24,8 @@ export interface HeroTruthCard {
 export interface HeroTruthData {
   card: Pick<HeroTruthCard, 'decoys' | 'places'>;
   heroId: string;
+  /** Written before it began (an evening of lies about us): then the hero doesn't write now. null: they do. */
+  truth: string | null;
   /** Everybody it was dealt to, those who have left too: their lies stay. */
   dealtTo: readonly string[];
   /** Who is still in the room. */
@@ -55,22 +57,26 @@ function ownOf({ options, matched, heroId }: HeroTruthData, playerId: string): n
   return own === -1 ? null : own;
 }
 
+/** `truth`: what the hero has written before, if they have. */
+export const beginHeroTruth = ({ decoys, places }: HeroTruthCard, heroId: string, playerIds: readonly string[], truth: string | null): HeroTruthData => ({
+  card: { decoys, places },
+  heroId,
+  truth,
+  dealtTo: playerIds,
+  players: playerIds,
+  writing: newWriting(truth === null ? playerIds : playerIds.filter((id) => id !== heroId), MAX_LIE_LENGTH),
+  options: [],
+  matched: [],
+  choices: {},
+  isOver: false,
+});
+
 export const truthHero: CardModule<HeroTruthCard, HeroTruthData> = {
   type: 'truthHero',
   hasHero: true,
   withoutJokers: true,
   maySwap: ({ writing, heroId }, playerId) => writing !== null && playerId === heroId,
-  begin: ({ decoys, places }, heroId, playerIds) => ({
-    card: { decoys, places },
-    heroId: heroId!,
-    dealtTo: playerIds,
-    players: playerIds,
-    writing: newWriting(playerIds, MAX_LIE_LENGTH),
-    options: [],
-    matched: [],
-    choices: {},
-    isOver: false,
-  }),
+  begin: (card, heroId, playerIds) => beginHeroTruth(card, heroId!, playerIds, null),
   seconds: ({ writing, options }) => (writing ? WRITING_SECONDS : choosingSeconds(options.length)),
   waitsFor: ({ writing, players, heroId }) => (writing ? writersOf(writing) : players.filter((id) => id !== heroId)),
   hasAnswered({ writing, options, choices, heroId }, playerId) {
@@ -94,7 +100,7 @@ export const truthHero: CardModule<HeroTruthCard, HeroTruthData> = {
   endStep(data) {
     if (!data.writing) return { ...data, isOver: true };
     const written = Object.fromEntries(Object.entries(textsSent(closeWriting(data.writing))).map(([id, [text]]) => [id, text!]));
-    const truth = written[data.heroId];
+    const truth = data.truth ?? written[data.heroId];
     // The trip cancels the card: there is nothing to look for.
     if (!truth) return { ...data, writing: null, isOver: true };
     const { decoys, places } = data.card;
@@ -148,6 +154,8 @@ export const truthHero: CardModule<HeroTruthCard, HeroTruthData> = {
     return {
       type: 'truthHero',
       heroId,
+      turn: null,
+      survey: null,
       hint,
       entry: writing && entryOf(writing, playerId),
       options: isOpen ? options.map(({ text }) => text) : null,
