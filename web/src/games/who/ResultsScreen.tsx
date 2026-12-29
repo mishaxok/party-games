@@ -1,4 +1,4 @@
-import { WHO, type WhoRoomView } from '@party/shared';
+import { minPlayersOf, type WhoRoomView } from '@party/shared';
 import { useT } from '../../i18n';
 import type { GameScreenProps } from '../../room/game';
 import { act, startTrip, useMoves } from './actions';
@@ -18,18 +18,17 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
   if (!results) return null;
 
   const isHost = room.players.some((p) => p.id === playerId && p.isHost);
-  const missing = WHO.minPlayers - room.players.length;
+  const missing = minPlayersOf(room.game.settings.program) - room.players.length;
   const hint = startHint(texts, room, isHost);
-  const isTrip = results.program === 'trip';
-  const { title, early } = isTrip ? texts.results : texts.jokes;
+  const { title, early } = results.program === 'trip' ? texts.results : texts.evening;
 
   return (
     <>
       <div className="card trip-text">
         <h2>{title}</h2>
         {results.early && <p>{early}</p>}
-        {isTrip && <p className="muted">{texts.results.summary(results.stops, results.cards)}</p>}
-        {!isTrip && !results.early && <p className="muted">{texts.jokes.summary}</p>}
+        {results.program === 'trip' && <p className="muted">{texts.results.summary(results.stops, results.cards)}</p>}
+        {results.program !== 'trip' && !results.early && <p className="muted">{texts.evening.summary}</p>}
       </div>
 
       <Avatars value={room.game.avatars}>
@@ -44,7 +43,7 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
       {isHost ? (
         <>
           <button type="button" className="primary" disabled={busy || missing > 0 || hint.blocked} onClick={() => void run(startTrip)}>
-            {isTrip ? texts.results.again : texts.jokes.startNew}
+            {results.program === 'trip' ? texts.results.again : texts[results.program].startNew}
           </button>
           {missing > 0 ? (
             <p className="muted hint">{t.results.needPlayers(missing)}</p>
@@ -56,7 +55,7 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
           </button>
         </>
       ) : (
-        <p className="muted hint">{isTrip ? texts.waitHost : texts.jokes.waitHost}</p>
+        <p className="muted hint">{results.program === 'trip' ? texts.waitHost : texts.evening.waitHost}</p>
       )}
       {error && <p className="error">{error}</p>}
 

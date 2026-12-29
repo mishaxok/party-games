@@ -6,14 +6,37 @@ import { useWhoTexts } from './texts';
 interface Props {
   card: WhoTruthCard;
   step: WhoStep;
+  playerId: string;
   connected: boolean;
   line: string | null;
 }
 
-/** Under the fact: first everybody writes a lie, then looks for the truth. */
-export function TruthStep({ card, step, connected, line }: Props) {
+/** Before the fact on an evening of lies: one player chooses its topic, the others see from what. */
+function TopicStep({ card, topic, step, playerId, line }: Omit<Props, 'connected'> & { topic: NonNullable<WhoTruthCard['topic']> }) {
   const { truth: text } = useWhoTexts();
-  const { entry, options, own, mine } = card;
+  const isMine = topic.chooserId === playerId;
+  return (
+    <CardStep card={card} step={step} hint={line ?? (isMine ? text.topicHint : '')} counted={false}>
+      {(send, busy) => (
+        <ul className="choice-list wide">
+          {topic.options.map((option, i) => (
+            <li key={option}>
+              <button type="button" disabled={busy || !isMine} onClick={() => void send(i)}>
+                {option}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </CardStep>
+  );
+}
+
+/** Under the fact: first everybody writes a lie, then looks for the truth. */
+export function TruthStep({ card, step, playerId, connected, line }: Props) {
+  const { truth: text } = useWhoTexts();
+  const { topic, entry, options, own, mine } = card;
+  if (topic) return <TopicStep card={card} topic={topic} step={step} playerId={playerId} line={line} />;
   return (
     <CardStep card={card} step={step} hint={line ?? (mine !== null ? text.chosen : '')}>
       {(send, busy) => (

@@ -204,6 +204,11 @@ function TruthReveal({ card, names, playerId }: Props<WhoTruthCard>) {
           </p>
         )}
         <MyPoints card={card} playerId={playerId} />
+        <p className="muted hint">
+          <a className="source-link" href={outcome.source} target="_blank" rel="noreferrer">
+            {text.doubt}
+          </a>
+        </p>
       </div>
     </>
   );

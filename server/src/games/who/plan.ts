@@ -1,10 +1,10 @@
 // Which stops and cards a trip is made of, and whose turn it is to be the hero. Pure: chance comes in `random`.
-import { ADULT_LEVEL, JOKES_ROUNDS, WHO_STOPS, type WhoLength, type WhoLevel, type WhoSettings } from '@party/shared';
+import { ADULT_LEVEL, EVENING_ROUNDS, WHO_STOPS, type WhoLength, type WhoLevel, type WhoSettings } from '@party/shared';
 import { shuffle } from '../../random.js';
-import type { Stop, StopCard, WhoContent } from './content.js';
+import type { Stop, StopCard, WhoContent, WorldFact } from './content.js';
 import { inCircle, pairUp } from './battles.js';
 import type { QuipCard } from './cards/quip.js';
-import type { FactCard } from './cards/truthWorld.js';
+import type { DealtFact, FactCard } from './cards/truthWorld.js';
 import { optionsAtMost } from './bluffs.js';
 import type { PlannedStop, WhoMemory } from './state.js';
 
@@ -30,6 +30,10 @@ const quipStops = (length: WhoLength, players: number): readonly number[] => (pl
 const FACT_STOPS = { short: [], normal: [3], long: [3] } as const;
 const FACT_STOPS_OF_THREE = { short: [], normal: [2], long: [2, 5] } as const;
 const factStops = (length: WhoLength, players: number): readonly number[] => (players > 3 ? FACT_STOPS : FACT_STOPS_OF_THREE)[length];
+
+/** An evening of lies: its rounds and its final. */
+const FACTS_OF_ROUNDS = [3, 3, 1] as const;
+const TOPICS_TO_CHOOSE = 4;
 
 /** With friends: this part of the cards is for friends, the rest would do with parents as well. */
 const FRIENDS_SHARE = 0.7;
@@ -190,15 +194,42 @@ export function dealQuips(
 }
 
 /** What is left to chance is decided at once: which of the game's own lies come first, and where each option will stand. */
-export function dealFact({ facts }: Pick<WhoContent, 'facts'>, id: string, players: number, random: Random): FactCard {
-  const { text, hint, truth, accept, decoys } = facts.find((fact) => fact.id === id)!;
+function dealt({ topics }: Pick<WhoContent, 'topics'>, { id, text, hint, truth, accept, decoys, source, topic }: WorldFact, players: number, random: Random): DealtFact {
   const places = Array.from({ length: optionsAtMost(players, { decoys }) }, (_, i) => i);
-  return { type: 'truthWorld', id, text, hint, truth, accept, decoys: shuffle(decoys, random), places: shuffle(places, random) };
+  return { id, text, hint, truth, accept, source, topic: topics[topic]!, decoys: shuffle(decoys, random), places: shuffle(places, random) };
 }
+
+/** On a trip: the plan's fact. */
+export function dealFact(content: Pick<WhoContent, 'facts' | 'topics'>, id: string, players: number, random: Random): FactCard {
+  return { type: 'truthWorld', id, facts: [dealt(content, content.facts.find((fact) => fact.id === id)!, players, random)] };
+}
+
+/** On an evening of lies: a fact for each of a few topics, first of all those with something new for the room. */
+export function dealTopics(
+  content: Pick<WhoContent, 'facts' | 'topics'>,
+  id: string,
+  { except, seen }: { except: ReadonlySet<string>; seen: readonly string[] },
+  players: number,
+  random: Random,
+): FactCard {
+  const picked = shuffle(Object.keys(content.topics), random).flatMap((topic) => {
+    const left = content.facts.filter((fact) => fact.topic === topic && !except.has(fact.id));
+    return pickFresh(left, seen, 0, random) ?? pickOldest(left, seen) ?? [];
+  });
+  const facts = picked.sort((a, b) => Number(seen.includes(a.id)) - Number(seen.includes(b.id))).slice(0, TOPICS_TO_CHOOSE);
+  return { type: 'truthWorld', id, facts: shuffle(facts, random).map((fact) => dealt(content, fact, players, random)) };
+}
+
+/** Three facts, three more, and one for the final. Which ones: `dealTopics`, when the time comes. */
+export const liesPlan = (): PlannedStop[] =>
+  FACTS_OF_ROUNDS.map((facts, round) => ({
+    id: `lies.${round + 1}`,
+    cards: Array.from({ length: facts }, (_, i) => ({ type: 'truthWorld', id: `lies.${round + 1}.${i + 1}` })),
+  }));
 
 /** The evening of jokes. What is on its cards is decided when each round begins: `dealRound`. */
 export const jokesPlan = (): PlannedStop[] =>
-  Array.from({ length: JOKES_ROUNDS }, (_, i) => ({ id: `jokes.${i + 1}`, cards: [{ type: 'quip', id: `jokes.${i + 1}` }] }));
+  Array.from({ length: EVENING_ROUNDS }, (_, i) => ({ id: `jokes.${i + 1}`, cards: [{ type: 'quip', id: `jokes.${i + 1}` }] }));
 
 /** A round (from 0) of the evening of jokes, or its final: tasks of all the themes. */
 export function dealRound(
@@ -208,7 +239,7 @@ export function dealRound(
   players: Players,
   random: Random,
 ): QuipCard {
-  const isFinal = round === JOKES_ROUNDS - 1;
+  const isFinal = round === EVENING_ROUNDS - 1;
   const ids = players.map(({ id }) => id);
   const groups = isFinal ? pairUp(ids, random) : inCircle(ids, random);
   const all: readonly Pickable[] = isFinal ? triples : stops.flatMap((stop) => stop.cards.filter(({ type }) => type === 'quip'));

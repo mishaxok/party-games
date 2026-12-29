@@ -10,10 +10,11 @@ export const en: WhoTexts = {
 
   settings: {
     program: 'Programme',
-    programs: { trip: 'The trip', jokes: 'Evening of jokes' },
+    programs: { trip: 'The trip', jokes: 'Evening of jokes', lies: 'Evening of lies' },
     programHint: {
       trip: 'Stops with questions about each other and battles of jokes.',
       jokes: 'Battles of jokes only: two rounds and a final. 7–15 minutes.',
+      lies: 'Strange facts only: lie and find the truth. Two players are enough.',
     },
     jokes: 'Battles of jokes',
     onOff: { on: 'On', off: 'Off' },
@@ -65,6 +66,7 @@ export const en: WhoTexts = {
   game: {
     stop: (n, total) => `Stop ${n} of ${total}`,
     card: (n, total) => `Question ${n} of ${total}`,
+    fact: (n, total) => `Fact ${n} of ${total}`,
     vote: 'Choose a name. Yourself is fine too.',
     youAreHero: 'This question is about you. Be honest: the others are guessing.',
     guessHero: (name) => `Guess what ${name} will choose`,
@@ -99,29 +101,46 @@ export const en: WhoTexts = {
     fewPlayers: (time) => `Few players are connected. Waiting for ${time} more, then the results.`,
   },
 
-  /** The evening of jokes, where the words of the trip don't fit. */
-  jokes: {
+  /** An evening of jokes or lies, where the words of the trip don't fit. */
+  evening: {
     start: 'Start the evening',
-    startNew: 'New evening of jokes',
     ready: 'Everybody here? You can start',
     waitHost: 'Waiting for the host to start the evening',
     title: 'The evening in numbers 🏁',
     early: 'The evening ended early: too few players were left',
     summary: 'Two rounds and the final behind you',
     rounds: ['Round 1', 'Round 2', 'The final'],
+    times: (times: number) => `Points ×${times}`,
+    over: 'That part is over',
+  },
+  jokes: {
+    startNew: 'New evening of jokes',
     about: [
       'Two tasks for everybody. Finish the jokes: each has another rival.',
       'Two more tasks, and the points are double now.',
       'One task, three answers. The third one matters most.',
     ],
-    times: (times: number) => `Points ×${times}`,
-    over: 'That part is over',
     overAbout: 'Done laughing? On we go.',
     rules: [
       { icon: '✍️', title: 'Rounds', text: 'Everybody finishes two jokes. A secret rival has the same task.' },
       { icon: '🥊', title: 'Battles', text: 'The jokes come in twos without names. The others choose the funnier one. Every vote for one joke is a knockout.' },
       { icon: '🏁', title: 'The final', text: 'One task, three answers. The points grow: ×1, ×2, and ×3 in the final.' },
       { icon: '🏆', title: 'The results', text: 'At the end there is a podium and a title for everybody, the last place too.' },
+    ],
+  },
+  lies: {
+    startNew: 'New evening of lies',
+    about: [
+      'Three strange facts, all of them real. Write a lie and find the truth. Each time one of you chooses the topic.',
+      'Three more facts, and the points are double now.',
+      'One fact for triple points. The last place chooses the topic.',
+    ],
+    overAbout: 'Done lying? On we go.',
+    rules: [
+      { icon: '🎯', title: 'The topic', text: 'Before a fact one player chooses the topic. Too late — the game chooses.' },
+      { icon: '🤥', title: 'The lie', text: 'The fact is real, but it has a gap. Fill it with a lie the others will believe.' },
+      { icon: '🔎', title: 'The truth', text: 'Find the truth among the lies. Points are for the truth and for everybody you have fooled.' },
+      { icon: '🏁', title: 'The final', text: 'The points grow: ×1, ×2, and ×3 in the final. At the end there is a title for everybody.' },
     ],
   },
 
@@ -142,6 +161,10 @@ export const en: WhoTexts = {
   },
 
   truth: {
+    pickTopic: 'Choose the topic',
+    picksTopic: (name: string) => `${name} chooses the topic`,
+    topicHint: 'Too late — the game chooses.',
+    doubt: 'I don’t believe it',
     write: 'The fact is real. Fill the gap with a lie they will believe.',
     lie: (hint: string) => `Your lie — ${hint}`,
     knew: 'That is the truth itself! Now make up a lie.',
@@ -208,6 +231,7 @@ export const en: WhoTexts = {
   ],
 
   errors: {
+    NOT_ENOUGH_PLAYERS: 'Too few players — invite some more',
     GAME_IN_PROGRESS: 'The game is already on',
     NO_GAME: 'The game is already over',
     NOT_ENOUGH_STOPS: 'Too few themes — turn on some more',

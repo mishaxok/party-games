@@ -42,6 +42,8 @@ export interface GameScreens<Room extends AnyRoom, Catalog> {
   LobbySettings: ComponentType<LobbySettingsProps<Room, Catalog>>;
   /** Before every name in the lobby, if the players have something of the game's there. */
   PlayerIcon?: ComponentType<{ room: Room; playerId: string }>;
+  /** If it depends on the settings; otherwise it is `GameInfo.minPlayers`. */
+  minPlayers?: (room: Room) => number;
   /** The host's button in the lobby. */
   startLabel: (t: Texts, room: Room) => string;
   /** Under that button, once there are enough players. `blocked`: the game can't start yet, and why. */

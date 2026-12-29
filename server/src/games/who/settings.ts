@@ -61,7 +61,7 @@ export function confirmAdult(slot: WhoSlot, playerId: string): SlotResult<WhoSlo
 
 /** How many players of the room have agreed; null: the level needs no agreement. */
 export function adultsOf({ settings, memory }: WhoSlot, players: GameContext['players']): string[] | null {
-  if (settings.level !== ADULT_LEVEL) return null;
+  if (settings.level !== ADULT_LEVEL || settings.program === 'lies') return null;
   return memory.adults.filter((id) => players.some((p) => p.id === id));
 }
 

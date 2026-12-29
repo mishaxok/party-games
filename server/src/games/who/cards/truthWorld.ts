@@ -4,24 +4,38 @@ import { bluffHappenings, bluffPoints, countChoices, isTruth, mayChoose, options
 import { closeWriting, entryOf, isReady, newWriting, saveDraft, sendTexts, textsSent, withoutWriter, writersOf, type Writing } from '../writing.js';
 import { without, type CardModule } from './card.js';
 
-/** The card as it is dealt: everything random about it is decided already. */
-export interface FactCard extends Fact {
-  type: 'truthWorld';
+/** A fact as it is dealt: everything random about it is decided already. */
+export interface DealtFact extends Fact {
   id: string;
   text: string;
   /** In what form to write: "whom?". */
   hint: string;
+  source: string;
+  /** What it is about, as the players read it. */
+  topic: string;
   /** For `optionsOf`. */
   places: readonly number[];
 }
 
+/** One fact, or one for each topic to choose from: then the card has a hero, who chooses. In random order. */
+export interface FactCard {
+  type: 'truthWorld';
+  id: string;
+  facts: readonly DealtFact[];
+}
+
 export interface TruthData {
-  fact: FactCard;
+  facts: readonly DealtFact[];
+  chooserId: string | null;
+  /** The number of the topic. */
+  chosen: number | null;
+  /** null: the topic is not chosen yet. */
+  fact: DealtFact | null;
   /** Everybody the fact was dealt to, those who have left too: their lies stay. */
   dealtTo: readonly string[];
   /** Who is still in the room. */
   players: readonly string[];
-  /** null: the lies are written. */
+  /** null: the lies are written, or not yet. */
   writing: Writing | null;
   /** Who has written the truth instead of a lie: told to nobody but them. */
   knew: readonly string[];
@@ -31,6 +45,7 @@ export interface TruthData {
 }
 
 export const MAX_LIE_LENGTH = 40;
+const TOPIC_SECONDS = 10;
 const WRITING_SECONDS = 60;
 const CHOOSING_SECONDS = 35;
 /** With more options than this there is more to read. */
@@ -39,26 +54,45 @@ const SECONDS_FOR_ONE_MORE = 2;
 
 const hasChosen = ({ choices }: TruthData, playerId: string) => Object.hasOwn(choices, playerId);
 
+const withFact = (data: TruthData, fact: DealtFact): TruthData => ({ ...data, fact, writing: newWriting(data.players, MAX_LIE_LENGTH) });
+
 export const truthWorld: CardModule<FactCard, TruthData> = {
   type: 'truthWorld',
   hasHero: false,
   withoutExtras: true,
-  begin: (fact, _heroId, playerIds) => ({
-    fact, dealtTo: playerIds, players: playerIds, writing: newWriting(playerIds, MAX_LIE_LENGTH), knew: [], options: [], choices: {}, isOver: false,
-  }),
-  seconds: ({ writing, options }) =>
-    writing ? WRITING_SECONDS : CHOOSING_SECONDS + Math.max(0, options.length - EASY_OPTIONS) * SECONDS_FOR_ONE_MORE,
-  waitsFor: ({ writing, players }) => (writing ? writersOf(writing) : players),
-  hasAnswered: (data, playerId) => (data.writing ? isReady(data.writing, playerId) : hasChosen(data, playerId)),
+  begin({ facts }, chooserId, playerIds) {
+    const data: TruthData = {
+      facts, chooserId, chosen: null, fact: null, dealtTo: playerIds, players: playerIds, writing: null, knew: [], options: [], choices: {}, isOver: false,
+    };
+    return chooserId === null ? withFact(data, facts[0]!) : data;
+  },
+  shownIds: ({ fact }) => (fact ? [fact.id] : []),
+  seconds({ fact, writing, options }) {
+    if (!fact) return TOPIC_SECONDS;
+    return writing ? WRITING_SECONDS : CHOOSING_SECONDS + Math.max(0, options.length - EASY_OPTIONS) * SECONDS_FOR_ONE_MORE;
+  },
+  waitsFor({ fact, chooserId, writing, players }) {
+    if (!fact) return players.filter((id) => id === chooserId);
+    return writing ? writersOf(writing) : players;
+  },
+  hasAnswered(data, playerId) {
+    if (!data.fact) return data.chosen !== null && playerId === data.chooserId;
+    return data.writing ? isReady(data.writing, playerId) : hasChosen(data, playerId);
+  },
   cannotDoWithout: () => null,
   submit(data, playerId, answer) {
-    if (data.writing) {
-      const writing = sendTexts(data.writing, playerId, answer);
+    const { fact, facts, chooserId, writing: before } = data;
+    if (!fact) {
+      if (playerId !== chooserId || typeof answer !== 'number' || !facts[answer]) return null;
+      return { ...data, chosen: answer };
+    }
+    if (before) {
+      const writing = sendTexts(before, playerId, answer);
       if (!writing) return null;
-      if (!isTruth(data.fact, textsSent(writing)[playerId]![0]!)) return { ...data, writing };
+      if (!isTruth(fact, textsSent(writing)[playerId]![0]!)) return { ...data, writing };
       // Lucky: they know the answer now, and have a lie to write still.
       const knew = data.knew.includes(playerId) ? data.knew : [...data.knew, playerId];
-      return { ...data, knew, writing: saveDraft(data.writing, playerId, answer)! };
+      return { ...data, knew, writing: saveDraft(before, playerId, answer)! };
     }
     if (!data.players.includes(playerId) || !mayChoose(data.options, playerId, answer)) return null;
     return { ...data, choices: { ...data.choices, [playerId]: answer } };
@@ -68,6 +102,8 @@ export const truthWorld: CardModule<FactCard, TruthData> = {
     return writing && { ...data, writing };
   },
   endStep(data) {
+    // The facts are in random order: the first one is as good as any if nobody has chosen.
+    if (!data.fact) return withFact(data, data.facts[data.chosen ?? 0]!);
     if (!data.writing) return { ...data, isOver: true };
     const written = Object.entries(textsSent(closeWriting(data.writing))).map(([id, [lie]]) => [id, lie!]);
     return { ...data, writing: null, options: optionsOf(data.fact, data.dealtTo, Object.fromEntries(written), data.fact.places) };
@@ -90,20 +126,23 @@ export const truthWorld: CardModule<FactCard, TruthData> = {
     );
   },
   happenings: ({ options, choices }, nameOf) => bluffHappenings(options, choices, nameOf),
-  view({ hint }, data, playerId, revealed) {
-    const { writing, options, choices, knew } = data;
+  view(_card, data, playerId, revealed) {
+    const { fact, facts, chooserId, writing, options, choices, knew } = data;
     const own = playerId === null ? -1 : options.findIndex(({ authors }) => authors.includes(playerId));
     return {
       type: 'truthWorld',
-      hint,
+      text: fact?.text ?? '',
+      hint: fact?.hint ?? '',
+      topic: !fact && chooserId !== null ? { chooserId, options: facts.map(({ topic }) => topic) } : null,
       entry: writing && entryOf(writing, playerId),
       knew: playerId !== null && knew.includes(playerId),
-      options: writing ? null : options.map(({ text }) => text),
+      options: writing || !fact ? null : options.map(({ text }) => text),
       own: own === -1 ? null : own,
       mine: (playerId !== null && hasChosen(data, playerId) ? choices[playerId] : null) ?? null,
-      outcome: revealed
+      outcome: revealed && fact
         ? {
             truth: options.findIndex(({ isTrue }) => isTrue),
+            source: fact.source,
             authors: options.map(({ authors }) => [...authors]),
             counts: countChoices(options, choices),
             choices: { ...choices },

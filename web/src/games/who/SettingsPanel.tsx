@@ -61,6 +61,8 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
   const isTrip = settings.program === 'trip';
   const jokes = settings.jokes ? 'on' : 'off';
   const facts = settings.facts ? 'on' : 'off';
+  // Its facts are for any table.
+  const hasLevel = settings.program !== 'lies';
   const hasFacts = isTrip && settings.length !== 'short';
   const stops = WHO_STOPS[settings.length];
   const heroes = stops * HEROES_PER_STOP;
@@ -110,11 +112,13 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
               )}
             </>
           )}
-          <p>
-            {text.level}: <b>{text.levels[settings.level]}</b>
-            <br />
-            <span className="muted hint-left">{text.levelHint[settings.level]}</span>
-          </p>
+          {hasLevel && (
+            <p>
+              {text.level}: <b>{text.levels[settings.level]}</b>
+              <br />
+              <span className="muted hint-left">{text.levelHint[settings.level]}</span>
+            </p>
+          )}
           <p>
             {text.pace}: <b>{text.paces[settings.pace]}</b>
           </p>
@@ -162,14 +166,16 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
           />
         )}
         {isTrip && heroes < room.players.length && <p className="muted hint-left">{text.fewHeroes(heroes)}</p>}
-        <Choice
-          label={text.level}
-          options={WHO_LEVELS}
-          names={text.levels}
-          chosen={settings.level}
-          onChoose={(level) => void update({ level })}
-          hint={text.levelHint[settings.level]}
-        />
+        {hasLevel && (
+          <Choice
+            label={text.level}
+            options={WHO_LEVELS}
+            names={text.levels}
+            chosen={settings.level}
+            onChoose={(level) => void update({ level })}
+            hint={text.levelHint[settings.level]}
+          />
+        )}
         <Choice
           label={text.pace}
           options={WHO_PACES}

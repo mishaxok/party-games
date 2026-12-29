@@ -40,7 +40,7 @@ export function LobbyScreen({
 }: Props) {
   const t = useT();
   const link = `${window.location.origin}${gameRoomPath(game.info, room.code)}`;
-  const missing = game.info.minPlayers - room.players.length;
+  const missing = (screens.minPlayers?.(room) ?? game.info.minPlayers) - room.players.length;
   const isHost = room.players.some((p) => p.id === playerId && p.isHost);
   const hint = screens.startHint(t, room, isHost);
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');

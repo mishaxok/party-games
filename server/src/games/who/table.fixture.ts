@@ -121,6 +121,7 @@ export class Table {
   /** Some right answer of this player to what is on the screens; null: they have nothing to answer. */
   someAnswer(playerId: string): string | number | string[] | null {
     const card = this.view(playerId).game.trip!.card!;
+    if (card.type === 'truthWorld' && card.topic) return card.topic.chooserId === playerId ? 0 : null;
     if (card.type === 'truthWorld') return card.entry ? [`lie of ${playerId}`] : card.options!.findIndex((_, i) => i !== card.own);
     if (card.type !== 'quip') return card.type === 'vote' ? 'p1' : 0;
     if (card.entry) return card.entry.texts.map((_, i) => `joke of ${playerId}${i > 0 ? `, ${i + 1}` : ''}`);
