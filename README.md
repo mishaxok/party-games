@@ -111,6 +111,13 @@ npm run typecheck
 npm run build && npm run e2e      # Playwright, with the installed Google Chrome
 ```
 
+A second copy of the repository can run at the same time on ports of its own:
+
+```bash
+PORT=3010 INTERNAL_PORT=9310 WEB_PORT=5183 npm run dev
+E2E_PORT=3300 npm run e2e         # also takes the next port, and the two from +10
+```
+
 Or run it in Docker:
 
 ```bash

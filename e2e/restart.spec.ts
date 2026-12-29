@@ -8,7 +8,7 @@ import { openPhone, test, typeName } from './phones';
 // A deploy restarts the server, and every room in memory is gone. This test needs a server of its
 // own to stop and start again (the shared one from playwright.config.ts serves the other tests),
 // with its database in a file, as in production: the company must outlive the restart.
-const PORT = 3210;
+const PORT = Number(process.env.E2E_PORT ?? 3200) + 10;
 const BASE = `http://localhost:${PORT}`;
 
 let dataDir = '';
