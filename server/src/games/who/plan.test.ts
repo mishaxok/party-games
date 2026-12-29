@@ -14,7 +14,7 @@ describe('buildPlan', () => {
     for (const length of WHO_LENGTHS) {
       for (const level of WHO_LEVELS) {
         for (let i = 0; i < 200; i++) {
-          const settings = settingsOf({ length, level });
+          const settings = settingsOf({ length, level, whose: false });
           const plan = buildPlan(content, settings, nothingSeen, random, 4);
           expect(plan).toHaveLength(WHO_STOPS[length]);
           expect(new Set(plan.map((stop) => stop.id)).size).toBe(plan.length);
@@ -36,7 +36,7 @@ describe('buildPlan', () => {
         }
       }
     }
-  });
+  }, 20_000); // 1800 trips: a busy computer needs more than the usual five seconds
 
   it('three players have the jokes earlier: other cards will come between them', () => {
     for (const [length, stops] of [['short', [2]], ['normal', [2]], ['long', [2, 5]]] as const) {

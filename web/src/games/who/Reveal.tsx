@@ -1,7 +1,7 @@
 // Who answered what. What moves here is only CSS (index.css, "the reveal"): everything is on the
 // page at once, and a phone set to less motion shows it at once too.
 import type { ReactNode } from 'react';
-import type { WhoCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoTruthCard, WhoVoteCard } from '@party/shared';
+import type { WhoCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
 import { Avatar } from './Avatar';
 import { Chosen } from './Chosen';
 import { JokeText } from './Quip';
@@ -27,6 +27,8 @@ export function CardReveal({ card, ...props }: Props<WhoCard>) {
       return <TruthReveal card={card} {...props} />;
     case 'twoTruths':
       return <FinalReveal card={card} {...props} />;
+    case 'whose':
+      return <WhoseReveal card={card} {...props} />;
   }
 }
 
@@ -217,6 +219,39 @@ function FinalReveal({ card, names, playerId }: Props<WhoFinalCard>) {
         ))}
       </ul>
       {/* Not before the lie: the points would give it away. */}
+      <div className="later">
+        <MyPoints card={card} playerId={playerId} />
+      </div>
+    </>
+  );
+}
+
+/** The fact, whom everybody has named, then the author. */
+function WhoseReveal({ card, names, playerId }: Props<WhoWhoseCard>) {
+  const { whose: text, game } = useWhoTexts();
+  const { turn, outcome } = card;
+  if (!turn || !outcome) return <p className="muted hint">{text.tooFew}</p>;
+  const { authorId, same, counts, choices } = outcome;
+  // The author is here even if nobody has named them. The order is the same on every phone.
+  const rows = Object.keys(counts).filter((id) => id === authorId || counts[id]! > 0).sort((a, b) => counts[b]! - counts[a]!);
+  return (
+    <>
+      <p className="fact">{turn.fact}</p>
+      <ul className="players reveal">
+        {rows.map((id) => (
+          <li key={id} className={id === authorId ? 'hero-answer' : ''}>
+            <span className="reveal-name">
+              <Avatar id={id} />
+              <b>{names[id]}</b>
+              <span className="badge">{game.votes(counts[id]!)}</span>
+            </span>
+            {id === authorId && <span className="muted later">✍️ {text.isAuthor}</span>}
+            {same.includes(id) && <span className="muted later">👯 {text.wroteSame}</span>}
+            {choices && <Chosen answers={choices} answer={id} names={names} jokers={null} />}
+          </li>
+        ))}
+      </ul>
+      {/* Not before the author: the points would give them away. */}
       <div className="later">
         <MyPoints card={card} playerId={playerId} />
       </div>

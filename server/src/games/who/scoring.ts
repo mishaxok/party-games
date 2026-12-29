@@ -13,6 +13,10 @@ export const POINTS = {
   quip: 1500,
   /** …and this if there were enough of them. */
   knockout: 250,
+  /** "Whose fact is it": for finding every author. */
+  whose: 1500,
+  /** …and to the author, if nobody has found them. */
+  whoseHidden: 500,
   /** "Truth or nonsense": for the truth. */
   truth: 1000,
   /** …and for a lie, if everybody who could has believed it. */

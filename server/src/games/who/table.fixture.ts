@@ -123,6 +123,7 @@ export class Table {
     const card = this.view(playerId).game.trip!.card!;
     if (card.type === 'truthWorld' && card.topic) return card.topic.chooserId === playerId ? 0 : null;
     if (card.type === 'truthWorld') return card.entry ? [`lie of ${playerId}`] : card.options!.findIndex((_, i) => i !== card.own);
+    if (card.type === 'whose') return card.entry ? [`fact of ${playerId}`] : card.candidates[0]!;
     if (card.type === 'twoTruths') {
       if (card.entry) return [`truth of ${playerId}`, `another truth of ${playerId}`, `lie of ${playerId}`];
       return card.turn!.authorId === playerId ? null : 0;
@@ -138,7 +139,7 @@ export class Table {
   /** `answer`: the same for everybody; jokes and lies are never the same. */
   answerAll(answer?: string | number): void {
     const { id } = this.trip.step;
-    const isWritten = ['quip', 'truthHero', 'truthWorld', 'twoTruths', 'aboutUs'].includes(this.trip.current!.card.type);
+    const isWritten = ['quip', 'truthHero', 'truthWorld', 'twoTruths', 'aboutUs', 'whose'].includes(this.trip.current!.card.type);
     for (const player of this.ids) {
       if (this.trip.step.id !== id) return;
       const own = isWritten || answer === undefined ? this.someAnswer(player) : answer;
@@ -154,7 +155,7 @@ export class Table {
     }
   }
   /** To the next card of the type, with nobody having answered yet. */
-  toCard(type: 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs'): void {
+  toCard(type: 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose'): void {
     this.playUntil((trip) => trip.step.kind === 'choice' && trip.current!.card.type === type);
   }
   /** To the end of the trip. */

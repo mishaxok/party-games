@@ -2,7 +2,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
-import { ROOMS_NAMESPACE, type WhoQuipCard, type WhoRoomView, type WhoVoteCard } from '@party/shared';
+import { ROOMS_NAMESPACE, type WhoQuipCard, type WhoRoomView, type WhoVoteCard, type WhoWhoseCard } from '@party/shared';
 import { createApp } from '../../app.js';
 import { openDatabase } from '../../db/database.js';
 import { createLogger } from '../../logger.js';
@@ -137,7 +137,7 @@ describe('the protocol of "Кто из нас?"', () => {
   });
 
   it('jokes: nobody gets one before the battles, or its author before the votes are over; the logs never', async () => {
-    await onFirstCard();
+    await onFirstCard({ whose: false });
     const quip = (i: number) => trip(i).card as WhoQuipCard;
     /** Everybody has the step on that Ann's phone has not had before. */
     const turned = async (old: string) => {
@@ -173,6 +173,35 @@ describe('the protocol of "Кто из нас?"', () => {
     await turned(voting);
     expect(quip(0).battle!.outcome!.authors).toHaveLength(2);
     expect(logs).not.toContain('шутка');
+  });
+
+  it('facts: nobody gets one before its turn, or its author before the reveal; the logs never', async () => {
+    await onFirstCard();
+    const turned = async (old: string) => {
+      await expect.poll(() => states.every((room) => room.game.trip!.step.id !== old && room.game.trip!.step.id === trip().step.id)).toBe(true);
+    };
+    while (trip().card?.type !== 'whose') {
+      const { step, card } = trip();
+      if (step.kind !== 'choice') await send(0, { type: 'next', step: step.id });
+      else for (const i of [0, 1, 2, 3]) await send(i, { type: 'answer', step: step.id, answer: card!.type === 'vote' ? ids[0] : 0 });
+      await turned(step.id);
+    }
+    const whose = (i: number) => trip(i).card as WhoWhoseCard;
+    const writing = trip().step.id;
+    traffic.fill('');
+    for (const i of [0, 1, 2]) await send(i, { type: 'answer', step: writing, answer: [`секрет${i}`] });
+    await expect.poll(() => trip(3).card!.answered.count).toBe(3);
+    expect(traffic[3]).not.toContain('секрет');
+    await send(3, { type: 'answer', step: writing, answer: ['секрет3'] });
+    await turned(writing);
+    const author = Number(whose(0).turn!.fact.slice(-1));
+    expect(await send(author, { type: 'answer', step: trip().step.id, answer: ids[(author + 1) % 4] })).toEqual({ ok: true });
+    for (const i of [0, 1, 2, 3].filter((one) => one !== author)) {
+      await expect.poll(() => whose(i).answered.count).toBe(1);
+      expect(whose(i)).toMatchObject({ turn: { isMine: false }, outcome: null, mine: null });
+      expect(traffic[i]).not.toMatch(/authorId|"isMine":true/);
+    }
+    expect(logs).not.toContain('секрет');
   });
 
   it('refuses broken moves and stays alive', async () => {

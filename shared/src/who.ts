@@ -40,6 +40,9 @@ export const heroTruthStops = (length: WhoLength, players: number): readonly num
 const HERO_TRUTH_STOPS = { short: [], normal: [1], long: [1, 5] } as const;
 const HERO_TRUTH_STOPS_OF_THREE = { short: [0], normal: [0, 3], long: [0, 3] } as const;
 
+/** With fewer players a trip has no "whose fact is it": there is hardly anybody to guess from. */
+export const MIN_WHOSE_PLAYERS = 4;
+
 /** "Next" is the host's at once, everybody's after this. */
 export const NEXT_FOR_ALL_MS = 15_000;
 /** "Another question" can be asked for this long after the card has appeared. */
@@ -58,8 +61,10 @@ export const minPlayersOf = (program: WhoProgram): number => (program === 'lies'
 
 export interface WhoSettings {
   program: WhoProgram;
-  /** Battles of jokes on a trip. `length`, `themes`, `facts`, `heroTruth`, `final` and this are only for the trip. */
+  /** Battles of jokes on a trip. `length`, `themes`, `whose`, `facts`, `heroTruth`, `final` and this are only for the trip. */
   jokes: boolean;
+  /** "Whose fact is it" at the first stop of a trip, from MIN_WHOSE_PLAYERS on. */
+  whose: boolean;
   /** Strange facts to lie about on a trip; a short one has no place for them. */
   facts: boolean;
   /** "The truth about the hero" on a trip: see `heroTruthStops`. */
@@ -269,7 +274,30 @@ export interface WhoFinalCard extends WhoCardBase {
   outcome: (WhoChosen & { lie: number }) | null;
 }
 
-export type WhoCard = WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard;
+/** "Whose fact is it": everybody writes about themselves (`entry`), `text` is the topic; then the facts one by one (`turn`), and everybody names the author. */
+export interface WhoWhoseCard extends WhoCardBase {
+  type: 'whose';
+  /** While they write. */
+  entry: WhoTextEntry | null;
+  /** null: they still write, or (on the reveal) there were too few facts. `isMine`: only you are told, and your answer doesn't count. */
+  turn: { number: number; total: number; fact: string; isMine: boolean } | null;
+  /** Whom you can name: everybody but you. */
+  candidates: string[];
+  /** Your answer: a player's id. */
+  mine: string | null;
+  /** On the reveal. */
+  outcome: {
+    authorId: string;
+    /** Who has written the same: their names are right too. */
+    same: string[];
+    /** Player id -> how many have named them; the author's answer is not here. */
+    counts: Record<string, number>;
+    /** Who has named whom; null on a trip with anonymous votes. */
+    choices: Record<string, string> | null;
+  } | null;
+}
+
+export type WhoCard = WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
 
 /** What you are writing on a card, for your phone only: it is there again after a reload. */
 export interface WhoTextEntry {

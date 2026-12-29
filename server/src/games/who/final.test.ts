@@ -7,7 +7,7 @@ import { content, Table } from './table.fixture.js';
 
 const isFinal = (table: Table) => table.trip.plan[table.trip.position.stop]!.id === 'final';
 function intro(players = 4, settings: Partial<WhoSettings> = {}, seed = 1): Table {
-  const table = new Table(players, { length: 'short', jokes: false, heroTruth: false, ...settings }, seed);
+  const table = new Table(players, { length: 'short', jokes: false, whose: false, heroTruth: false, ...settings }, seed);
   expect(table.start()).toBe('ok');
   table.playUntil(() => isFinal(table));
   return table;
@@ -48,7 +48,7 @@ describe('how a trip ends', () => {
 
   it('with the final the last stop counts once and has jokers; without it, twice and none', () => {
     for (const final of [true, false]) {
-      const table = new Table(4, { length: 'short', jokes: false, final });
+      const table = new Table(4, { length: 'short', jokes: false, whose: false, final });
       table.start();
       table.playUntil((trip) => trip.position.stop === 1 && trip.step.kind === 'choice');
       expect(table.view().game.trip!.stop).toMatchObject({ times: final ? 1 : 2, number: 2, total: 2, isFinal: false });
