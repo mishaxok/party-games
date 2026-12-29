@@ -69,7 +69,7 @@ export interface RoomSettings {
   mode: SpyMode;
   difficulty: SpyDifficulty;
   /**
-   * false: "Вживую", questions are asked aloud and the asker taps whom they asked.
+   * false: "Вживую", questions are asked aloud: the asker chooses whom to ask, then says the question is asked.
    * true: "Онлайн", questions and answers are written in the game (the moves `question` and `answer`).
    */
   online: boolean;
@@ -148,6 +148,8 @@ export interface RoundInfo {
   askerId: string;
   /** Who asked the current asker: they can't be asked right back. null for the first asker. */
   askedById: string | null;
+  /** Live mode: whom the asker is asking right now, aloud. null while they choose. */
+  askingId: string | null;
   /** Questions asked so far this round. */
   turnCount: number;
   /** Online mode: the questions and answers, oldest first (empty when playing live). */
@@ -249,12 +251,14 @@ export type GameErrorCode =
   | 'NOT_YOUR_TURN'
   /** Not a player of the room, yourself, or the one who just asked you. */
   | 'INVALID_TARGET'
-  /** `ask` in an online room, or `question` / `answer` in a live one. */
+  /** `ask`, `asked` or `unask` in an online room, or `question` / `answer` in a live one. */
   | 'NOT_IN_THIS_MODE'
   /** An empty or too long question or answer. */
   | 'INVALID_TEXT'
   /** The last question has no answer yet. */
   | 'AWAITING_ANSWER'
+  /** `asked` or `unask` before choosing whom to ask. */
+  | 'NOBODY_CHOSEN'
   /** Nobody asked you anything. */
   | 'NOT_ASKED'
   /** Messages too close to each other (MESSAGE_INTERVAL_MS). */
@@ -267,10 +271,14 @@ export type GameActionResult = { ok: true } | { ok: false; error: GameErrorCode 
 /** What a player may do in "Spy" (the event game:action). */
 export type SpyAction =
   /**
-   * The asker says whom they asked: the turn passes to that player. Not to yourself, and not
-   * right back to whoever just asked you.
+   * Live mode, the asker chooses whom to ask, then asks aloud. Not yourself, and not right back
+   * whoever just asked you. The turn stays until `asked`.
    */
   | { type: 'ask'; targetId: string }
+  /** Live mode, the asker: the question has been asked, the turn passes to the player chosen. */
+  | { type: 'asked' }
+  /** Live mode, the asker: choose somebody else. */
+  | { type: 'unask' }
   /** Online mode, the asker: write a question to a player (the same rules as `ask`). */
   | { type: 'question'; targetId: string; text: string }
   /** Online mode, the player asked: answer. Then it's their turn to ask. */

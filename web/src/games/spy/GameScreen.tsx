@@ -124,6 +124,8 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
           playerId={playerId}
           busy={busy}
           onAsk={(targetId) => void run(() => actions.ask(targetId))}
+          onAsked={() => void run(actions.asked)}
+          onUnask={() => void run(actions.unask)}
         />
       )}
 
@@ -164,6 +166,7 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
                 {isMe && <span className="muted"> {t.you}</span>}
                 {!p.connected && <span title={t.offlinePlace}> 📵</span>}{' '}
                 {p.id === round?.askerId && <span title={t.game.asksNow}>🎤</span>}
+                {p.id === round?.askingId && <span title={t.game.askedNow}>👂</span>}
                 {p.isHost && <span title={t.host}>👑</span>}
               </span>
               <span className="vote-cell">

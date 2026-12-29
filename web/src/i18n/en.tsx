@@ -166,6 +166,7 @@ export const en: Texts = {
       `To accuse someone you need ${countEn(votes, 'vote')} out of ${players}. Tap again to take your vote back.`,
     votes: (n) => countEn(n, 'vote'),
     asksNow: 'Asking now',
+    askedNow: 'Being asked now',
     vote: 'Spy?',
     myVote: 'My vote ✓',
     confirmVote: (name) => `Vote that ${name} is the spy?\nIf most players agree, the round ends.`,
@@ -177,11 +178,21 @@ export const en: Texts = {
 
   turn: {
     label: 'Whose turn',
-    first: 'Asks first',
     now: 'Asking now',
     youFirst: 'You ask first! 🎤',
     you: 'Your turn to ask! 🎤',
-    askAloud: 'Ask a question and tap who you asked:',
+    starts: (name) => `🎤 ${name} starts`,
+    answers: (name) => `🎤 ${name} answers, then asks a question`,
+    youStart: 'You start 🎤',
+    choose: 'Choose who to ask:',
+    answerAloud: 'Answer out loud.',
+    thenChoose: 'Then choose who you will ask:',
+    pair: (asker, target) => `${asker} → ${target}`,
+    youAsk: (target) => `You → ${target}`,
+    asksYou: (asker) => `${asker} is asking you. Listen to the question`,
+    askAloud: 'Ask your question out loud',
+    asked: 'Question asked',
+    chooseOther: 'Choose someone else',
     notBack: (name) => `${name} has just asked you — you can’t ask them right back.`,
   },
 
@@ -266,7 +277,7 @@ export const en: Texts = {
     lookText: 'Hold your finger on the card and it opens. Let go and it closes. Don’t show it to anyone.',
     liveTitle: 'Take turns asking out loud',
     liveText:
-      'The game picks who goes first. Ask aloud and tap the player you asked: now it’s their turn. You can’t ask right back.',
+      'The game picks who goes first. Choose a player, ask aloud and tap “Question asked”: now it’s their turn. You can’t ask right back.',
     onlineTitle: 'Take turns writing questions',
     onlineText:
       'The game picks who goes first. Choose a player and write a question; they answer, and it’s their turn. You can’t ask right back.',
@@ -344,6 +355,7 @@ export const en: Texts = {
       INVALID_ACTION: 'That didn’t work — refresh the page and try again',
       INVALID_TEXT: `Write something — up to ${MAX_MESSAGE_LENGTH} characters`,
       AWAITING_ANSWER: 'Wait for the answer to your question first',
+      NOBODY_CHOSEN: 'Choose who to ask first',
       NOT_ASKED: 'Nobody is asking you now',
       TOO_FAST: 'Not so fast — wait a couple of seconds',
       FEED_FULL: 'There are too many questions in this round already',

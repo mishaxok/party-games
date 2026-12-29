@@ -18,6 +18,9 @@ import {
   backToLobby,
   cardFor,
   castVote,
+  chooseTarget,
+  confirmAsked,
+  dropTarget,
   endRound,
   guessSecret,
   inRound,
@@ -177,6 +180,7 @@ function playing(count = 4): SpyRoom {
     firstAskerId: 'p0',
     askerId: 'p0',
     askedById: null,
+    askingId: null,
     turns: [],
     online: false,
     feed: [],
@@ -426,6 +430,7 @@ describe('words mode', () => {
       firstAskerId: 'p0',
       askerId: 'p0',
       askedById: null,
+      askingId: null,
       turns: [],
       online: false,
       feed: [],
@@ -580,6 +585,58 @@ describe('passTurn ("Чей ход")', () => {
     const room = playing();
     passTurn(room, 'p0', 'p2', NOW);
     expect(roundOf(room)).toMatchObject({ askerId: 'p0', turns: [] });
+  });
+});
+
+describe('a turn in two steps', () => {
+  // playing(): p0 asks first, p1 is the spy.
+  const done = (result: ReturnType<typeof chooseTarget>): SpyRoom => {
+    if (!result.ok) throw new Error(result.error);
+    return result.room;
+  };
+
+  it('choose, take it back, choose another, confirm: only the last one is written down', () => {
+    let room = done(chooseTarget(playing(), 'p0', 'p2'));
+    expect(roundOf(room)).toMatchObject({ askerId: 'p0', askingId: 'p2', turns: [] });
+    for (const viewer of ['p0', 'p2', 'p3', null]) {
+      expect(toRoomView(room, viewer).round).toMatchObject({ askerId: 'p0', askingId: 'p2', turnCount: 0 });
+    }
+    room = done(dropTarget(room, 'p0'));
+    expect(roundOf(room)).toMatchObject({ askerId: 'p0', askingId: null, turns: [] });
+    room = done(chooseTarget(room, 'p0', 'p3'));
+    room = done(confirmAsked(room, 'p0', NOW + 7000));
+    expect(roundOf(room)).toMatchObject({
+      askerId: 'p3',
+      askedById: 'p0',
+      askingId: null,
+      turns: [{ askerId: 'p0', targetId: 'p3', at: NOW + 7000 }],
+    });
+    expect(chooseTarget(room, 'p3', 'p0')).toEqual({ ok: false, error: 'INVALID_TARGET' });
+  });
+
+  it('nobody but the asker confirms, takes back or chooses', () => {
+    const room = done(chooseTarget(playing(), 'p0', 'p2'));
+    for (const other of ['p1', 'p2', 'p3']) {
+      const refused = { ok: false, error: 'NOT_YOUR_TURN' };
+      expect(confirmAsked(room, other)).toEqual(refused);
+      expect(dropTarget(room, other)).toEqual(refused);
+      expect(chooseTarget(room, other, 'p0')).toEqual(refused);
+    }
+  });
+
+  it('there must be a choice, a round, and a live one', () => {
+    const online = withRound(playing(), { ...roundOf(playing())!, online: true });
+    for (const step of [confirmAsked, dropTarget]) {
+      expect(step(playing(), 'p0')).toEqual({ ok: false, error: 'NOBODY_CHOSEN' });
+      expect(step(online, 'p0')).toEqual({ ok: false, error: 'NOT_IN_THIS_MODE' });
+      expect(step(lobbyWith(3), 'p0')).toEqual({ ok: false, error: 'NO_GAME' });
+    }
+  });
+
+  it('voting and guessing go on while a question is being asked', () => {
+    const room = done(chooseTarget(playing(), 'p0', 'p2'));
+    expect(roundOf(vote(room, 'p3', 'p1'))).toMatchObject({ askingId: 'p2', votes: { p3: 'p1' } });
+    expect(guessSecret(room, 'p1', roundOf(room)!.location).ok).toBe(true);
   });
 });
 

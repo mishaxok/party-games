@@ -128,6 +128,7 @@ describe('during a round', () => {
     firstAskerId: 'c',
     askerId: 'c',
     askedById: null,
+    askingId: null,
     turns: [],
     online: false,
     feed: [],
@@ -185,6 +186,14 @@ describe('during a round', () => {
     expect(roundOf(leave(daveAsks(), 'c')!)).toMatchObject({ askerId: 'd', askedById: 'a' });
   });
 
+  it('live: whoever leaves while a question is being asked, nobody is asked by or about them', () => {
+    // Carol is asking Dave, and Alice asked Carol before.
+    const asking = (): SpyRoom => withRound(playing(), { ...round, askedById: 'a', askingId: 'd' });
+    expect(roundOf(leave(asking(), 'd')!)).toMatchObject({ askerId: 'c', askedById: 'a', askingId: null, turns: [] });
+    expect(roundOf(leave(asking(), 'c')!)).toMatchObject({ askerId: 'd', askedById: null, askingId: null, turns: [] });
+    expect(roundOf(leave(asking(), 'a')!)).toMatchObject({ askerId: 'c', askedById: null, askingId: 'd' });
+  });
+
   it('ends when fewer than 3 players are left', () => {
     const room = leave(leave(playing(), 'c')!, 'd');
     expect(roundOf(room!)).toBeNull();
@@ -206,6 +215,7 @@ describe('during a round', () => {
         firstAskerId: 'c',
         askerId: 'c',
         askedById: null,
+        askingId: null,
         turnCount: 0,
         feed: [],
         waitingForId: null,

@@ -23,6 +23,8 @@ export interface Round {
   askerId: string;
   /** Who asked the current asker (they can't be asked right back); null at the start. */
   askedById: string | null;
+  /** Live mode: whom the asker has chosen and is asking now; null while they choose. */
+  askingId: string | null;
   /** Every question of the round, in order. */
   turns: Turn[];
   /** Online mode: questions and answers are written in the game. */

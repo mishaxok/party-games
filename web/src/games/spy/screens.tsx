@@ -1,11 +1,17 @@
 import { spyRoom, type GameErrorCode, type SpyCatalogInfo, type SpyRoomView } from '@party/shared';
 import type { GameScreens } from '../../room/game';
-import { roomCue } from '../../sound/cues';
+import { roomCue, type PublicRoom } from '../../sound/cues';
 import { gameActions, gameError } from './actions';
 import { GameScreen } from './GameScreen';
 import { ResultsScreen } from './ResultsScreen';
 import { rulesLabel, spyRules } from './rules';
 import { SettingsPanel } from './SettingsPanel';
+
+/** The room as the sounds know it: being asked is your turn aloud too, not only in writing. */
+function heardRoom(view: SpyRoomView): PublicRoom {
+  const room = spyRoom(view);
+  return { ...room, round: room.round && { askerId: room.round.askerId, waitingForId: room.round.waitingForId ?? room.round.askingId } };
+}
 
 /** "Spy" for the common screens. The game's own screens read the room side by side (spyRoom). */
 export const spyScreens: GameScreens<SpyRoomView, SpyCatalogInfo> = {
@@ -33,5 +39,5 @@ export const spyScreens: GameScreens<SpyRoomView, SpyCatalogInfo> = {
     const { mode, difficulty, online } = room.game.settings;
     return { cards: spyRules(t, mode, difficulty, online), label: rulesLabel(t, mode, difficulty, online) };
   },
-  cue: (before, now, playerId) => roomCue(before && spyRoom(before), now && spyRoom(now), playerId),
+  cue: (before, now, playerId) => roomCue(before && heardRoom(before), now && heardRoom(now), playerId),
 };
