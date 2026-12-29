@@ -31,13 +31,7 @@ describe('static files', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  it('redirects the site root to /spy', async () => {
-    const res = await fetch(`${baseUrl}/`, { redirect: 'manual' });
-    expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toBe('/spy');
-  });
-
-  it.each(['/spy', '/spy/', '/spy/ABCD', '/who', '/who/ABCD'])('serves the app for %s', async (route) => {
+  it.each(['/', '/?from=chat', '/spy', '/spy/', '/spy/ABCD', '/who', '/who/ABCD'])('serves the app for %s', async (route) => {
     const res = await fetch(`${baseUrl}${route}`);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/html');
@@ -76,13 +70,13 @@ describe('static files', () => {
 });
 
 describe('isAppRoute', () => {
-  it('matches only /spy and its sub-paths', () => {
+  it('matches the home page and the pages of the site with their sub-paths', () => {
     expect(isAppRoute('/spy')).toBe(true);
     expect(isAppRoute('/spy/ABCD')).toBe(true);
     expect(isAppRoute('/spyware')).toBe(false);
     expect(isAppRoute('/packs')).toBe(true);
     expect(isAppRoute('/packsX')).toBe(false);
-    expect(isAppRoute('/')).toBe(false);
+    expect(isAppRoute('/')).toBe(true);
   });
 });
 

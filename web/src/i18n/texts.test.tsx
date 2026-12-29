@@ -2,6 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { en as homeEn } from '../home/texts/en';
+import { ru as homeRu } from '../home/texts/ru';
+import { uk as homeUk } from '../home/texts/uk';
 import { en as packsEn } from '../packs/texts/en';
 import { ru as packsRu } from '../packs/texts/ru';
 import { uk as packsUk } from '../packs/texts/uk';
@@ -27,6 +30,7 @@ function leaves(node: object, path = ''): [string, unknown][] {
 
 describe.each([
   { name: 'the game', languages: [ru, uk, en] },
+  { name: 'the home page', languages: [homeRu, homeUk, homeEn] },
   { name: 'my packs', languages: [packsRu, packsUk, packsEn] },
   { name: 'statistics', languages: [statsRu, statsUk, statsEn] },
   { name: '"Кто из нас?"', languages: [whoRu, whoUk, whoEn] },
@@ -44,8 +48,8 @@ const withoutComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, '').
 const read = (file: string) => withoutComments(readFileSync(join(SRC, file), 'utf8'));
 
 it('English has no Cyrillic, Ukrainian has no letters it does not use', () => {
-  for (const file of ['i18n/en.tsx', 'packs/texts/en.ts', 'stats/texts/en.ts', 'games/who/texts/en.ts']) expect(read(file), file).not.toMatch(/\p{Script=Cyrillic}/u);
-  for (const file of ['i18n/uk.tsx', 'packs/texts/uk.ts', 'stats/texts/uk.ts', 'games/who/texts/uk.ts']) expect(read(file), file).not.toMatch(/[ыэъё]/i);
+  for (const file of ['i18n/en.tsx', 'home/texts/en.ts', 'packs/texts/en.ts', 'stats/texts/en.ts', 'games/who/texts/en.ts']) expect(read(file), file).not.toMatch(/\p{Script=Cyrillic}/u);
+  for (const file of ['i18n/uk.tsx', 'home/texts/uk.ts', 'packs/texts/uk.ts', 'stats/texts/uk.ts', 'games/who/texts/uk.ts']) expect(read(file), file).not.toMatch(/[ыэъё]/i);
 });
 
 it('no text is left in the screens: they all come from the dictionaries', () => {
