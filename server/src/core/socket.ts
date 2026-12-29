@@ -27,7 +27,9 @@ import {
   contextOf,
   entryOf,
   leaveRoom,
+  bringGame,
   momentOf,
+  putAside,
   phaseOf,
   play,
   startGame,
@@ -35,6 +37,7 @@ import {
   welcome,
   viewOf,
   type AnyGame,
+  type GameAside,
 } from './game.js';
 import {
   addPlayer,
@@ -132,6 +135,8 @@ export function registerRooms(
   const rooms = new Map<string, GameRoom>();
   /** room code -> the game it plays. */
   const roomGames = new Map<string, AnyGame>();
+  /** room code -> the games it has left for others, by id: it may come back to them. */
+  const gamesAside = new Map<string, Map<string, GameAside>>();
   const gameIn = (code: string) => roomGames.get(code)!;
   const logOf = (code: string) => logs.get(gameIn(code).info.id)!;
   const view = (room: GameRoom, playerId: string) => viewOf(gameIn(room.code), room, playerId, Date.now());
@@ -175,10 +180,38 @@ export function registerRooms(
 
   function closeRoom(code: string): void {
     rooms.delete(code);
-    clearTimeout(clocks.get(code)?.timer);
-    clocks.delete(code);
+    gamesAside.delete(code);
+    stopClock(code);
     logOf(code).info({ room: code }, 'room closed');
     roomGames.delete(code);
+  }
+
+  /**
+   * The room plays another game. Not through `save`: neither game may be shown the slot of the other
+   * (`onChange`). The game left behind keeps its settings and memory until the room closes.
+   */
+  function switchGame(room: GameRoom, game: AnyGame): void {
+    const { code } = room;
+    const from = gameIn(code).info.id;
+    const aside = gamesAside.get(code) ?? new Map<string, GameAside>();
+    aside.set(from, putAside(room));
+    const next = bringGame(game, room, aside.get(game.info.id), Date.now());
+    aside.delete(game.info.id);
+    gamesAside.set(code, aside);
+    stopClock(code);
+    roomGames.set(code, game);
+    rooms.set(code, next);
+    logOf(code).info({ room: code, from }, 'game switched');
+    for (const player of next.players) {
+      const socket = activeSocket.get(player.id);
+      if (socket?.data.roomCode === code) socket.emit('room:game', { room: view(next, player.id), catalog: game.catalog(player.lang) });
+    }
+    watchDeadline(next);
+  }
+
+  function stopClock(code: string): void {
+    clearTimeout(clocks.get(code)?.timer);
+    clocks.delete(code);
   }
 
   /** Sets the room's one timer to the game's deadline, if it has changed. */
@@ -186,8 +219,7 @@ export function registerRooms(
     const deadline = gameIn(room.code).deadline(room.game, contextOf(room, Date.now()));
     const clock = clocks.get(room.code);
     if (clock?.deadline === deadline) return; // already waiting for it, or the game has been told
-    clearTimeout(clock?.timer);
-    clocks.delete(room.code);
+    stopClock(room.code);
     if (deadline !== null) waitFor(room.code, deadline);
   }
 
@@ -468,6 +500,23 @@ export function registerRooms(
       );
       if (result.ok) logOf(socket.data.roomCode!).info({ room: socket.data.roomCode, type: pack.type, items: pack.items.length }, 'pack added to room');
       ack(result);
+    });
+
+    socket.on('room:setGame', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const { roomCode, playerId } = socket.data;
+      const room = roomCode ? rooms.get(roomCode) : undefined;
+      if (!room || !playerId) return ack({ ok: false, error: 'NOT_IN_ROOM' });
+      if (room.hostId !== playerId) return ack({ ok: false, error: 'NOT_HOST' });
+      const game = byId.get(asString(payload?.game));
+      if (!game) return ack({ ok: false, error: 'UNKNOWN_GAME' });
+      const current = gameIn(room.code);
+      if (game === current) return ack({ ok: true });
+      // The database keeps the settings of one game: those of another would take their place.
+      if (room.company) return ack({ ok: false, error: 'NOT_IN_THIS_GAME' });
+      if (phaseOf(current, room) === 'playing') return ack({ ok: false, error: 'GAME_IN_PROGRESS' });
+      switchGame(room, game);
+      ack({ ok: true });
     });
 
     socket.on('room:pin', (payload, ack) => {

@@ -8,6 +8,11 @@
 - Node.js 26 LTS (через nvm, версия в .nvmrc).
 - server: Node.js + Socket.IO; он же отдаёт собранный фронтенд (web/dist). Порт 3000.
   Один Socket.IO-сервер на платформу и один namespace на все игры — `/rooms`: комнату определяет только код.
+  Смена игры в комнате: `room:setGame { game }` — только хост, не во время партии; код, игроки и хост остаются. Каждый телефон получает
+  `room:game { room, catalog }`: комната и наборы новой игры на языке игрока одним сообщением, адрес сайт меняет сам. Оставленная игра
+  (`gamesAside` в core/socket.ts) хранит настройки и память, пока комната открыта, без результатов; при возврате ядро
+  сообщает ей, кто ушёл (`playerLeft`) и пришёл (`playerJoined`). Мимо `save`: `onChange` не должен получить состояние чужой игры.
+  Комната компании игру не меняет (`NOT_IN_THIS_GAME`, до задачи 29). Кнопки в лобби пока нет (задача 28). Тесты — core/socket.test.ts, games/switch.test.ts.
   `GET /health` — для healthcheck Docker и Uptime Kuma: `{"ok","db"}`, 503 если база не отвечает.
   Внутренний порт 9300 (`INTERNAL_PORT`, server/src/internal.ts, не публикуется через Cloudflare):
   `GET /status` → `{"rooms","roundsInProgress","playersOnline"}` для скриптов деплоя, `GET /metrics` — для

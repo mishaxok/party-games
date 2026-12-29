@@ -119,6 +119,9 @@ export function RoomApp({ games, pageGame, codeFromUrl }: Props) {
     const onDisconnect = () => setConnected(false);
     const onState = (room: AnyRoom) =>
       setSession((current) => (current && current.room.code === room.code ? { ...current, room } : current));
+    // Another game in the same room, with its own content to choose from.
+    const onGame = ({ room, catalog }: { room: AnyRoom; catalog: unknown }) =>
+      setSession((current) => (current && current.room.code === room.code ? { ...current, room, catalog } : current));
     const onRestarting = () => setRestarting(true);
     const onEnded = () => {
       replaced.current = true;
@@ -129,6 +132,7 @@ export function RoomApp({ games, pageGame, codeFromUrl }: Props) {
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('room:state', onState);
+    socket.on('room:game', onGame);
     socket.on('session:ended', onEnded);
     socket.on('server:restarting', onRestarting);
     if (socket.connected) onConnect();
@@ -136,6 +140,7 @@ export function RoomApp({ games, pageGame, codeFromUrl }: Props) {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('room:state', onState);
+      socket.off('room:game', onGame);
       socket.off('session:ended', onEnded);
       socket.off('server:restarting', onRestarting);
     };
@@ -160,7 +165,10 @@ export function RoomApp({ games, pageGame, codeFromUrl }: Props) {
   const room = session?.room ?? null;
   const playerId = session?.playerId ?? '';
   useEffect(() => {
-    const cue = screens?.cue(heardRoom.current, room, playerId);
+    const before = heardRoom.current;
+    // A game can't read the room of another one: after a switch there is nothing to compare with.
+    const switched = before && room && before.game.id !== room.game.id;
+    const cue = switched ? null : screens?.cue(before, room, playerId);
     heardRoom.current = room;
     if (cue) playCue(cue);
   }, [screens, room, playerId]);

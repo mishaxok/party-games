@@ -208,6 +208,29 @@ export function welcome<Slot extends AnyGameSlot>(
   return game.playerJoined ? { ...room, game: game.playerJoined(room.game, playerId, contextOf(room, now)) } : room;
 }
 
+/** A game the room has left for another one, kept while the room is open. */
+export interface GameAside {
+  /** The settings and the memory; the results are closed. */
+  slot: AnyGameSlot;
+  /** Who was in the room then. */
+  playerIds: readonly string[];
+}
+
+export function putAside(room: Room): GameAside {
+  return { slot: { ...room.game, state: null }, playerIds: room.players.map((p) => p.id) };
+}
+
+/** The room with another game in it: a new one, or as it was left (`aside`), told of who has gone and come since. */
+export function bringGame(game: AnyGame, room: Room, aside: GameAside | undefined, now: number): Room {
+  const known = aside?.playerIds ?? [];
+  const gone = known.filter((id) => !room.players.some((p) => p.id === id));
+  const fresh = room.players.filter((p) => !known.includes(p.id));
+  let next: Room = { ...room, game: aside?.slot ?? game.newSlot() };
+  for (const playerId of gone) next = tellGame(game, next, { type: 'playerLeft', playerId }, now);
+  for (const { id } of fresh) next = welcome(game, next, id, now);
+  return next;
+}
+
 export function momentOf<Slot extends AnyGameSlot>(room: Room<Slot>): Moment<Slot> {
   const { code, company, game } = room;
   return { code, company: company && { name: company.name }, players: withoutTokens(room), game };
