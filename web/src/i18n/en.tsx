@@ -43,7 +43,7 @@ export const en: Texts = {
     signals: 'Signals',
     sound: 'Sounds',
     vibration: 'Vibration',
-    signalsHint: 'A round starts, your turn, a minute left, time is up, the results. The spy gets the same ones as everyone.',
+    signalsHint: 'A round starts, your turn, a minute left, time is up, the spy is caught, the results. The spy gets the same ones as everyone.',
     done: 'Done',
     reset: 'Reset settings',
   },
@@ -170,11 +170,21 @@ export const en: Texts = {
     askedNow: 'Being asked now',
     vote: 'Spy?',
     myVote: 'My vote ✓',
-    confirmVote: (name) => `Vote that ${name} is the spy?\nIf most players agree, the round ends.`,
+    confirmVote: (name) => `Vote that ${name} is the spy?\nIf most players agree, the vote ends.`,
     guess: { locations: 'I’m the spy — name the location', words: 'I’m the spy — name the word' },
     confirmGuess: (answer) => `Say “${answer}”? You only get one try.`,
     end: 'End the round without a decision',
     confirmEnd: 'End the round without a decision?\nThe spy wasn’t found, so the spy wins.',
+  },
+
+  lastChance: {
+    label: 'Last chance',
+    caught: (name) => `The spy is caught: ${name}!`,
+    toName: { locations: 'Last chance to name the location', words: 'Last chance to name the word' },
+    you: 'You are caught. One try!',
+    wait: (name) => `${name} is choosing an answer. No hints!`,
+    end: 'End the round',
+    confirmEnd: 'End the round without waiting for the answer?\nThe spy is caught, so the civilians win.',
   },
 
   turn: {
@@ -229,7 +239,12 @@ export const en: Texts = {
     title: (n) => `Round ${n} results`,
     spyWon: 'The spy won 🕵️',
     civiliansWon: 'The civilians won 🎉',
-    caught: 'Most players found the spy',
+    caughtSilent: 'The spy was caught and gave no answer in time',
+    caughtMissed: (guess) => `The spy was caught. The last try, “${guess}”, was wrong`,
+    caughtGuessed: {
+      locations: (guess) => `The spy was caught but named the location: “${guess}”`,
+      words: (guess) => `The spy was caught but named the word: “${guess}”`,
+    },
     wrongAccusation: (name) => `A civilian was accused: ${name}`,
     guessed: {
       locations: (guess) => `The spy guessed the location: “${guess}”`,
@@ -283,8 +298,12 @@ export const en: Texts = {
     onlineText:
       'The game picks who goes first. Choose a player and write a question; they answer, and it’s their turn. You can’t ask right back.',
     voteTitle: 'Vote for a suspect',
-    voteText:
-      'You can vote at any moment. Most players caught the spy — the civilians win. Accused a civilian — the spy wins.',
+    voteText: {
+      locations:
+        'You can vote at any moment. If most players catch the spy, the spy has 45 seconds to name the location. Accused a civilian — the spy wins.',
+      words:
+        'You can vote at any moment. If most players catch the spy, the spy has 45 seconds to name the word. Accused a civilian — the spy wins.',
+    },
     difficultyTitle: (difficulty) => `Difficulty: ${difficulty}`,
     oneTry: {
       locations: { list: 'Naming the location', type: 'Typing the location' },
@@ -355,6 +374,7 @@ export const en: Texts = {
       INVALID_TEXT: `Write something — up to ${MAX_MESSAGE_LENGTH} characters`,
       AWAITING_ANSWER: 'Wait for the answer to your question first',
       NOBODY_CHOSEN: 'Choose who to ask first',
+      LAST_CHANCE: 'Only the spy’s answer counts now',
       NOT_ASKED: 'Nobody is asking you now',
       TOO_FAST: 'Not so fast — wait a couple of seconds',
       FEED_FULL: 'There are too many questions in this round already',

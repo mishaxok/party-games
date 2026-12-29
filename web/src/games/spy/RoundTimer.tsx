@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RoundInfo } from '@party/shared';
 import { useT } from '../../i18n';
 import { timerCue } from '../../sound/cues';
 import { playCue } from '../../sound/play';
@@ -7,8 +6,16 @@ import { formatRemaining, serverNow } from '../../room/clock';
 
 const WARNING_MS = 60_000;
 
+interface Props {
+  /** Server time, ms. */
+  endsAt: number;
+  durationMs: number;
+  /** What to do when the time is up. */
+  upHint?: string;
+}
+
 /** Countdown to the server's end time; every phone shows the same numbers. */
-export function RoundTimer({ round }: { round: RoundInfo }) {
+export function RoundTimer({ endsAt, durationMs, upHint }: Props) {
   const t = useT();
   const [now, setNow] = useState(serverNow);
 
@@ -17,7 +24,7 @@ export function RoundTimer({ round }: { round: RoundInfo }) {
     return () => clearInterval(id);
   }, []);
 
-  const remaining = round.endsAt - now;
+  const remaining = endsAt - now;
   const timeUp = remaining <= 0;
 
   const before = useRef(remaining);
@@ -27,7 +34,7 @@ export function RoundTimer({ round }: { round: RoundInfo }) {
     if (cue) playCue(cue);
   }, [remaining]);
 
-  const share = Math.min(1, Math.max(0, remaining / round.durationMs));
+  const share = Math.min(1, Math.max(0, remaining / durationMs));
   const state = timeUp ? 'up' : remaining <= WARNING_MS ? 'warning' : '';
 
   return (
@@ -35,7 +42,7 @@ export function RoundTimer({ round }: { round: RoundInfo }) {
       {timeUp ? (
         <>
           <p className="timer-value">{t.game.timeUp}</p>
-          <p className="muted">{t.game.discuss}</p>
+          {upHint && <p className="muted">{upHint}</p>}
         </>
       ) : (
         <p className="timer-value">{formatRemaining(remaining)}</p>

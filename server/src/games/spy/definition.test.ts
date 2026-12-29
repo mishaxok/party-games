@@ -33,7 +33,7 @@ describe('"Spy" as a game of the platform', () => {
     expect(can(playing())).toEqual({ ok: false, error: 'GAME_IN_PROGRESS' });
   });
 
-  it('has no deadline: its timer only shows the time', () => {
+  it('has no deadline until the last chance: its timer only shows the time', () => {
     for (const room of [lobby(3), playing()]) expect(spy.deadline(room.game, contextOf(room, NOW + 1e9))).toBeNull();
   });
 

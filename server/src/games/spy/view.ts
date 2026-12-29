@@ -33,12 +33,24 @@ function choicesIn(choices: readonly LocalText[], lang: PackLang): string[] {
   return [...new Set(choices.map((text) => textIn(text, lang)))].sort((a, b) => a.localeCompare(b, lang));
 }
 
+function outcomeIn(outcome: StoredResult['outcome'], lang: PackLang): RoundResult['outcome'] {
+  switch (outcome.kind) {
+    case 'spy-caught':
+      return { ...outcome, guess: outcome.guess === null ? null : textIn(outcome.guess, lang) };
+    case 'spy-guessed':
+      return { ...outcome, guess: textIn(outcome.guess, lang) };
+    case 'spy-missed':
+      return { ...outcome, guess: textIn(outcome.guess, lang) };
+    default:
+      return outcome;
+  }
+}
+
 function resultIn(result: StoredResult, lang: PackLang): RoundResult {
-  const { outcome } = result;
   return structuredClone({
     ...result,
     location: textIn(result.location, lang),
-    outcome: 'guess' in outcome ? { ...outcome, guess: textIn(outcome.guess, lang) } : outcome,
+    outcome: outcomeIn(result.outcome, lang),
   });
 }
 
@@ -75,6 +87,12 @@ export function spyView(slot: SpySlot, viewer: Viewer, ctx: GameContext): SpyVie
           waitingForId: round.waitingForId,
           votes: { ...round.votes },
           votesNeeded: votesNeeded(ctx.players.length),
+          // Who the spy is becomes public here, and not a moment earlier.
+          lastChance: round.lastChance && {
+            endsAt: round.lastChance.endsAt,
+            spyId: round.spyId,
+            spyName: round.names[round.spyId] ?? '?',
+          },
         }
       : null,
     result: result ? resultIn(result, viewer.lang) : null,

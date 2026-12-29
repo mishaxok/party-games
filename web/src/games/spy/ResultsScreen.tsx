@@ -14,11 +14,11 @@ interface Props {
 function explain(t: Texts['results'], outcome: RoundOutcome, mode: SpyMode): string {
   switch (outcome.kind) {
     case 'spy-caught':
-      return t.caught;
+      return outcome.guess === null ? t.caughtSilent : t.caughtMissed(outcome.guess);
     case 'wrong-accusation':
       return t.wrongAccusation(outcome.accusedName);
     case 'spy-guessed':
-      return t.guessed[mode](outcome.guess);
+      return (outcome.lastChance ? t.caughtGuessed : t.guessed)[mode](outcome.guess);
     case 'spy-missed':
       return t.missed(outcome.guess);
     case 'no-decision':

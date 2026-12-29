@@ -38,8 +38,11 @@ export const askQuestion = (room: SpyRoom, playerId: string, targetId: unknown, 
   play(room, playerId, { type: 'question', targetId, text }, now);
 export const answerQuestion = (room: SpyRoom, playerId: string, text: unknown, now: number) =>
   play(room, playerId, { type: 'answer', text }, now);
-export const castVote = (room: SpyRoom, playerId: string, suspectId: unknown) =>
-  play(room, playerId, { type: 'vote', suspectId });
+export const castVote = (room: SpyRoom, playerId: string, suspectId: unknown, now = 0) =>
+  play(room, playerId, { type: 'vote', suspectId }, now);
+/** The time given by the game's deadline is over. */
+export const timeOut = (room: SpyRoom, now = 0) => core.tellGame(spy, room, { type: 'timeout' }, now);
+export const deadlineOf = (room: SpyRoom) => spy.deadline(room.game, core.contextOf(room, 0));
 export const guessSecret = (room: SpyRoom, playerId: string, guess: unknown) =>
   play(room, playerId, { type: 'guess', guess });
 export const endRound = (room: SpyRoom, playerId: string) => play(room, playerId, { type: 'end' });

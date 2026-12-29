@@ -21,10 +21,13 @@ export interface RoundRecord {
   durationMs: number;
   winner: Winner;
   outcome: RoundOutcome['kind'];
-  /** What the spy named, if the spy guessed. */
+  /**
+   * What the spy named, if that decided the round. Not the wrong last try of a spy voted out: the
+   * table has a guess only with 'spy-guessed' and 'spy-missed'.
+   */
   spyGuess: string | null;
   packs: { id: string; title: string }[];
-  /** Everyone at the end of the round, the spy too; role: a civilian's role in the location. */
+  /** Everyone at the end of the round, and the spy even if they left during the last chance; role: a civilian's role in the location. */
   players: { name: string; role: string | null }[];
   /** Final votes. */
   votes: { voterName: string; suspectName: string }[];
@@ -60,7 +63,10 @@ export function roundRecord(before: Moment<SpySlot>, after: Moment<SpySlot>, end
     outcome: result.outcome.kind,
     spyGuess: guess,
     packs: round.packs.map((pack) => ({ ...pack })),
-    players: after.players.map((p) => ({ name: p.name, role: canonicalOrNull(round.roles[p.id]) })),
+    players: [
+      ...after.players.map((p) => ({ name: p.name, role: canonicalOrNull(round.roles[p.id]) })),
+      ...(after.players.some((p) => p.id === round.spyId) ? [] : [{ name: nameOf(round.spyId), role: null }]),
+    ],
     // From the results, not from `before`: the vote that ended the round is only there.
     votes: result.votes.flatMap(({ voterName, suspectName }) => (suspectName ? [{ voterName, suspectName }] : [])),
     turns: round.turns.map((turn) => ({

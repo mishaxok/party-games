@@ -488,6 +488,28 @@ button:disabled {
   color: var(--on-accent);
 }
 
+/* ---- The spy's last chance ---- */
+.last-chance {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+
+.last-chance p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The spy's list may be longer than the screen: the time stays in sight. */
+.last-chance-timer {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 0;
+  background: var(--bg);
+}
+
 /* ---- Online mode: the feed of questions and answers ---- */
 .online {
   display: flex;

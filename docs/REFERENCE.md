@@ -408,6 +408,13 @@
   Экран — web/src/games/spy/OnlinePanel.tsx (вместо TurnPanel): лента всем, спрашивающему — выбор игрока и поле вопроса,
   спрошенному — поле ответа (Enter — отправить). E2E — e2e/online.spec.ts.
 
+- Последний шанс (SPEC-spy-turns 1, оба режима): большинство за шпиона не заканчивает раунд, а ставит `round.lastChance { endsAt }` на
+  `LAST_CHANCE_MS` = 45 с. Фаза та же (`playing`); всем уходит `RoundInfo.lastChance { endsAt, spyId, spyName }` — раньше имени шпиона
+  в трафике нет. Работают только `guess` шпиона и `end` хоста, остальное — `LAST_CHANCE`. Верно — `spy-guessed` с `lastChance: true`; неверно —
+  `spy-caught` с `guess`; время вышло (`deadline` → `timeout`), хост завершил или шпион вышел — `spy-caught` с `guess: null`.
+  Уход мирного ничего не меняет; голоса и имена вышедших остаются в итогах (`round.names`). Сигнал `reveal` — одинаковый у всех.
+  Экран — web/src/games/spy/LastChance.tsx, тесты — lastChance.test.ts, E2E — e2e/last-chance.spec.ts.
+
 ### База
 - SQLite через встроенный `node:sqlite` (server/src/db/database.ts): WAL, foreign_keys, busy_timeout 5 с.
   Файл — `DB_PATH`: по умолчанию data/party.db (в .gitignore), в Docker — /app/data/party.db на томе `party-data`.
@@ -468,9 +475,9 @@
 - `rounds` — раунд: `mode`, `difficulty`, `online` (0/1), `item` (локация или слово), `category`, `spy_id` →
   company_players, `started_at`/`ended_at` (ISO, UTC), `duration_ms` (сколько шёл на самом деле), `winner`
   (spy/civilians), `outcome` (spy-caught, wrong-accusation, spy-guessed, spy-missed, no-decision), `spy_guess`
-  (что назвал шпион; есть только при spy-guessed/spy-missed — следит CHECK).
+  (что назвал шпион; есть только при spy-guessed/spy-missed — следит CHECK; неверный последний шанс — spy-caught без ответа).
 - `round_packs` (`round_id`, `pack_id`, `title` — копия, пак могут изменить или удалить).
-- `round_players` — кто играл (шпион тоже): `round_id`, `player_id`, `role` (роль мирного; у шпиона и в словах NULL).
+- `round_players` — кто играл (шпион тоже, даже если вышел во время последнего шанса): `round_id`, `player_id`, `role` (роль мирного; у шпиона и в словах NULL).
 - `votes` — итоговые голоса: `round_id`, `voter_id`, `suspect_id` (один голос на игрока, не за себя). Нет строки —
   не голосовал.
 - `turns` — ходы по порядку: `round_id`, `seq` (1, 2, 3…), `asker_id`, `target_id`, `at_ms` (от начала раунда).

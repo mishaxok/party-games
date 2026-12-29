@@ -118,7 +118,7 @@ describe('a room with three languages', () => {
     const after = finish(withRound(room, { ...roundOf(room)!, location: word.text }), guess);
     expect(resultOf(after)!.winner).toBe('spy');
     // The other names stay on the server.
-    expect(toRoomView(after, 'ru').result!.outcome).toEqual({ kind: 'spy-guessed', guess: name });
+    expect(toRoomView(after, 'ru').result!.outcome).toEqual({ kind: 'spy-guessed', guess: name, lastChance: false });
   });
 
   it('writes one location to the statistics whatever the languages', () => {

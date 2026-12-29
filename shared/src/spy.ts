@@ -64,6 +64,9 @@ export const MESSAGE_INTERVAL_MS = 2000;
 /** Online mode: at most this many questions per round (they live in the server's memory). */
 export const MAX_FEED_ENTRIES = 300;
 
+/** The spy voted out has this long to name the location or the word. */
+export const LAST_CHANCE_MS = 45_000;
+
 /** What the host can change in the lobby. */
 export interface RoomSettings {
   mode: SpyMode;
@@ -160,16 +163,21 @@ export interface RoundInfo {
   votes: Record<string, string>;
   /** Votes one suspect needs to end the round (more than half of the players). */
   votesNeeded: number;
+  /**
+   * The majority accused the spy, who has one try to name the location or the word until `endsAt`
+   * (server time, ms). Only now everyone learns who the spy is. null before that.
+   */
+  lastChance: { endsAt: number; spyId: string; spyName: string } | null;
 }
 
 /** How a round ended. */
 export type RoundOutcome =
-  /** The majority accused the spy: civilians win. */
-  | { kind: 'spy-caught' }
+  /** The majority accused the spy, whose last try was wrong, or null: there was none. Civilians win. */
+  | { kind: 'spy-caught'; guess: string | null }
   /** The majority accused a civilian: the spy wins. */
   | { kind: 'wrong-accusation'; accusedId: string; accusedName: string }
-  /** The spy named the location (or the word): the spy wins. */
-  | { kind: 'spy-guessed'; guess: string }
+  /** The spy named the location (or the word), maybe with the last chance after the vote: the spy wins. */
+  | { kind: 'spy-guessed'; guess: string; lastChance: boolean }
   /** The spy named a wrong location (or word): civilians win. */
   | { kind: 'spy-missed'; guess: string }
   /** The host ended the round with no majority: the spy got away and wins. */
@@ -259,6 +267,8 @@ export type GameErrorCode =
   | 'AWAITING_ANSWER'
   /** `asked` or `unask` before choosing whom to ask. */
   | 'NOBODY_CHOSEN'
+  /** The spy has been voted out: only the spy's last try counts now. */
+  | 'LAST_CHANCE'
   /** Nobody asked you anything. */
   | 'NOT_ASKED'
   /** Messages too close to each other (MESSAGE_INTERVAL_MS). */
@@ -290,7 +300,7 @@ export type SpyAction =
    * Ends the round either way.
    */
   | { type: 'guess'; guess: string }
-  /** Host only: end the round without a majority (the spy wins). */
+  /** Host only: end the round without a majority (the spy wins), or the spy's last chance (civilians win). */
   | { type: 'end' }
   /** Host only: from the results back to the lobby (to change settings). */
   | { type: 'toLobby' };

@@ -15,15 +15,19 @@ import {
   passTurn,
   playerLeft,
   startRound,
+  timeOver,
 } from './game.js';
 import { spyJournal, type SpyServices } from './journal.js';
 import { parseSpyMove, type SpyMove } from './moves.js';
 import { addCustomSet, defaultSettings, restoreSettings, toCustomSet, updateSettings } from './settings.js';
-import { newSpySlot, type SpySlot } from './state.js';
+import { newSpySlot, roundOf, type SpySlot } from './state.js';
 import { spyLobbyView, spyView, type SpyLobbyView, type SpyView } from './view.js';
 
 type Definition = GameDefinition<SpySlot, SpyMove, GameErrorCode, SpyCatalogInfo, SpyLobbyView, SpyView>;
 export type SpyDefinition = Definition & Required<Pick<Definition, 'addPack' | 'onChange'>>;
+
+/** What still counts when the spy is voted out: no votes, no questions. */
+const LAST_CHANCE_MOVES: ReadonlySet<SpyMove['type']> = new Set(['guess', 'end', 'toLobby']);
 
 /** `catalog`: the built-in sets. */
 export function spyGame(catalog: SpyCatalog, services: SpyServices = {}): SpyDefinition {
@@ -45,9 +49,11 @@ export function spyGame(catalog: SpyCatalog, services: SpyServices = {}): SpyDef
     parseMove: parseSpyMove,
     reduce(slot, action, ctx) {
       if (action.type === 'playerLeft') return { ok: true, slot: playerLeft(slot, ctx, action.playerId) };
+      if (action.type === 'timeout') return { ok: true, slot: timeOver(slot, ctx) };
       // Someone offline keeps their turn and their vote: the round waits for them.
       if (action.type !== 'player') return { ok: true, slot };
       const { playerId, move } = action;
+      if (roundOf(slot)?.lastChance && !LAST_CHANCE_MOVES.has(move.type)) return { ok: false, error: 'LAST_CHANCE' };
       switch (move.type) {
         case 'ask':
           return chooseTarget(slot, ctx, playerId, move.targetId);
@@ -69,8 +75,9 @@ export function spyGame(catalog: SpyCatalog, services: SpyServices = {}): SpyDef
           return backToLobby(slot, ctx, playerId);
       }
     },
-    // The timer only shows the time: when it is over, the players finish the round themselves.
-    deadline: () => null,
+    // The round's timer only shows the time: when it is over, the players finish the round themselves.
+    // The spy's last chance does end by itself.
+    deadline: (slot) => roundOf(slot)?.lastChance?.endsAt ?? null,
     phase: (state) => state.phase,
     lobbyView: spyLobbyView,
     view: spyView,
