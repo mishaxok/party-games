@@ -50,7 +50,7 @@ describe('points of a battle', () => {
 });
 
 function writing(players = 4, settings: Partial<WhoSettings> = {}, seed = 1): Table {
-  const table = new Table(players, { length: 'short', ...settings }, seed);
+  const table = new Table(players, { length: 'short', final: false, ...settings }, seed);
   table.start();
   table.toCard('quip');
   return table;

@@ -58,12 +58,14 @@ export const minPlayersOf = (program: WhoProgram): number => (program === 'lies'
 
 export interface WhoSettings {
   program: WhoProgram;
-  /** Battles of jokes on a trip. `length`, `themes`, `facts`, `heroTruth` and this are only for the trip. */
+  /** Battles of jokes on a trip. `length`, `themes`, `facts`, `heroTruth`, `final` and this are only for the trip. */
   jokes: boolean;
   /** Strange facts to lie about on a trip; a short one has no place for them. */
   facts: boolean;
   /** "The truth about the hero" on a trip: see `heroTruthStops`. */
   heroTruth: boolean;
+  /** "Two truths and a lie" after the last stop of a trip. Without it the last stop counts double. */
+  final: boolean;
   length: WhoLength;
   /** Not for an evening of lies: its facts are for any table. */
   level: WhoLevel;
@@ -245,7 +247,22 @@ export interface WhoHeroTruthCard extends WhoBluffCard {
   outcome: (WhoBluffOutcome & { matched: string[] }) | null;
 }
 
-export type WhoCard = WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoTruthCard | WhoHeroTruthCard;
+/** The final, "two truths and a lie": first everybody writes (`entry`), then the others look for the lie of each (`turn`). */
+export interface WhoFinalCard extends WhoCardBase {
+  type: 'twoTruths';
+  /** While they write: two truths, then the lie. */
+  entry: WhoTextEntry | null;
+  /** Whose statements are on the screens; null: they still write, or (on the reveal) there are none. */
+  turn: { authorId: string; number: number; total: number; statements: string[] } | null;
+  /** Your answer: the number of the statement. */
+  mine: number | null;
+  /** For the author only, while the others choose. */
+  watching: WhoChosen | null;
+  /** On the reveal. */
+  outcome: (WhoChosen & { lie: number }) | null;
+}
+
+export type WhoCard = WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard;
 
 /** What you are writing on a card, for your phone only: it is there again after a reload. */
 export interface WhoTextEntry {
@@ -271,8 +288,8 @@ export interface WhoTableRow {
 
 export interface WhoTrip {
   program: WhoProgram;
-  /** A stop, or a round of an evening of jokes or lies, which has no title. `times`: its points count so many times. */
-  stop: { number: number; total: number; title: string | null; times: number };
+  /** A stop, or a round of an evening of jokes or lies, which has no title. `times`: its points count so many times. `isFinal`: the stops are over, it is the final of the trip. */
+  stop: { number: number; total: number; title: string | null; times: number; isFinal: boolean };
   /** The votes of this trip are shown without names. */
   anonymous: boolean;
   /** After a stop: who is where. */

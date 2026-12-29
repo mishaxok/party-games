@@ -1,7 +1,7 @@
 // Who answered what. What moves here is only CSS (index.css, "the reveal"): everything is on the
 // page at once, and a phone set to less motion shows it at once too.
 import type { ReactNode } from 'react';
-import type { WhoCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoTruthCard, WhoVoteCard } from '@party/shared';
+import type { WhoCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoTruthCard, WhoVoteCard } from '@party/shared';
 import { Avatar } from './Avatar';
 import { Chosen } from './Chosen';
 import { JokeText } from './Quip';
@@ -25,6 +25,8 @@ export function CardReveal({ card, ...props }: Props<WhoCard>) {
     case 'truthHero':
     case 'truthWorld':
       return <TruthReveal card={card} {...props} />;
+    case 'twoTruths':
+      return <FinalReveal card={card} {...props} />;
   }
 }
 
@@ -186,6 +188,37 @@ function TruthReveal({ card, names, playerId }: Props<WhoTruthCard | WhoHeroTrut
             </a>
           </p>
         )}
+      </div>
+    </>
+  );
+}
+
+/** What one player has said about themselves: who has chosen what, then the lie. */
+function FinalReveal({ card, names, playerId }: Props<WhoFinalCard>) {
+  const { final: text, game, truth } = useWhoTexts();
+  const { turn, outcome } = card;
+  if (!turn || !outcome) return <p className="muted hint">{text.nothing}</p>;
+  return (
+    <>
+      <p className="turn about-hero">
+        <Avatar id={turn.authorId} />
+        <span>{text.about(names[turn.authorId] ?? '')}</span>
+      </p>
+      <ul className="players reveal">
+        {turn.statements.map((statement, i) => (
+          <li key={i} className={i === outcome.lie ? 'hero-answer' : ''}>
+            <span className="reveal-name">
+              <b>{statement}</b>
+              <span className="badge">{game.votes(outcome.counts[i]!)}</span>
+            </span>
+            <span className="muted later">{i === outcome.lie ? `🤥 ${text.isLie}` : `✅ ${truth.isTrue}`}</span>
+            {outcome.choices && <Chosen answers={outcome.choices} answer={i} names={names} jokers={null} />}
+          </li>
+        ))}
+      </ul>
+      {/* Not before the lie: the points would give it away. */}
+      <div className="later">
+        <MyPoints card={card} playerId={playerId} />
       </div>
     </>
   );

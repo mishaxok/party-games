@@ -4,6 +4,7 @@ import { shuffle } from '../../random.js';
 import type { Stop, StopCard, WhoContent, WorldFact } from './content.js';
 import { inCircle, pairUp } from './battles.js';
 import type { QuipCard } from './cards/quip.js';
+import type { FinalCard } from './cards/twoTruths.js';
 import type { HeroTruthCard } from './cards/truthHero.js';
 import type { DealtFact, FactCard } from './cards/truthWorld.js';
 import { optionsAtMost } from './bluffs.js';
@@ -12,11 +13,11 @@ import type { PlannedStop, WhoMemory } from './state.js';
 type Random = () => number;
 
 /** The cards this version can play. */
-export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld';
+export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths';
 /** As it is in the content, at the stops. */
 export type PlannedCard = Extract<StopCard, { type: TripCardType }>;
 /** As it is played: the jokes come several at once, each with its authors; the facts belong to no stop. */
-export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' }> | QuipCard | HeroTruthCard | FactCard;
+export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' }> | QuipCard | HeroTruthCard | FactCard | FinalCard;
 
 /** HEROES_PER_STOP in shared counts the heroes of this list. */
 const CARDS_OF_A_STOP: readonly TripCardType[] = ['vote', 'vote', 'vote', 'hero', 'hero'];
@@ -130,6 +131,14 @@ export function buildPlan(
     return { id: stop.id, cards };
   });
 }
+
+/** After the last stop. It is a stop of its own, so that nothing else has to know how a trip ends. */
+export const FINAL_STOP: PlannedStop = { id: 'final', cards: [{ type: 'twoTruths', id: 'final' }] };
+
+/** `order`: whose turn is when. */
+export const dealFinal = (length: WhoLength, order: readonly string[], random: Random): FinalCard => ({
+  type: 'twoTruths', id: 'final', length, order, places: Object.fromEntries(order.map((id) => [id, shuffle([0, 1, 2], random)])),
+});
 
 /** Another card of the same type: of this stop if it has a new one, else new from another stop, else an old one. */
 export function anotherCard(

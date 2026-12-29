@@ -96,7 +96,7 @@ describe('jokers', () => {
   });
 
   it('not for the hero, and none on the last stop, which counts double', () => {
-    const table = onCard('hero', 4, { length: 'short' });
+    const table = onCard('hero', 4, { length: 'short', final: false });
     const { heroId } = table.trip.current!;
     expect(cardOf(table, heroId!).joker).toBeNull();
     expect(table.answer(heroId!, 0, undefined, true)).toBe('NO_JOKER');
@@ -137,7 +137,7 @@ describe('jokers', () => {
 
 describe('the table', () => {
   it('adds up the cards of a stop, and of the trip', () => {
-    const table = onCard('vote', 4, { length: 'short' });
+    const table = onCard('vote', 4, { length: 'short', final: false });
     table.playUntil((trip) => trip.step.kind === 'table');
     const row = (id: string, t = table.view().game.trip!.table!) => t.find((r) => r.playerId === id)!;
     // Three votes, and two hero cards (the hero gets 1000 too when all answer the same).
