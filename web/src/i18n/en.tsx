@@ -67,6 +67,7 @@ export const en: Texts = {
   },
 
   lobby: {
+    game: 'What we play',
     companyCode: 'Your group’s code — it never changes',
     code: 'Room code',
     qr: (code) => `QR code to join room ${code}`,
@@ -308,6 +309,14 @@ export const en: Texts = {
       NOT_IN_ROOM,
       NOT_PINNED: 'The group is already gone',
       NOT_OWNER: 'Only the owner can delete the group',
+      NO_RESPONSE,
+    },
+    setGame: {
+      NOT_IN_ROOM,
+      NOT_HOST: 'Only the host changes the game',
+      GAME_IN_PROGRESS: 'A game is already on — change it once it is over',
+      UNKNOWN_GAME: 'The server doesn’t have this game — reload the page',
+      NOT_IN_THIS_GAME: 'A group’s room plays only one game for now',
       NO_RESPONSE,
     },
     settings: {

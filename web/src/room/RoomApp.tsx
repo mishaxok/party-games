@@ -13,7 +13,7 @@ import type { AnyRoom, SiteGame } from './game';
 import { HomeScreen } from './HomeScreen';
 import { HowToPlay } from './HowToPlay';
 import { LobbyScreen } from './LobbyScreen';
-import { answerOf, type DeleteCompanyOutcome, type PinOutcome, type SettingsOutcome } from './outcomes';
+import { answerOf, type DeleteCompanyOutcome, type PinOutcome, type SetGameOutcome, type SettingsOutcome } from './outcomes';
 import { clearSession, loadSession, saveSession, sessionToSave, shouldResume } from './session';
 import { socket, startGame, TIMEOUT_MS, type AnyEnterResult } from './socket';
 import { useWakeLock } from './useWakeLock';
@@ -207,6 +207,10 @@ export function RoomApp({ games, pageGame, codeFromUrl }: Props) {
     }
   }
 
+  // The other game arrives for everyone (us included) via 'room:game'.
+  const setGame = (gameId: string): Promise<SetGameOutcome> =>
+    answerOf(() => socket.timeout(TIMEOUT_MS).emitWithAck('room:setGame', { game: gameId }));
+
   // The new settings arrive for everyone (us included) via 'room:state'.
   const updateSettings = (patch: object): Promise<SettingsOutcome> =>
     answerOf(() => socket.timeout(TIMEOUT_MS).emitWithAck('room:updateSettings', patch));
@@ -244,11 +248,13 @@ export function RoomApp({ games, pageGame, codeFromUrl }: Props) {
   } else if (session && screens) {
     screen = (
       <LobbyScreen
+        games={Object.values(games)}
         game={game}
         screens={screens}
         room={session.room}
         playerId={session.playerId}
         catalog={session.catalog}
+        onSetGame={setGame}
         onUpdateSettings={updateSettings}
         onAddPack={addPack}
         onPin={pin}

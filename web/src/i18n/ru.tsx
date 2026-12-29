@@ -10,6 +10,7 @@ import {
   type GameErrorCode,
   type PinErrorCode,
   type RoomErrorCode,
+  type SetGameErrorCode,
   type SettingsErrorCode,
 } from '@party/shared';
 import { count, plural, type NumberText } from './plural';
@@ -75,6 +76,7 @@ export const ru = {
   },
 
   lobby: {
+    game: 'Во что играем',
     companyCode: 'Код компании — он не меняется',
     code: 'Код комнаты',
     qr: (code: string) => `QR-код для входа в комнату ${code}`,
@@ -314,6 +316,14 @@ export const ru = {
       NOT_OWNER: 'Удалить компанию может только её владелец',
       NO_RESPONSE,
     } satisfies Record<DeleteCompanyErrorCode | 'NO_RESPONSE', string>,
+    setGame: {
+      NOT_IN_ROOM,
+      NOT_HOST: 'Игру меняет только хост',
+      GAME_IN_PROGRESS: 'Партия уже идёт — игру можно сменить после неё',
+      UNKNOWN_GAME: 'Такой игры на сервере нет — обнови страницу',
+      NOT_IN_THIS_GAME: 'Комната компании пока играет только в одну игру',
+      NO_RESPONSE,
+    } satisfies Record<SetGameErrorCode | 'NO_RESPONSE', string>,
     settings: {
       NOT_IN_ROOM,
       NOT_HOST: 'Настройки меняет только хост',
