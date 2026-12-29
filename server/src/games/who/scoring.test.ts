@@ -3,7 +3,7 @@ import type { WhoHeroCard, WhoSettings, WhoVoteCard } from '@party/shared';
 import { hero } from './cards/hero.js';
 import { vote } from './cards/vote.js';
 import { add, JOKERS, multiply, ranking, share } from './scoring.js';
-import { Table } from './table.fixture.js';
+import { PLAIN, Table } from './table.fixture.js';
 
 /** The points of a vote: whom p1, p2, p3… named. */
 const voted = (...named: string[]) =>
@@ -58,7 +58,7 @@ describe('the arithmetic', () => {
 });
 
 function onCard(type: 'vote' | 'hero' = 'vote', players = 4, settings: Partial<WhoSettings> = {}): Table {
-  const table = new Table(players, { whose: false, ...settings });
+  const table = new Table(players, { ...PLAIN, ...settings });
   table.start();
   table.toCard(type);
   return table;
@@ -137,23 +137,25 @@ describe('jokers', () => {
 
 describe('the table', () => {
   it('adds up the cards of a stop, and of the trip', () => {
-    const table = onCard('vote', 4, { length: 'short', final: false });
+    const table = onCard('vote', 4, { length: 'short', final: false, jokes: true });
     table.playUntil((trip) => trip.step.kind === 'table');
     const row = (id: string, t = table.view().game.trip!.table!) => t.find((r) => r.playerId === id)!;
-    // Three votes, and two hero cards (the hero gets 1000 too when all answer the same).
-    for (const id of table.ids) expect(row(id)).toMatchObject({ place: 1, points: 5000, gained: 5000 });
+    const jokesOf = (others: Record<string, number>) => table.ids.map((id) => row(id).points - others[id]!).sort((a, b) => a - b);
+    const same = (points: number) => Object.fromEntries(table.ids.map((id) => [id, points]));
+    // Two votes and two hero cards (the hero gets 1000 too when all answer the same), then the jokes: in each battle one of the two got both votes.
+    expect(jokesOf(same(4000))).toEqual([0, 0, 1500, 1500]);
+    for (const id of table.ids) expect(row(id).gained).toBe(row(id).points);
+    const first = Object.fromEntries(table.ids.map((id) => [id, row(id).points]));
     table.next();
     expect(table.view().game.trip!.table).toBeNull();
     table.toCard('quip');
-    expect([table.trip.scores.p2, table.trip.stopScores.p2]).toEqual([15_000, 10_000]);
+    expect([table.trip.scores.p2, table.trip.stopScores.p2]).toEqual([first.p2! + 8000, 8000]);
     table.playUntil((trip) => trip.step.kind === 'table');
-    // The jokes: in each battle one of the two got both votes.
-    const jokes = table.ids.map((id) => row(id).points - 15_000);
-    expect(jokes.sort((a, b) => a - b)).toEqual([0, 0, 3000, 3000]);
+    expect(jokesOf(Object.fromEntries(table.ids.map((id) => [id, first[id]! + 8000])))).toEqual([0, 0, 3000, 3000]);
     const { points } = row('p2');
-    expect(row('p2').gained).toBe(points - 5000);
+    expect(row('p2').gained).toBe(points - first.p2!);
     table.next();
-    expect(table.view().game.results).toMatchObject({ early: false, stops: 2, cards: 11 });
+    expect(table.view().game.results).toMatchObject({ early: false, stops: 2, cards: 10 });
     expect(row('p2', table.view().game.results!.table)).toMatchObject({ name: 'P2', points });
   });
 

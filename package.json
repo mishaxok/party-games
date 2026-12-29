@@ -20,7 +20,8 @@
     "typecheck": "tsc -b && tsc -p server/tsconfig.test.json && tsc -p web && tsc -p e2e",
     "e2e": "playwright test",
     "content:check": "tsc -b && node server/dist/games/who/contentCli.js",
-    "content:questions": "tsc -b && node server/dist/games/who/contentCli.js write"
+    "content:questions": "tsc -b && node server/dist/games/who/contentCli.js write",
+    "who:sim": "tsc -b shared && tsx --conditions=development server/src/games/who/balance.fixture.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { WHO_LENGTHS, WHO_LEVELS, WHO_STOPS, WHO_THEMES, type WhoSettings } from '@party/shared';
+import { chosenSpecialCards, WHO_LENGTHS, WHO_LEVELS, WHO_STOPS, WHO_THEMES, type WhoSettings } from '@party/shared';
 import { allowedStops, anotherCard, buildPlan, cardById, nextHero } from './plan.js';
 import { defaultSettings } from './settings.js';
-import { content, seeded, Table } from './table.fixture.js';
+import { content, PLAIN, seeded, Table } from './table.fixture.js';
 
 const settingsOf = (patch: Partial<WhoSettings>): WhoSettings => ({ ...defaultSettings(), ...patch });
 const nothingSeen = { seenCards: [], seenStops: [] };
@@ -14,21 +14,19 @@ describe('buildPlan', () => {
     for (const length of WHO_LENGTHS) {
       for (const level of WHO_LEVELS) {
         for (let i = 0; i < 200; i++) {
-          const settings = settingsOf({ length, level, whose: false });
-          const plan = buildPlan(content, settings, nothingSeen, random, 4);
+          const plan = buildPlan(content, settingsOf({ length, level }), nothingSeen, random, 4);
           expect(plan).toHaveLength(WHO_STOPS[length]);
           expect(new Set(plan.map((stop) => stop.id)).size).toBe(plan.length);
           const ids = plan.flatMap((stop) => stop.cards.map((card) => card.id));
           expect(new Set(ids).size).toBe(ids.length);
-          const withJokes = plan.flatMap((stop, i) => (stop.cards.some((card) => card.type === 'quip') ? [i + 1] : []));
-          expect(withJokes).toEqual({ short: [2], normal: [3], long: [3, 5] }[length]);
-          const withFacts = plan.flatMap((stop, i) => (stop.cards.at(-1)!.type === 'truthWorld' ? [i + 1] : []));
-          expect(withFacts).toEqual({ short: [], normal: [4], long: [4] }[length]);
-          const withTruths = plan.flatMap((stop, i) => (stop.cards.some((card) => card.type === 'truthHero') ? [i + 1] : []));
-          expect(withTruths).toEqual({ short: [], normal: [2], long: [2, 6] }[length]);
-          for (const [i, stop] of plan.entries()) {
+          expect(plan.map((stop) => stop.cards.at(-1)!.type)).toEqual({
+            short: ['whose', 'quip'],
+            normal: ['whose', 'truthHero', 'quip', 'truthWorld'],
+            long: ['whose', 'truthHero', 'quip', 'truthWorld', 'quip', 'truthHero'],
+          }[length]);
+          for (const stop of plan) {
             expect(stopOf(stop.id).level).toBeLessThanOrEqual(level);
-            expect(stop.cards.map((card) => card.type)).toEqual(['vote', 'vote', 'vote', 'hero', 'hero', ...(withTruths.includes(i + 1) ? ['truthHero'] : []), ...(withJokes.includes(i + 1) ? ['quip'] : []), ...(withFacts.includes(i + 1) ? ['truthWorld'] : [])]);
+            expect(stop.cards.slice(0, -1).map((card) => card.type)).toEqual(['vote', 'vote', 'hero', 'hero']);
             // One comparison for all the cards: thousands of them are slow.
             const wrong = stop.cards.filter(({ type }) => type !== 'truthWorld').filter(({ id, type }) => !id.startsWith(`${stop.id}.${type}.`) || cardById(content, id).level > level);
             expect(wrong).toEqual([]);
@@ -37,6 +35,25 @@ describe('buildPlan', () => {
       }
     }
   }, 20_000); // 1800 trips: a busy computer needs more than the usual five seconds
+
+  it('any special cards turned off, three to ten players: every stop still ends with one, or has a third vote', () => {
+    const random = seeded(11);
+    const turned = [true, false];
+    for (const length of WHO_LENGTHS) {
+      for (let players = 3; players <= 10; players++) {
+        for (const jokes of turned) for (const whose of turned) for (const heroTruth of turned) for (const facts of turned) {
+          const settings = settingsOf({ length, jokes, whose, heroTruth, facts });
+          const special = chosenSpecialCards(settings, players);
+          const plan = buildPlan(content, settings, nothingSeen, random, players);
+          expect(plan.map((stop) => stop.cards.map(({ type }) => type))).toEqual(
+            special.map((card) => (card ? ['vote', 'vote', 'hero', 'hero', card] : ['vote', 'vote', 'vote', 'hero', 'hero'])),
+          );
+          const ids = plan.flatMap((stop) => stop.cards.map(({ id }) => id));
+          expect(new Set(ids).size).toBe(ids.length);
+        }
+      }
+    }
+  });
 
   it('three players have the jokes earlier: other cards will come between them', () => {
     for (const [length, stops] of [['short', [2]], ['normal', [2]], ['long', [2, 5]]] as const) {
@@ -109,7 +126,7 @@ describe('buildPlan', () => {
     expect(new Set(table.room.game.memory.seenStops).size).toBe(13);
 
     // One theme with two stops: soon there is nothing new, and what comes was seen the longest ago.
-    const settings = settingsOf({ level: 0, length: 'short', themes: ['internet', 'home'] });
+    const settings = settingsOf({ ...PLAIN, level: 0, length: 'short', themes: ['internet', 'home'] });
     const votes = stopOf('group-chat').cards.filter((c) => c.type === 'vote' && c.level === 0).map((c) => c.id);
     const plan = buildPlan(content, settings, { seenCards: votes, seenStops: [] }, seeded(), 4);
     const again = plan.find((stop) => stop.id === 'group-chat')!.cards.slice(0, 3).map((card) => card.id);

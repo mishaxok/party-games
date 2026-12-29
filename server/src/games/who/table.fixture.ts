@@ -12,6 +12,9 @@ import { tripOf, type Trip, type WhoSlot } from './state.js';
 export const content = loadWhoContent(fileURLToPath(new URL('../../../../content', import.meta.url)));
 export const who = whoGame(content, { metrics: createMetrics() });
 
+/** No special cards: every stop is three votes and two heroes. */
+export const PLAIN = { jokes: false, whose: false, heroTruth: false, facts: false } as const satisfies Partial<WhoSettings>;
+
 /** The same "chance" every time (mulberry32). */
 export function seeded(seed = 1): () => number {
   let a = seed;

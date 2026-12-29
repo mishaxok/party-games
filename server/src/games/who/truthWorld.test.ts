@@ -7,7 +7,7 @@ import { content, seeded, Table } from './table.fixture.js';
 import { normalizeForDisplay } from './text.js';
 
 function writing(players = 4, settings: Partial<WhoSettings> = {}): Table {
-  const table = new Table(players, { jokes: false, whose: false, final: false, ...settings });
+  const table = new Table(players, { whose: false, final: false, ...settings }); // at the last stop, which counts double
   expect(table.start()).toBe('ok');
   table.toCard('truthWorld');
   return table;
