@@ -147,10 +147,10 @@ function QuipReveal({ card, names, playerId }: Props<WhoQuipCard>) {
 
 /** The lies one after another, each with whom it has fooled; the truth is the last. */
 function TruthReveal({ card, names, playerId }: Props<WhoTruthCard | WhoHeroTruthCard>) {
-  const { truth: text, game } = useWhoTexts();
+  const { truth: text, game, aboutUs } = useWhoTexts();
   const { options, outcome } = card;
   if (card.type === 'truthHero' && card.cancelled) return <p className="turn">{game.cancelled}</p>;
-  if (!options || !outcome) return null;
+  if (!options || !outcome) return <p className="muted hint">{aboutUs.nothing}</p>;
   const { shown, ignored } = revealOrder(outcome);
   const authorsOf = (i: number) => outcome.authors[i]!.map((id) => names[id] ?? '');
   const source = card.type === 'truthWorld' ? card.outcome?.source : undefined;

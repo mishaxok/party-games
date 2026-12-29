@@ -20,17 +20,20 @@ interface Props {
   onSend: (texts: string[]) => Promise<boolean>;
 }
 
-/** Where players write their own answers. Give it the step's id as the key: every step begins anew. */
+/** Where players write their own answers. Give it a new key with every new question: it begins anew. */
 export function TextAnswer({ entry, step, busy, connected, labels, problem, onSend }: Props) {
   const { writing: text } = useWhoTexts();
   const [texts, setTexts] = useState(entry.texts);
   const [withNote] = useState(() => !isNoteRead());
   const drafts = useRef<Drafts>(null);
   const { id, endsAt } = step;
+  // Another question may be on its way: what is typed now must not become the answer to it.
+  const isBusy = useRef(busy);
+  isBusy.current = busy;
 
   useEffect(() => {
     const current = createDrafts({
-      send: (typed) => sendDraft(id, typed),
+      send: async (typed) => !isBusy.current && (await sendDraft(id, typed)),
       timeLeft: () => (endsAt === null ? null : endsAt - serverNow()),
     });
     drafts.current = current;

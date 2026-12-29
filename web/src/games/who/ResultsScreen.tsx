@@ -28,7 +28,7 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
         <h2>{title}</h2>
         {results.early && <p>{early}</p>}
         {results.program === 'trip' && <p className="muted">{texts.results.summary(results.stops, results.cards)}</p>}
-        {results.program !== 'trip' && !results.early && <p className="muted">{texts.evening.summary}</p>}
+        {results.program !== 'trip' && !results.early && <p className="muted">{results.program === 'aboutUs' ? texts.aboutUs.summary : texts.evening.summary}</p>}
       </div>
 
       <Avatars value={room.game.avatars}>

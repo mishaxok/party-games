@@ -48,6 +48,7 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
   const { stop, step, card, names, intro, endsWithoutPlayersAt } = trip;
   /** The words of this evening; null: it is a trip. */
   const own = trip.program === 'trip' ? null : texts[trip.program];
+  const round = trip.program === 'aboutUs' ? texts.settings.programs.aboutUs : evening.rounds[stop.number - 1];
   const few = endsWithoutPlayersAt !== null && (
     <p className="banner" role="status">
       {text.fewPlayers(formatRemaining(endsWithoutPlayersAt - now))}
@@ -55,7 +56,7 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
   );
   const place = (
     <p className="muted trip-place">
-      {stop.isFinal ? final.title : own ? evening.rounds[stop.number - 1] : text.stop(stop.number, stop.total)}
+      {stop.isFinal ? final.title : own ? round : text.stop(stop.number, stop.total)}
       {card && stop.title && (
         <>
           <br />
@@ -95,7 +96,7 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
       {few}
       {step.kind === 'intro' && (
         <div className="card trip-text trip-intro">
-          <h2>{stop.isFinal ? final.title : own ? evening.rounds[stop.number - 1] : stop.title}</h2>
+          <h2>{stop.isFinal ? final.title : own ? round : stop.title}</h2>
           <p>{stop.isFinal ? final.intro : own ? own.about[stop.number - 1] : intro}</p>
           {stop.times > 1 && <p className="turn">{own ? evening.times(stop.times) : text.double}</p>}
         </div>
@@ -134,6 +135,7 @@ function Question({ card, step, now, program = 'trip', title }: QuestionProps) {
   const { game: text, quip, final } = useWhoTexts();
   const labelOf = ({ number, total }: WhoCard) => {
     if (card.type === 'twoTruths') return card.turn ? final.turn(card.turn.number, card.turn.total) : '';
+    if (card.type === 'truthHero' && card.turn) return final.turn(card.turn.number, card.turn.total);
     const battle = card.type === 'quip' ? card.battle : null;
     if (battle) return quip.battle(battle.number, battle.total);
     // An evening of jokes has one card in a round: nothing to count.
@@ -143,7 +145,7 @@ function Question({ card, step, now, program = 'trip', title }: QuestionProps) {
   return (
     <div className="trip-text">
       <StepTimer label={labelOf(card)} step={step} now={now} />
-      <p className="trip-question">{card.type === 'twoTruths' ? (card.entry ? final.write : card.turn ? final.find : '') : card.text || title || quip.writeTwo}</p>
+      <p className="trip-question">{card.type === 'twoTruths' ? (card.entry ? final.write : card.turn ? final.find : '') : card.text || title || (card.type === 'quip' ? quip.writeTwo : '')}</p>
     </div>
   );
 }

@@ -13,6 +13,7 @@ export type CardView =
   | Omit<WhoHeroTruthCard, keyof CommonView>
   | Omit<WhoFinalCard, keyof CommonView>
   /** Their texts are not the card's: they come later, or are not the same for everybody. */
+  | (Omit<WhoHeroTruthCard, keyof CommonView> & Pick<WhoHeroTruthCard, 'text'>)
   | (Omit<WhoTruthCard, keyof CommonView> & Pick<WhoTruthCard, 'text'>)
   | (Omit<WhoQuipCard, keyof CommonView> & Pick<WhoQuipCard, 'text'>);
 type CommonView = Pick<

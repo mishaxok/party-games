@@ -14,10 +14,14 @@ import {
 import type { GameContext, SlotResult } from '../../core/game.js';
 import { shuffle } from '../../random.js';
 import { onlyHere } from './avatars.js';
+import { changeQuestion, type AboutUsData } from './cards/aboutUs.js';
 import { CARD_MODULES } from './cards/index.js';
 import type { WhoContent } from './content.js';
 import { endHappenings, jokerHappenings, lineFor, tableHappenings, type Happening } from './narrator.js';
-import { allowedStops, anotherCard, buildPlan, cardById, dealFact, dealFinal, dealHeroTruth, dealQuips, dealRound, dealTopics, FINAL_STOP, jokesPlan, liesPlan, nextHero, type TripCard } from './plan.js';
+import {
+  aboutUsPlan, allowedStops, anotherCard, buildPlan, cardById, dealAboutUs, dealFact, dealFinal, dealHeroTruth, dealQuips, dealRound, dealTopics, FINAL_STOP,
+  jokesPlan, liesPlan, nextHero, questionAboutUs, type TripCard,
+} from './plan.js';
 import { add, JOKER, JOKERS, LAST_STOP, multiply, ranking, type Points } from './scoring.js';
 import { adultsOf } from './settings.js';
 import { tripOf, type CurrentCard, type PlannedStop, type Trip, type WhoSlot } from './state.js';
@@ -93,6 +97,8 @@ function planOf({ settings, memory }: WhoSlot, ctx: GameContext, content: Conten
       return jokesPlan();
     case 'lies':
       return liesPlan();
+    case 'aboutUs':
+      return aboutUsPlan();
   }
 }
 
@@ -172,7 +178,12 @@ function openCard(slot: WhoSlot, trip: Trip, index: number, ctx: GameContext, co
     const card = dealTopics(content, id, known, ctx.players.length, ctx.random);
     return showCard(slot, opened, card, ctx, { heroId: isLastStop(trip) ? lastOf(trip, ctx) : nextHero(ctx.players, trip, ctx.random) });
   }
-  if (type === 'twoTruths') return showCard(slot, opened, dealFinal(slot.settings.length, fromLast(trip, ctx), ctx.random), ctx);
+  if (type === 'aboutUs') return showCard(slot, opened, dealAboutUs(content, id, slot.settings.level, known, ctx.players, ctx.random), ctx);
+  if (type === 'twoTruths') {
+    // An evening has no length to choose: its final is that of a normal trip.
+    const length = trip.program === 'trip' ? slot.settings.length : 'normal';
+    return showCard(slot, opened, dealFinal(length, fromLast(trip, ctx), ctx.random), ctx);
+  }
   if (type === 'truthWorld') return showCard(slot, opened, dealFact(content, id, ctx.players.length, ctx.random), ctx);
   const planned = cardById(content, id);
   if (planned.type === 'truthHero') return showCard(slot, opened, dealHeroTruth(planned, ctx.players.length, ctx.random), ctx);
@@ -204,12 +215,22 @@ const fromLast = (trip: Trip, ctx: GameContext) =>
   shuffle(ranking(ctx.players, trip.scores, {}), ctx.random).sort((a, b) => b.place - a.place).map(({ playerId }) => playerId);
 
 /** How many times the points of this stop or round count. */
-export const timesOf = (trip: Trip) => (trip.program !== 'trip' ? trip.position.stop + 1 : isLastStop(trip) && !isFinal(trip) ? LAST_STOP : 1);
+export function timesOf(trip: Trip): number {
+  switch (trip.program) {
+    case 'jokes':
+    case 'lies':
+      return trip.position.stop + 1;
+    case 'aboutUs':
+      return 1;
+    case 'trip':
+      return isLastStop(trip) && !isFinal(trip) ? LAST_STOP : 1;
+  }
+}
 
 /** Of an evening: its final. Of a trip: the final, or, without it, the last stop, which counts double, and jokers can't make it four times. */
 export const isLastStop = ({ position, plan }: Trip) => position.stop === plan.length - 1;
 
-/** "Two truths and a lie", after all the stops of a trip. */
+/** "Two truths and a lie", after all the stops of a trip or after an evening of lies about us. */
 export const isFinal = ({ position, plan }: Trip) => plan[position.stop]!.id === FINAL_STOP.id;
 
 /** The narrator's line about the first of these that has one left, if any. */
@@ -462,6 +483,7 @@ export function swapCard(slot: WhoSlot, ctx: GameContext, playerId: string, step
   if (!isSwappable(current, playerId)) return refuse('SWAP_OVER'); // there is no such button
   if (trip.swappedBy.includes(playerId)) return refuse('SWAP_USED');
   if (ctx.now > current.shownAt + SWAP_MS + CLOCK_SLACK_MS) return refuse('SWAP_OVER');
+  if (current.card.type === 'aboutUs') return swapOwnQuestion(slot, trip, current, ctx, playerId, content);
   const planned = trip.plan[position.stop]!;
   const other = anotherCard(
     content,
@@ -480,6 +502,17 @@ export function swapCard(slot: WhoSlot, ctx: GameContext, playerId: string, step
   const plan: PlannedStop[] = trip.plan.with(position.stop, { ...planned, cards });
   const changed = { ...trip, plan, swappedBy: [...trip.swappedBy, playerId] };
   return { ok: true, slot: settle(showCard(slot, changed, card, ctx, { heroId: current.heroId, swapped: true }), ctx, content) };
+}
+
+/** Everybody has a question of their own: only this one changes, and the time goes on. */
+function swapOwnQuestion(slot: WhoSlot, trip: Trip, current: CurrentCard, ctx: GameContext, playerId: string, content: Content): Result {
+  const known = { except: cardsOfTrip(trip), seen: slot.memory.seenCards };
+  const hero = { name: trip.names[playerId]! };
+  const question = questionAboutUs(content, slot.settings.level, known, hero, ctx.players.length, ctx.random);
+  if (!question) return refuse('NO_OTHER_CARD');
+  const data = changeQuestion(current.data as AboutUsData, playerId, question);
+  const [after, changed] = remember(slot, { ...trip, current: { ...current, data }, swappedBy: [...trip.swappedBy, playerId] });
+  return { ok: true, slot: settle(withTrip(after, changed), ctx, content) };
 }
 
 export function backToLobby(slot: WhoSlot, ctx: GameContext, playerId: string): Result {

@@ -48,10 +48,10 @@ export const SWAP_MS = 10_000;
 /** With fewer players the points would tell who voted how anyway. */
 export const MIN_ANONYMOUS_PLAYERS = 4;
 
-/** What the evening is made of: the trip with all kinds of cards, battles of jokes only, or strange facts only. */
-export const WHO_PROGRAMS = ['trip', 'jokes', 'lies'] as const;
+/** What the evening is made of: the trip with all kinds of cards, battles of jokes only, strange facts only, or lies about one another. */
+export const WHO_PROGRAMS = ['trip', 'jokes', 'lies', 'aboutUs'] as const;
 export type WhoProgram = (typeof WHO_PROGRAMS)[number];
-/** An evening of jokes or of lies: two rounds and the final. Their points count once, twice, three times. */
+/** An evening of jokes or of strange facts: two rounds and the final. Their points count once, twice, three times. */
 export const EVENING_ROUNDS = 3;
 /** Lying is fun for two already: the game adds lies of its own. */
 export const minPlayersOf = (program: WhoProgram): number => (program === 'lies' ? 2 : 3);
@@ -67,7 +67,7 @@ export interface WhoSettings {
   /** "Two truths and a lie" after the last stop of a trip. Without it the last stop counts double. */
   final: boolean;
   length: WhoLength;
-  /** Not for an evening of lies: its facts are for any table. */
+  /** Not for an evening of strange facts: they are for any table. */
   level: WhoLevel;
   /** In the order of WHO_THEMES. May be too few to start (`stopsAvailable`). */
   themes: WhoTheme[];
@@ -241,6 +241,13 @@ export interface WhoTruthCard extends WhoBluffCard {
 export interface WhoHeroTruthCard extends WhoBluffCard {
   type: 'truthHero';
   heroId: string;
+  /** On an evening of lies about us: whose turn it is of how many. null: a card of a trip, everybody still writes about themselves, or (on the reveal) there is nobody to speak about. */
+  turn: { number: number; total: number } | null;
+  /**
+   * The same evening, before the turns: everybody writes the truth about themselves (`heroId` is you).
+   * `heroes`: only so many of the truths will be played; null: everybody's.
+   */
+  survey: { heroes: number | null } | null;
   /** For the hero only, while the others choose. */
   watching: WhoChosen | null;
   /** On the reveal. `matched`: whose lie was the truth; it is their answer, their choice is not counted. */
