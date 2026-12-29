@@ -38,7 +38,7 @@ function lineOf(slot: WhoSlot, { players }: GameContext, { lines }: WhoContent):
 }
 
 /** Anonymous: here the points of the others would tell what they have chosen. */
-const ONLY_OWN_POINTS: readonly CardView['type'][] = ['truthWorld', 'truthHero', 'twoTruths'];
+const ONLY_OWN_POINTS: readonly CardView['type'][] = ['truthWorld', 'truthHero', 'twoTruths', 'whose'];
 
 function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: string | null): WhoCard {
   const { card, data, heroId, swapped, cancelled } = current;
@@ -66,6 +66,8 @@ function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: str
         if (!trip.anonymous) return view;
         return { ...view, watching: watching && { ...watching, choices: null }, outcome: outcome && { ...outcome, choices: null } };
       }
+      case 'whose':
+        return view.outcome && trip.anonymous ? { ...view, outcome: { ...view.outcome, choices: null } } : view;
       case 'truthHero': {
         // The hero has left: what they wrote about themselves goes with them.
         if (cancelled) return { ...view, options: null, own: null, outcome: null };

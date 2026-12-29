@@ -58,7 +58,7 @@ describe('the arithmetic', () => {
 });
 
 function onCard(type: 'vote' | 'hero' = 'vote', players = 4, settings: Partial<WhoSettings> = {}): Table {
-  const table = new Table(players, settings);
+  const table = new Table(players, { whose: false, ...settings });
   table.start();
   table.toCard(type);
   return table;

@@ -95,7 +95,7 @@ function playAtRandom(players: number, length: WhoLength, seed: number, anonymou
       if (table.trip.step.id !== id) break;
       table.wait(Math.floor(random() * 3000));
       if (table.trip.step.id !== id || random() < 0.05) continue;
-      if (card.type === 'quip' || card.type === 'truthHero' || card.type === 'twoTruths' || card.type === 'truthWorld') {
+      if (card.type === 'quip' || card.type === 'truthHero' || card.type === 'twoTruths' || card.type === 'truthWorld' || card.type === 'whose') {
         const own = table.someAnswer(player);
         if (own !== null) expect(table.answer(player, own, id)).toBe('ok');
         continue;

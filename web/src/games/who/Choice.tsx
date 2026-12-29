@@ -19,32 +19,39 @@ export function CardChoice({ card, ...props }: ChoiceProps<ChoiceCard>) {
   return card.type === 'vote' ? <VoteChoice card={card} {...props} /> : <HeroChoice card={card} {...props} />;
 }
 
-function VoteChoice({ card, names, playerId, busy, onAnswer }: ChoiceProps<WhoVoteCard>) {
-  const t = useT();
+function VoteChoice({ card, ...props }: ChoiceProps<WhoVoteCard>) {
   const text = useWhoTexts().game;
   return (
     <>
       <p className="muted hint">{text.vote}</p>
-      <ul className="choice-list">
-        {card.candidates.map((id) => (
-          <li key={id}>
-            <button
-              type="button"
-              className={card.mine === id ? 'named selected' : 'named'}
-              aria-pressed={card.mine === id}
-              disabled={busy}
-              onClick={() => onAnswer(id)}
-            >
-              <Avatar id={id} />
-              <span>
-                {names[id]}
-                {id === playerId && ` ${t.you}`}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <NameList card={card} {...props} />
     </>
+  );
+}
+
+/** The players to choose one from. */
+export function NameList({ card, names, playerId, busy, onAnswer }: ChoiceProps<Pick<WhoVoteCard, 'candidates' | 'mine'>>) {
+  const t = useT();
+  return (
+    <ul className="choice-list">
+      {card.candidates.map((id) => (
+        <li key={id}>
+          <button
+            type="button"
+            className={card.mine === id ? 'named selected' : 'named'}
+            aria-pressed={card.mine === id}
+            disabled={busy}
+            onClick={() => onAnswer(id)}
+          >
+            <Avatar id={id} />
+            <span>
+              {names[id]}
+              {id === playerId && ` ${t.you}`}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

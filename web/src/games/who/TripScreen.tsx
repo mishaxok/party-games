@@ -12,6 +12,7 @@ import { PointsTable } from './PointsTable';
 import { CardReveal } from './Reveal';
 import { QuipStep } from './Quip';
 import { revealSeconds, TruthStep } from './Truth';
+import { WhoseStep } from './Whose';
 import { StepTimer } from './StepTimer';
 import { useWhoTexts } from './texts';
 import { useNow } from './useNow';
@@ -81,6 +82,8 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
           <QuipStep card={card} step={step} connected={connected} line={line} />
         ) : card.type === 'twoTruths' ? (
           <FinalStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />
+        ) : card.type === 'whose' ? (
+          <WhoseStep card={card} names={names} step={step} now={now} playerId={playerId} connected={connected} line={line} />
         ) : (
           <TruthStep card={card} names={names} step={step} now={now} playerId={playerId} connected={connected} line={line} />
         )}
@@ -136,6 +139,7 @@ function Question({ card, step, now, program = 'trip', title }: QuestionProps) {
   const labelOf = ({ number, total }: WhoCard) => {
     if (card.type === 'twoTruths') return card.turn ? final.turn(card.turn.number, card.turn.total) : '';
     if (card.type === 'truthHero' && card.turn) return final.turn(card.turn.number, card.turn.total);
+    if (card.type === 'whose' && card.turn) return text.fact(card.turn.number, card.turn.total);
     const battle = card.type === 'quip' ? card.battle : null;
     if (battle) return quip.battle(battle.number, battle.total);
     // An evening of jokes has one card in a round: nothing to count.

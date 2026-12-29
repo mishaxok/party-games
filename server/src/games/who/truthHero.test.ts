@@ -7,7 +7,7 @@ import { defaultSettings } from './settings.js';
 import { content, seeded, Table } from './table.fixture.js';
 
 function writing(players = 4, settings: Partial<WhoSettings> = {}, seed = 1): Table {
-  const table = new Table(players, { jokes: false, facts: false, ...settings }, seed);
+  const table = new Table(players, { jokes: false, whose: false, facts: false, ...settings }, seed);
   expect(table.start()).toBe('ok');
   table.toCard('truthHero');
   return table;

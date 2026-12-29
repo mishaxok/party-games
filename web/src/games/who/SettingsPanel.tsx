@@ -3,6 +3,7 @@ import {
   HEROES_PER_STOP,
   heroTruthStops,
   MIN_ANONYMOUS_PLAYERS,
+  MIN_WHOSE_PLAYERS,
   WHO_LENGTHS,
   WHO_LEVELS,
   WHO_PACES,
@@ -67,6 +68,8 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
   const hasFacts = isTrip && settings.length !== 'short';
   const stops = WHO_STOPS[settings.length];
   const truthStops = heroTruthStops(settings.length, room.players.length).length;
+  const whose = settings.whose ? 'on' : 'off';
+  const hasWhose = isTrip && room.players.length >= MIN_WHOSE_PLAYERS;
   const heroTruth = settings.heroTruth ? 'on' : 'off';
   const final = settings.final ? 'on' : 'off';
   const hasHeroTruth = isTrip && truthStops > 0;
@@ -110,6 +113,11 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
               <p>
                 {text.jokes}: <b>{text.onOff[jokes]}</b>
               </p>
+              {hasWhose && (
+                <p>
+                  {text.whose}: <b>{text.onOff[whose]}</b>
+                </p>
+              )}
               {hasHeroTruth && (
                 <p>
                   {text.heroTruth}: <b>{text.onOff[heroTruth]}</b>
@@ -215,6 +223,16 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
             chosen={jokes}
             onChoose={(option) => void update({ jokes: option === 'on' })}
             hint={text.jokesHint}
+          />
+        )}
+        {hasWhose && (
+          <Choice
+            label={text.whose}
+            options={['on', 'off'] as const}
+            names={text.onOff}
+            chosen={whose}
+            onChoose={(option) => void update({ whose: option === 'on' })}
+            hint={text.whoseHint}
           />
         )}
         {hasHeroTruth && (
