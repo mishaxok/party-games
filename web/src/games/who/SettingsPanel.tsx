@@ -60,6 +60,8 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
 
   const isTrip = settings.program === 'trip';
   const jokes = settings.jokes ? 'on' : 'off';
+  const facts = settings.facts ? 'on' : 'off';
+  const hasFacts = isTrip && settings.length !== 'short';
   const stops = WHO_STOPS[settings.length];
   const heroes = stops * HEROES_PER_STOP;
   // A theme with nothing for this level would be a switch that does nothing.
@@ -99,8 +101,13 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
                 {text.length}: <b>{text.lengths[settings.length]}</b> <span className="muted">· {text.stops(stops)}</span>
               </p>
               <p>
-                {text.jokes}: <b>{text.jokesNames[jokes]}</b>
+                {text.jokes}: <b>{text.onOff[jokes]}</b>
               </p>
+              {hasFacts && (
+                <p>
+                  {text.facts}: <b>{text.onOff[facts]}</b>
+                </p>
+              )}
             </>
           )}
           <p>
@@ -185,10 +192,20 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
           <Choice
             label={text.jokes}
             options={['on', 'off'] as const}
-            names={text.jokesNames}
+            names={text.onOff}
             chosen={jokes}
             onChoose={(option) => void update({ jokes: option === 'on' })}
             hint={text.jokesHint}
+          />
+        )}
+        {hasFacts && (
+          <Choice
+            label={text.facts}
+            options={['on', 'off'] as const}
+            names={text.onOff}
+            chosen={facts}
+            onChoose={(option) => void update({ facts: option === 'on' })}
+            hint={text.factsHint}
           />
         )}
         {isTrip && (

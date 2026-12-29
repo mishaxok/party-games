@@ -16,8 +16,10 @@ export const en: WhoTexts = {
       jokes: 'Battles of jokes only: two rounds and a final. 7–15 minutes.',
     },
     jokes: 'Battles of jokes',
-    jokesNames: { on: 'On', off: 'Off' },
+    onOff: { on: 'On', off: 'Off' },
     jokesHint: 'Once or twice a trip everybody writes a joke and the best one is chosen.',
+    facts: 'Truth or nonsense',
+    factsHint: 'A strange fact about the world: everybody makes up a lie, then looks for the truth.',
     length: 'Length',
     lengths: { short: 'Short', normal: 'Normal', long: 'Long' },
     stops: (n) => countEn(n, 'stop'),
@@ -139,6 +141,19 @@ export const en: WhoTexts = {
     knockout: 'Knockout!',
   },
 
+  truth: {
+    write: 'The fact is real. Fill the gap with a lie they will believe.',
+    lie: (hint: string) => `Your lie — ${hint}`,
+    knew: 'That is the truth itself! Now make up a lie.',
+    choose: 'Which one is true? You can’t choose your own.',
+    yours: 'yours',
+    chosen: 'Answer taken. You can change it.',
+    isTrue: 'The truth',
+    by: (names: string[]) => `Written by ${names.join(', ')}`,
+    byGame: 'a lie from the game',
+    ignored: 'Nobody believed',
+  },
+
   writing: {
     ready: 'Ready',
     change: 'Change',
@@ -176,6 +191,8 @@ export const en: WhoTexts = {
     knockout: { icon: '🥊', name: 'Knockout of the evening', about: 'Every vote went to one joke' },
     brevity: { icon: '✂️', name: 'Brevity', about: 'Jokes as short as a shot' },
     novelist: { icon: '📚', name: 'The novelist', about: 'Jokes with a prologue and an epilogue' },
+    liar: { icon: '🎩', name: 'Grandmaster of lies', about: 'Lies that sounded truer than the truth' },
+    lieDetector: { icon: '🕵️', name: 'Lie detector', about: 'Finds the truth at once' },
     company: { icon: '🤝', name: 'Good company', about: 'It would not be the same without them' },
   },
 
@@ -184,6 +201,7 @@ export const en: WhoTexts = {
     { icon: '👉', title: 'Who of us?', text: 'Everybody secretly chooses who the question is about. Then you see who named whom.' },
     { icon: '🎭', title: 'What will the hero choose?', text: 'The hero honestly says what they would do. The others guess it.' },
     { icon: '😂', title: 'The funniest', text: 'Finish a joke. A secret rival has the same task. The others choose which is funnier.' },
+    { icon: '🤥', title: 'Truth or nonsense', text: 'The fact is real but has a gap. Make up a lie, then find the truth. Points for the truth and for everybody who believed you.' },
     { icon: '🃏', title: 'Points and jokers', text: 'Agree with the others or guess the hero to get points. A joker doubles them for one question. The last stop is double.' },
     { icon: '🔄', title: 'Another question', text: 'Don’t like a question? Once a trip you can replace it. Nobody will know who did.' },
     { icon: '🏆', title: 'The results', text: 'At the end there is a podium and a title for everybody, the last place too.' },

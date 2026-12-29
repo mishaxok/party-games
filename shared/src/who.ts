@@ -52,8 +52,10 @@ export const JOKES_ROUNDS = 3;
 
 export interface WhoSettings {
   program: WhoProgram;
-  /** Battles of jokes on a trip. `length`, `themes` and this are only for the trip. */
+  /** Battles of jokes on a trip. `length`, `themes`, `facts` and this are only for the trip. */
   jokes: boolean;
+  /** Strange facts to lie about on a trip; a short one has no place for them. */
+  facts: boolean;
   length: WhoLength;
   level: WhoLevel;
   /** In the order of WHO_THEMES. May be too few to start (`stopsAvailable`). */
@@ -115,7 +117,7 @@ interface WhoCardBase {
   joker: { left: number; mine: boolean } | null;
   /**
    * On the reveal: player id -> points, and who had a joker on the card (counted in the points).
-   * Not for anonymous votes: until the table nobody knows.
+   * Not for anonymous votes: until the table nobody knows (of a strange fact you are sent your own points).
    */
   points: Record<string, number> | null;
   jokers: string[] | null;
@@ -185,7 +187,36 @@ export interface WhoQuipCard extends WhoCardBase {
   mine: number | null;
 }
 
-export type WhoCard = WhoVoteCard | WhoHeroCard | WhoQuipCard;
+/**
+ * "Truth or nonsense": a real fact with a gap. First everybody writes a lie for it (`entry`), then
+ * looks for the truth among the lies (`options`), which all look alike.
+ */
+export interface WhoTruthCard extends WhoCardBase {
+  type: 'truthWorld';
+  /** In what form to write: "whom?". */
+  hint: string;
+  /** While they write. */
+  entry: WhoTextEntry | null;
+  /** You have written the truth itself: now a lie is wanted. Nobody else is told. */
+  knew: boolean;
+  /** null: they still write. */
+  options: string[] | null;
+  /** Which of them is yours. */
+  own: number | null;
+  /** Your answer: the number of the option. */
+  mine: number | null;
+  /** On the reveal. */
+  outcome: {
+    truth: number;
+    /** Of each option: several, if they have written the same; nobody: the truth or a lie of the game's own. */
+    authors: string[][];
+    counts: number[];
+    /** Player id -> the number of the option; null on a trip with anonymous votes. */
+    choices: Record<string, number> | null;
+  } | null;
+}
+
+export type WhoCard = WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoTruthCard;
 
 /** What you are writing on a card, for your phone only: it is there again after a reload. */
 export interface WhoTextEntry {
@@ -230,7 +261,7 @@ export interface WhoTrip {
 /** One for each player at the end; only "company" may be given to several. */
 export const WHO_TITLES = [
   'telepath', 'ownOpinion', 'star', 'greyCardinal', 'openBook', 'darkHorse', 'allIn', 'lightning',
-  'philosopher', 'comeback', 'steady', 'secondThought', 'selfCritic', 'thrifty', 'soul', 'knockout', 'brevity', 'novelist', 'company',
+  'philosopher', 'comeback', 'steady', 'secondThought', 'selfCritic', 'thrifty', 'soul', 'knockout', 'brevity', 'novelist', 'liar', 'lieDetector', 'company',
 ] as const;
 export type WhoTitle = (typeof WHO_TITLES)[number];
 

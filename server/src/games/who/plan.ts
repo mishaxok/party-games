@@ -4,16 +4,18 @@ import { shuffle } from '../../random.js';
 import type { Stop, StopCard, WhoContent } from './content.js';
 import { inCircle, pairUp } from './battles.js';
 import type { QuipCard } from './cards/quip.js';
+import type { FactCard } from './cards/truthWorld.js';
+import { optionsAtMost } from './bluffs.js';
 import type { PlannedStop, WhoMemory } from './state.js';
 
 type Random = () => number;
 
 /** The cards this version can play. */
-export type TripCardType = 'vote' | 'hero' | 'quip';
-/** As it is in the content. */
+export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthWorld';
+/** As it is in the content, at the stops. */
 export type PlannedCard = Extract<StopCard, { type: TripCardType }>;
-/** As it is played: the jokes come several at once, each with its authors. */
-export type TripCard = Exclude<PlannedCard, { type: 'quip' }> | QuipCard;
+/** As it is played: the jokes come several at once, each with its authors; the facts belong to no stop. */
+export type TripCard = Exclude<PlannedCard, { type: 'quip' }> | QuipCard | FactCard;
 
 /** HEROES_PER_STOP in shared counts the heroes of this list. */
 const CARDS_OF_A_STOP: readonly TripCardType[] = ['vote', 'vote', 'vote', 'hero', 'hero'];
@@ -23,6 +25,11 @@ const PLAYABLE: readonly string[] = ['vote', 'hero', 'quip'] satisfies TripCardT
 const QUIP_STOPS = { short: [1], normal: [2], long: [2, 4] } as const;
 const QUIP_STOPS_OF_THREE = { short: [1], normal: [1], long: [1, 4] } as const;
 const quipStops = (length: WhoLength, players: number): readonly number[] => (players > 3 ? QUIP_STOPS : QUIP_STOPS_OF_THREE)[length];
+
+/** The same for the strange facts: a short trip has no place for them. */
+const FACT_STOPS = { short: [], normal: [3], long: [3] } as const;
+const FACT_STOPS_OF_THREE = { short: [], normal: [2], long: [2, 5] } as const;
+const factStops = (length: WhoLength, players: number): readonly number[] => (players > 3 ? FACT_STOPS : FACT_STOPS_OF_THREE)[length];
 
 /** With friends: this part of the cards is for friends, the rest would do with parents as well. */
 const FRIENDS_SHARE = 0.7;
@@ -88,22 +95,31 @@ function chooseStops(stops: readonly Stop[], { length, level }: WhoSettings, see
  * room has seen comes only when there is nothing new left. Only for settings with enough stops.
  */
 export function buildPlan(
-  content: Pick<WhoContent, 'stops'>,
+  content: Pick<WhoContent, 'stops' | 'facts'>,
   settings: WhoSettings,
   seen: Pick<WhoMemory, 'seenCards' | 'seenStops'>,
   random: Random,
   players: number,
 ): PlannedStop[] {
+  const facts = content.facts.filter(({ level }) => level <= settings.level);
+  const factsOfTrip: string[] = [];
   return chooseStops(allowedStops(content, settings), settings, seen.seenStops, random).map((stop, i) => {
     const used = new Set<string>();
     const types = settings.jokes && quipStops(settings.length, players).includes(i) ? [...CARDS_OF_A_STOP, 'quip' as const] : CARDS_OF_A_STOP;
-    const cards = types.map((type) => {
+    const cards: PlannedStop['cards'] = types.map((type) => {
       const cards = cardsOf([stop], type, settings.level, used);
       const card = pickFresh(cards, seen.seenCards, settings.level, random) ?? pickOldest(cards, seen.seenCards);
       if (!card) throw new Error(`Stop "${stop.id}" has too few "${type}" cards`);
       used.add(card.id);
       return { type, id: card.id };
     });
+    if (settings.facts && factStops(settings.length, players).includes(i)) {
+      const left = facts.filter(({ id }) => !factsOfTrip.includes(id));
+      const fact = pickFresh(left, seen.seenCards, settings.level, random) ?? pickOldest(left, seen.seenCards);
+      if (!fact) throw new Error('Too few facts');
+      factsOfTrip.push(fact.id);
+      cards.push({ type: 'truthWorld', id: fact.id });
+    }
     return { id: stop.id, cards };
   });
 }
@@ -171,6 +187,13 @@ export function dealQuips(
   }
   const tasks = tasksFor(cards.map(({ text }) => text), groups, players, random);
   return { type: 'quip', format: 'single', id: first, ids: cards.map(({ id }) => id), tasks };
+}
+
+/** What is left to chance is decided at once: which of the game's own lies come first, and where each option will stand. */
+export function dealFact({ facts }: Pick<WhoContent, 'facts'>, id: string, players: number, random: Random): FactCard {
+  const { text, hint, truth, accept, decoys } = facts.find((fact) => fact.id === id)!;
+  const places = Array.from({ length: optionsAtMost(players, { decoys }) }, (_, i) => i);
+  return { type: 'truthWorld', id, text, hint, truth, accept, decoys: shuffle(decoys, random), places: shuffle(places, random) };
 }
 
 /** The evening of jokes. What is on its cards is decided when each round begins: `dealRound`. */

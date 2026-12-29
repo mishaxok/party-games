@@ -37,6 +37,8 @@ const MAIN: readonly [WhoTitle, Merit][] = [
   ['openBook', (deeds) => ((openness(deeds) ?? 0) >= 0.5 ? openness(deeds) : null)],
   ['darkHorse', (deeds) => ((openness(deeds) ?? 1) < 0.5 ? minus(openness(deeds)) : null)],
   ['soul', ({ laughs }) => some(laughs)],
+  ['liar', ({ fooled }) => some(fooled)],
+  ['lieDetector', ({ truths }) => some(truths)],
   ['allIn', ({ jokerPoints }) => some(jokerPoints)],
   ['lightning', (deeds, trip) => minus(thinking(deeds, trip))],
 ];

@@ -22,11 +22,13 @@ describe('buildPlan', () => {
           expect(new Set(ids).size).toBe(ids.length);
           const withJokes = plan.flatMap((stop, i) => (stop.cards.some((card) => card.type === 'quip') ? [i + 1] : []));
           expect(withJokes).toEqual({ short: [2], normal: [3], long: [3, 5] }[length]);
+          const withFacts = plan.flatMap((stop, i) => (stop.cards.at(-1)!.type === 'truthWorld' ? [i + 1] : []));
+          expect(withFacts).toEqual({ short: [], normal: [4], long: [4] }[length]);
           for (const [i, stop] of plan.entries()) {
             expect(stopOf(stop.id).level).toBeLessThanOrEqual(level);
-            expect(stop.cards.map((card) => card.type)).toEqual(['vote', 'vote', 'vote', 'hero', 'hero', ...(withJokes.includes(i + 1) ? ['quip'] : [])]);
+            expect(stop.cards.map((card) => card.type)).toEqual(['vote', 'vote', 'vote', 'hero', 'hero', ...(withJokes.includes(i + 1) ? ['quip'] : []), ...(withFacts.includes(i + 1) ? ['truthWorld'] : [])]);
             // One comparison for all the cards: thousands of them are slow.
-            const wrong = stop.cards.filter(({ id, type }) => !id.startsWith(`${stop.id}.${type}.`) || cardById(content, id).level > level);
+            const wrong = stop.cards.filter(({ type }) => type !== 'truthWorld').filter(({ id, type }) => !id.startsWith(`${stop.id}.${type}.`) || cardById(content, id).level > level);
             expect(wrong).toEqual([]);
           }
         }
@@ -39,6 +41,18 @@ describe('buildPlan', () => {
       const plan = buildPlan(content, settingsOf({ length }), nothingSeen, seeded(), 3);
       expect(plan.flatMap((stop, i) => (stop.cards.at(-1)!.type === 'quip' ? [i + 1] : []))).toEqual(stops);
     }
+  });
+
+  it('strange facts: once a trip, twice for three players on a long one, never the same', () => {
+    for (const [length, players, stops] of [['short', 3, []], ['normal', 3, [3]], ['long', 3, [3, 6]], ['long', 10, [4]]] as const) {
+      const plan = buildPlan(content, settingsOf({ length }), nothingSeen, seeded(), players);
+      expect(plan.flatMap((stop, i) => (stop.cards.some(({ type }) => type === 'truthWorld') ? [i + 1] : []))).toEqual(stops);
+      expect(buildPlan(content, settingsOf({ length, facts: false }), nothingSeen, seeded(), players).flatMap((stop) => stop.cards.map(({ type }) => type))).not.toContain('truthWorld');
+    }
+    // The room has heard all but one: that is the one.
+    const seen = { seenCards: content.facts.map(({ id }) => id).filter((id) => id !== 'fact.7'), seenStops: [] };
+    const ids = buildPlan(content, settingsOf({ length: 'long' }), seen, seeded(), 3).flatMap((stop) => stop.cards).filter(({ type }) => type === 'truthWorld').map(({ id }) => id);
+    expect(ids).toEqual(['fact.7', 'fact.1']);
   });
 
   it('only the chosen themes, 18+ stops too', () => {
@@ -64,7 +78,7 @@ describe('buildPlan', () => {
     const random = seeded(5);
     const friends = Array.from({ length: 200 }, () => buildPlan(content, settingsOf({ level: 1 }), nothingSeen, random, 4))
       .flat()
-      .flatMap((stop) => stop.cards.map((card) => cardById(content, card.id).level));
+      .flatMap((stop) => stop.cards.filter(({ type }) => type !== 'truthWorld').map((card) => cardById(content, card.id).level));
     const share = friends.filter((level) => level === 1).length / friends.length;
     expect(share).toBeGreaterThan(0.6);
     expect(share).toBeLessThan(0.85);

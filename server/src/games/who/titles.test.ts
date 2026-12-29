@@ -24,6 +24,8 @@ describe('a title is given for what the player did', () => {
     ['selfCritic', { self: 3 }, { self: 1 }],
     ['thrifty', { jokersLeft: 3 }, { jokersLeft: 1 }],
     ['soul', { laughs: 6 }, { laughs: 1 }],
+    ['liar', { fooled: 3 }, { fooled: 1 }],
+    ['lieDetector', { truths: 2 }, { truths: 1 }],
     ['brevity', { texts: 2, letters: 10 }, { texts: 2, letters: 60 }],
     ['novelist', { texts: 2, letters: 100 }, { texts: 2, letters: 20 }],
     ['knockout', { laughs: 3, knockouts: 1 }, { laughs: 3 }],
@@ -93,7 +95,7 @@ function playAtRandom(players: number, length: WhoLength, seed: number, anonymou
       if (table.trip.step.id !== id) break;
       table.wait(Math.floor(random() * 3000));
       if (table.trip.step.id !== id || random() < 0.05) continue;
-      if (card.type === 'quip') {
+      if (card.type === 'quip' || card.type === 'truthWorld') {
         const own = table.someAnswer(player);
         if (own !== null) expect(table.answer(player, own, id)).toBe('ok');
         continue;

@@ -1,9 +1,10 @@
 // Who answered what. What moves here is only CSS (index.css, "the reveal"): everything is on the
 // page at once, and a phone set to less motion shows it at once too.
 import type { ReactNode } from 'react';
-import type { WhoCard, WhoHeroCard, WhoQuipCard, WhoVoteCard } from '@party/shared';
+import type { WhoCard, WhoHeroCard, WhoQuipCard, WhoTruthCard, WhoVoteCard } from '@party/shared';
 import { Avatar } from './Avatar';
 import { JokeText } from './Quip';
+import { revealOrder, TURN_SECONDS } from './Truth';
 import { useWhoTexts } from './texts';
 
 interface Props<Card> {
@@ -20,6 +21,8 @@ export function CardReveal({ card, ...props }: Props<WhoCard>) {
       return <HeroReveal card={card} {...props} />;
     case 'quip':
       return <QuipReveal card={card} {...props} />;
+    case 'truthWorld':
+      return <TruthReveal card={card} {...props} />;
   }
 }
 
@@ -165,6 +168,43 @@ function QuipReveal({ card, names, playerId }: Props<WhoQuipCard>) {
           <MyPoints card={card} playerId={playerId} />
         </div>
       )}
+    </>
+  );
+}
+
+/** The lies one after another, each with whom it has fooled; the truth is the last. */
+function TruthReveal({ card, names, playerId }: Props<WhoTruthCard>) {
+  const { truth: text, game } = useWhoTexts();
+  const { options, outcome } = card;
+  if (!options || !outcome) return null;
+  const { shown, ignored } = revealOrder(outcome);
+  const authorsOf = (i: number) => outcome.authors[i]!.map((id) => names[id] ?? '');
+  const after = (turns: number) => ({ animationDelay: `${turns * TURN_SECONDS}s` });
+  return (
+    <>
+      <ul className="players reveal">
+        {shown.map((i, turn) => {
+          const isTrue = i === outcome.truth;
+          return (
+            <li key={i} className={isTrue ? 'by-turn leader' : 'by-turn'} style={after(turn)}>
+              <span className="reveal-name">
+                <b>{options[i]}</b>
+                <span className="badge">{game.votes(outcome.counts[i]!)}</span>
+              </span>
+              <span className="muted">{isTrue ? `✅ ${text.isTrue}` : `🤥 ${authorsOf(i).length > 0 ? text.by(authorsOf(i)) : text.byGame}`}</span>
+              {outcome.choices && <Chosen answers={outcome.choices} answer={i} names={names} jokers={null} />}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="by-turn" style={after(shown.length)}>
+        {ignored.length > 0 && (
+          <p className="muted small ignored">
+            {text.ignored}: {ignored.map((i) => `${options[i]} (${authorsOf(i).join(', ') || text.byGame})`).join('; ')}
+          </p>
+        )}
+        <MyPoints card={card} playerId={playerId} />
+      </div>
     </>
   );
 }
