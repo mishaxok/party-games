@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 // End-to-end tests: real browsers against the built server (run `npm run build` first).
 // Locally they use the installed Google Chrome; CI installs Playwright's Chromium.
-const PORT = 3200; // not 3000/5173, so it never clashes with `npm run dev`
+// Not 3000/5173, so it never clashes with `npm run dev`. E2E_PORT: for a second copy of the repository.
+const PORT = Number(process.env.E2E_PORT ?? 3200);
 
 export default defineConfig({
   testDir: 'e2e',
