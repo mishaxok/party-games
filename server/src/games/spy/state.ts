@@ -55,12 +55,18 @@ export interface Round {
   choices: LocalText[];
   /** voter id -> suspect id. */
   votes: Record<string, string>;
+  /** The spy is voted out and may name the secret until then (server time, ms); null before that. */
+  lastChance: { endsAt: number } | null;
 }
 
 /** Results before they are put into a player's language. */
 export type StoredResult = Omit<RoundResult, 'location' | 'outcome'> & {
   location: LocalText;
-  outcome: Exclude<RoundOutcome, { guess: string }> | { kind: 'spy-guessed' | 'spy-missed'; guess: LocalText };
+  outcome:
+    | Exclude<RoundOutcome, { guess: string | null }>
+    | { kind: 'spy-caught'; guess: LocalText | null }
+    | { kind: 'spy-guessed'; guess: LocalText; lastChance: boolean }
+    | { kind: 'spy-missed'; guess: LocalText };
 };
 
 export interface SpyMemory {

@@ -39,5 +39,10 @@ export const spyScreens: GameScreens<SpyRoomView, SpyCatalogInfo> = {
     const { mode, difficulty, online } = room.game.settings;
     return { cards: spyRules(t, mode, difficulty, online), label: rulesLabel(t, mode, difficulty, online) };
   },
-  cue: (before, now, playerId) => roomCue(before && heardRoom(before), now && heardRoom(now), playerId),
+  cue(before, now, playerId) {
+    // The spy is voted out: the same sound for everyone, and everyone knows who it is already.
+    const wasPlaying = before?.code === now?.code && before?.game.round;
+    if (wasPlaying && !wasPlaying.lastChance && now?.game.round?.lastChance) return 'reveal';
+    return roomCue(before && heardRoom(before), now && heardRoom(now), playerId);
+  },
 };

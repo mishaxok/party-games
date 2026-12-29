@@ -32,6 +32,7 @@ import {
   resultOf,
   roundOf,
   startRound,
+  timeOut,
   toRoomView,
   updateSettings,
   withRound,
@@ -194,6 +195,7 @@ function playing(count = 4): SpyRoom {
     roles: Object.fromEntries(room.players.filter((p) => p.id !== 'p1').map((p) => [p.id, 'R1'])),
     choices: ['A1', 'A2'],
     votes: {},
+    lastChance: null,
   });
 }
 
@@ -231,8 +233,10 @@ describe('castVote', () => {
     expect(phaseOf(room)).toBe('playing');
   });
 
-  it('civilians win when the majority accuses the spy', () => {
-    const room = vote(vote(vote(playing(), 'p0', 'p1'), 'p2', 'p1'), 'p3', 'p1');
+  it('civilians win when the majority accuses the spy, who then says nothing', () => {
+    const caught = vote(vote(vote(playing(), 'p0', 'p1'), 'p2', 'p1'), 'p3', 'p1');
+    expect(phaseOf(caught)).toBe('playing'); // the last chance: lastChance.test.ts
+    const room = timeOut(caught);
     expect(phaseOf(room)).toBe('results');
     expect(resultOf(room)).toMatchObject({ winner: 'civilians', outcome: { kind: 'spy-caught' }, spyName: 'P1' });
   });
@@ -247,12 +251,12 @@ describe('castVote', () => {
   });
 
   it('a majority of 3 players is 2 votes', () => {
-    const room = vote(vote(playing(3), 'p0', 'p1'), 'p2', 'p1');
+    const room = timeOut(vote(vote(playing(3), 'p0', 'p1'), 'p2', 'p1'));
     expect(resultOf(room)?.winner).toBe('civilians');
   });
 
   it('shows who voted for whom in the results, including non-voters', () => {
-    const room = vote(vote(vote(playing(), 'p0', 'p1'), 'p2', 'p1'), 'p3', 'p1');
+    const room = timeOut(vote(vote(vote(playing(), 'p0', 'p1'), 'p2', 'p1'), 'p3', 'p1'));
     expect(resultOf(room)?.votes).toEqual([
       { voterId: 'p0', voterName: 'P0', suspectName: 'P1' },
       { voterId: 'p1', voterName: 'P1', suspectName: null },
@@ -270,7 +274,7 @@ describe('resolveVotes after a player leaves', () => {
     room = leave(room, 'p4')!;
     expect(phaseOf(resolveVotes(room))).toBe('playing');
     room = leave(room, 'p3')!;
-    expect(resultOf(resolveVotes(room))?.outcome).toEqual({ kind: 'spy-caught' });
+    expect(roundOf(resolveVotes(room))?.lastChance).not.toBeNull();
   });
 });
 
@@ -444,6 +448,7 @@ describe('words mode', () => {
       roles: {},
       choices: ['Слива', 'Яблоко', 'Ёлочная груша'],
       votes: {},
+      lastChance: null,
     });
   }
 

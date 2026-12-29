@@ -1,5 +1,6 @@
 // Pure round logic: dealing the cards, voting, the spy's guess and results.
 import {
+  LAST_CHANCE_MS,
   MAX_FEED_ENTRIES,
   MAX_GUESS_LENGTH,
   MAX_MESSAGE_LENGTH,
@@ -149,13 +150,18 @@ export function startRound(slot: SpySlot, ctx: GameContext, catalog: SpyCatalog)
     spyId,
     names: Object.fromEntries(players.map((p) => [p.id, p.name])),
     votes: {},
+    lastChance: null,
   };
   return withRound({ ...slot, memory: { ...memory, roundNumber: memory.roundNumber + 1 } }, round);
 }
 
 /** Ends the round: the secret round turns into public results. */
 function finishRound(slot: SpySlot, { players }: GameContext, round: Round, outcome: StoredResult['outcome']): SpySlot {
-  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? '?';
+  // Not from `players`: somebody may have left during the last chance.
+  const nameOf = (id: string) => round.names[id] ?? '?';
+  const here = new Set(players.map((p) => p.id));
+  // Their votes decided the round, so they stay in the results; so does the spy.
+  const inResults = Object.keys(round.names).filter((id) => here.has(id) || id in round.votes || id === round.spyId);
   const spyWins =
     outcome.kind === 'wrong-accusation' || outcome.kind === 'spy-guessed' || outcome.kind === 'no-decision';
 
@@ -167,16 +173,17 @@ function finishRound(slot: SpySlot, { players }: GameContext, round: Round, outc
     spyName: nameOf(round.spyId),
     mode: round.mode,
     location: round.location,
-    votes: players.map((p) => {
-      const suspectId = round.votes[p.id];
-      return { voterId: p.id, voterName: p.name, suspectName: suspectId ? nameOf(suspectId) : null };
+    votes: inResults.map((id) => {
+      const suspectId = round.votes[id];
+      return { voterId: id, voterName: nameOf(id), suspectName: suspectId ? nameOf(suspectId) : null };
     }),
   };
   return { ...slot, state: { phase: 'results', result } };
 }
 
 /**
- * If one suspect has a majority, the round is over. Called after every vote
+ * If one suspect has a majority, the vote is over: the spy gets the last chance, a wrong accusation
+ * ends the round. Called after every vote
  * and after a player leaves (fewer players = fewer votes needed).
  */
 export function resolveVotes(slot: SpySlot, ctx: GameContext): SpySlot {
@@ -192,9 +199,22 @@ export function resolveVotes(slot: SpySlot, ctx: GameContext): SpySlot {
   const accusedId = [...counts].find(([, count]) => count >= needed)?.[0];
   if (!accusedId) return slot;
 
-  if (accusedId === round.spyId) return finishRound(slot, ctx, round, { kind: 'spy-caught' });
+  if (accusedId === round.spyId) {
+    return withRound(slot, { ...round, askingId: null, waitingForId: null, lastChance: { endsAt: ctx.now + LAST_CHANCE_MS } });
+  }
   const accusedName = ctx.players.find((p) => p.id === accusedId)?.name ?? '?';
   return finishRound(slot, ctx, round, { kind: 'wrong-accusation', accusedId, accusedName });
+}
+
+/** The spy was voted out and named nothing: civilians win. */
+function caughtSilent(slot: SpySlot, ctx: GameContext, round: Round): SpySlot {
+  return finishRound(slot, ctx, round, { kind: 'spy-caught', guess: null });
+}
+
+/** The time given by `deadline` is over: only the last chance has one. */
+export function timeOver(slot: SpySlot, ctx: GameContext): SpySlot {
+  const round = roundOf(slot);
+  return round?.lastChance ? caughtSilent(slot, ctx, round) : slot;
 }
 
 /**
@@ -205,6 +225,8 @@ export function resolveVotes(slot: SpySlot, ctx: GameContext): SpySlot {
 export function playerLeft(slot: SpySlot, ctx: GameContext, playerId: string): SpySlot {
   const round = roundOf(slot);
   if (!round) return slot;
+  // After the vote everything depends on the spy alone, and leaving doesn't undo the defeat.
+  if (round.lastChance) return round.spyId === playerId ? caughtSilent(slot, ctx, round) : slot;
   if (round.spyId === playerId || ctx.players.length < MIN_PLAYERS) return { ...slot, state: null };
   return resolveVotes(withRound(slot, roundWithout(ctx, round, playerId)), ctx);
 }
@@ -414,19 +436,21 @@ export function guessSecret(slot: SpySlot, ctx: GameContext, playerId: string, g
   const named = right ? round.location : round.choices.find(isGuess);
   if (list && named === undefined) return { ok: false, error: 'INVALID_GUESS' };
   if (typed.length === 0 || typed.length > MAX_GUESS_LENGTH) return { ok: false, error: 'INVALID_GUESS' };
-  const outcome = {
-    kind: right ? ('spy-guessed' as const) : ('spy-missed' as const),
-    // A translated item is shown to everyone in their language, anything else as the spy wrote it.
-    guess: typeof named === 'object' ? named : typed,
-  };
+  // A translated item is shown to everyone in their language, anything else as the spy wrote it.
+  const said = typeof named === 'object' ? named : typed;
+  const lastChance = round.lastChance !== null;
+  const outcome: StoredResult['outcome'] = right
+    ? { kind: 'spy-guessed', guess: said, lastChance }
+    : { kind: lastChance ? 'spy-caught' : 'spy-missed', guess: said };
   return { ok: true, slot: finishRound(slot, ctx, round, outcome) };
 }
 
-/** Host only: end the round without a majority. The spy got away, so the spy wins. */
+/** Host only: end the round. Without a majority the spy got away and wins; in the last chance the spy is caught. */
 export function endRound(slot: SpySlot, ctx: GameContext, playerId: string): GameOutcome {
   if (ctx.hostId !== playerId) return { ok: false, error: 'NOT_HOST' };
   const round = roundOf(slot);
   if (!round) return { ok: false, error: 'NO_GAME' };
+  if (round.lastChance) return { ok: true, slot: caughtSilent(slot, ctx, round) };
   return { ok: true, slot: finishRound(slot, ctx, round, { kind: 'no-decision' }) };
 }
 

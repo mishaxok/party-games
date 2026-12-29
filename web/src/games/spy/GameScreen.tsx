@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Card, RoomView } from '@party/shared';
 import { gameError, type GameActions, type GameOutcome } from './actions';
 import { GuessSheet } from './GuessSheet';
+import { LastChance } from './LastChance';
 import { useT } from '../../i18n';
 import { RevealCard } from './RevealCard';
 import { RoundTimer } from './RoundTimer';
@@ -109,13 +110,42 @@ export function GameScreen({ room, playerId, actions, onLeave }: Props) {
   }
 
   function endRound() {
-    if (window.confirm(t.game.confirmEnd)) void run(actions.end);
+    if (window.confirm(round?.lastChance ? t.lastChance.confirmEnd : t.game.confirmEnd)) void run(actions.end);
+  }
+
+  if (round?.lastChance) {
+    return (
+      <>
+        <p className="muted round-label">{t.game.round(room.roundNumber)}</p>
+        <LastChance
+          lastChance={round.lastChance}
+          mode={room.settings.mode}
+          card={room.card}
+          busy={busy}
+          onGuess={(answer) => void guess(answer)}
+        />
+        {room.card && !room.card.isSpy && (
+          <RevealCard>
+            <CardFace card={room.card} />
+          </RevealCard>
+        )}
+        {isHost && (
+          <button type="button" disabled={busy} onClick={endRound}>
+            {t.lastChance.end}
+          </button>
+        )}
+        {error && <p className="error">{error}</p>}
+        <button type="button" onClick={onLeave}>
+          {t.leaveRoom}
+        </button>
+      </>
+    );
   }
 
   return (
     <>
       <p className="muted round-label">{t.game.round(room.roundNumber)}</p>
-      {round && <RoundTimer round={round} />}
+      {round && <RoundTimer endsAt={round.endsAt} durationMs={round.durationMs} upHint={t.game.discuss} />}
 
       {round && !room.settings.online && (
         <TurnPanel

@@ -32,7 +32,7 @@ export function spyRules(
     online
       ? { icon: '💬', title: rules.onlineTitle, text: rules.onlineText }
       : { icon: '🎤', title: rules.liveTitle, text: rules.liveText },
-    { icon: '🗳', title: rules.voteTitle, text: rules.voteText },
+    { icon: '🗳', title: rules.voteTitle, text: rules.voteText[mode] },
     {
       icon: '🎯',
       title: rules.difficultyTitle(t.settings.difficulties[difficulty]),

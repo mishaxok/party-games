@@ -142,6 +142,7 @@ describe('during a round', () => {
     roles: { a: 'R1', c: 'R2', d: 'R3' },
     choices: ['A1', 'A2'],
     votes: { a: 'c', c: 'd', d: 'c' },
+    lastChance: null,
   };
   const dave = player('d', 'Dave');
   const playing = (): SpyRoom => inRound(roomWith(alice, bob, carol, dave), round);
@@ -221,6 +222,7 @@ describe('during a round', () => {
         waitingForId: null,
         votes: { a: 'c', c: 'd', d: 'c' },
         votesNeeded: 3,
+        lastChance: null,
       });
     }
   });

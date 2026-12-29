@@ -99,6 +99,25 @@ describe('rounds of companies go to the database', () => {
     for (const secret of [question, answer, 'Секретный']) expect(everything).not.toContain(secret);
   });
 
+  it('the spy leaves during the last chance: the round is written all the same', async () => {
+    await start();
+    const { phones, spy, ids } = await roundOn({ pin: true });
+    const others = phones.filter((_, i) => i !== spy);
+    const results = stateWhere(others[0]!, (r) => r.phase === 'results');
+    for (const phone of others) {
+      expect(await phone.emitWithAck('game:action', { type: 'vote', suspectId: ids[spy]! })).toEqual({ ok: true });
+    }
+    phones[spy]!.emit('room:leave');
+    await results;
+    // 3 players, 1 round, 3 packs, all 3 in it, 2 votes, no turns.
+    expect(counts()).toEqual([3, 1, 3, 3, 2, 0]);
+    expect(db.prepare('SELECT winner, outcome, spy_guess FROM rounds').get()).toEqual({
+      winner: 'civilians',
+      outcome: 'spy-caught',
+      spy_guess: null,
+    });
+  });
+
   it('nothing from an ordinary room', async () => {
     await start();
     const { phones } = await roundOn({ pin: false });

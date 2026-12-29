@@ -354,15 +354,23 @@ describe('spy rooms over Socket.IO', () => {
     expect(JSON.stringify(await results)).not.toContain('Песок');
   });
 
-  it('ends the round with results when a majority votes for the spy', async () => {
-    const { everyone, spyIndex, playerIds } = await startedRound();
+  it('a majority votes for the spy, who misses the last chance: the round ends with results', async () => {
+    const { everyone, views, spyIndex, playerIds } = await startedRound();
     const spyId = playerIds[spyIndex]!;
     const voters = everyone.filter((_, i) => i !== spyIndex);
 
-    const results = stateWhere(everyone[0]!, (room) => room.phase === 'results');
+    const caught = everyone.map((c) => stateWhere(c, (room) => room.round?.lastChance != null));
     for (const voter of voters) {
       expect(await voter.emitWithAck('game:action', { type: 'vote', suspectId: spyId })).toEqual({ ok: true });
     }
+    for (const view of await Promise.all(caught)) expect(view.round!.lastChance).toMatchObject({ spyId });
+
+    const results = stateWhere(everyone[0]!, (room) => room.phase === 'results');
+    const { card } = views[spyIndex]!;
+    const civilian = views[(spyIndex + 1) % 3]!.card;
+    if (!card?.isSpy || civilian?.mode !== 'locations' || civilian.isSpy) throw new Error('unexpected cards');
+    const wrong = card.choices!.find((name) => name !== civilian.location)!;
+    expect(await everyone[spyIndex]!.emitWithAck('game:action', { type: 'guess', guess: wrong })).toEqual({ ok: true });
     expect((await results).result).toMatchObject({ winner: 'civilians', outcome: { kind: 'spy-caught' } });
   });
 

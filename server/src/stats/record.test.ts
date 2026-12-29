@@ -51,8 +51,10 @@ describe('roundRecord: what a finished round of a company leaves', () => {
     room = ok(passTurn(room, 'a', 'o', START + 42_000));
     room = ok(castVote(room, 'm', 'o'));
     room = ok(castVote(room, 'a', 'o'));
-    const before = room;
-    const after = ok(castVote(room, 'v', 'o')); // 3 of 4: the spy is caught
+    const before = ok(castVote(room, 'v', 'o')); // 3 of 4: the spy is caught
+    expect(roundRecord(room, before, START)).toBeNull(); // not over yet: the last chance
+    const wrong = roundOf(before)!.choices.find((c) => c !== roundOf(before)!.location)!;
+    const after = ok(guessSecret(before, 'o', wrong)); // not kept: the table has no place for it
     const end = START + 390_000;
 
     expect(roundRecord(before, after, end)).toEqual({
@@ -79,7 +81,6 @@ describe('roundRecord: what a finished round of a company leaves', () => {
         { name: 'Олег', role: null },
         { name: 'Вера', role: 'Роль 3' },
       ],
-      // The deciding vote (Вера's) is there too: it only exists in the results.
       votes: [
         { voterName: 'Миша', suspectName: 'Олег' },
         { voterName: 'Аня', suspectName: 'Олег' },
@@ -90,6 +91,24 @@ describe('roundRecord: what a finished round of a company leaves', () => {
         { askerName: 'Аня', targetName: 'Олег', atMs: 42_000 },
       ],
     });
+  });
+
+  it('a spy who leaves during the last chance has lost, and has played', () => {
+    let room = playing();
+    for (const id of ['m', 'a', 'v']) room = ok(castVote(room, id, 'o'));
+    const record = roundRecord(room, leave(room, 'o')!, START + 60_000)!;
+    expect(record).toMatchObject({ winner: 'civilians', outcome: 'spy-caught', spyGuess: null, spyName: 'Олег' });
+    expect(record.players).toHaveLength(4);
+    expect(record.players).toContainEqual({ name: 'Олег', role: null });
+    expect(record.votes).toHaveLength(3);
+  });
+
+  it('a right last try is a guess like any other', () => {
+    let room = playing();
+    for (const id of ['m', 'a', 'v']) room = ok(castVote(room, id, 'o'));
+    const { location } = roundOf(room)!;
+    const record = roundRecord(room, ok(guessSecret(room, 'o', location)), START + 60_000);
+    expect(record).toMatchObject({ winner: 'spy', outcome: 'spy-guessed', spyGuess: location });
   });
 
   it("keeps the spy's guess", () => {

@@ -45,6 +45,18 @@ describe('"Spy" for the common screens', () => {
     expect(spyScreens.cue(room('playing', 1), room('results', 1), 'a')).toBe('results');
   });
 
+  it('tells everyone alike that the spy is voted out, once', () => {
+    const at = (spyId: string | null) => {
+      const lastChance = spyId && { endsAt: 1, spyId, spyName: 'A' };
+      return room('playing', 1, { round: { askerId: 'a', askingId: null, waitingForId: null, lastChance } as SpyRoomView['game']['round'] });
+    };
+    for (const player of ['a', 'b']) {
+      expect(spyScreens.cue(at(null), at('a'), player)).toBe('reveal');
+      expect(spyScreens.cue(at('a'), at('a'), player)).toBeNull();
+      expect(spyScreens.cue(null, at('a'), player)).toBeNull(); // a reload
+    }
+  });
+
   it('calls the player being asked, and nobody again when the turn passes to them', () => {
     const at = (askerId: string, askingId: string | null) =>
       room('playing', 1, { round: { askerId, askingId, waitingForId: null } as SpyRoomView['game']['round'] });

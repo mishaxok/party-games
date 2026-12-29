@@ -24,6 +24,7 @@ everybody stays in the room.
 
 - **Two modes:** locations with roles, or single words. Three difficulty levels decide how much the spy
   gets to see.
+- **A last chance.** A spy who has been voted out still has 45 seconds to name the secret and win.
 - **In one room or online.** Friends who aren't together can ask and answer in a feed inside the game.
 - **26 built-in packs:** 80 original locations and 450 words, each in three languages. Players in one
   room can read them in different languages.

@@ -74,12 +74,18 @@ test('four players play a full round: civilians catch the spy', async ({ browser
     }
   }
 
-  // 6. Civilians vote for the spy. 3 of 4 votes is a majority: the round ends.
+  // 6. Civilians vote for the spy. 3 of 4 votes is a majority: the spy is caught.
   for (const civilian of civilians) {
     const row = civilian.page.getByRole('listitem').filter({ hasText: spy.name });
     await row.getByRole('button', { name: 'Шпион?' }).click();
-    await expect(row.getByRole('button', { name: /Мой голос/ }).or(civilian.page.getByText('Мирные победили'))).toBeVisible();
+    await expect(row.getByRole('button', { name: /Мой голос/ }).or(civilian.page.getByText('Шпиона вычислили'))).toBeVisible();
   }
+
+  // The spy's last try, a wrong location: the round ends.
+  await expect(spy.page.getByText('Тебя вычислили. Одна попытка!')).toBeVisible();
+  const answers = spy.page.locator('.guess-list').getByRole('button');
+  const names = await answers.allInnerTexts();
+  await answers.nth(names.findIndex((name) => name !== location)).click();
 
   // 7. Everyone sees the same results.
   for (const phone of phones) {
