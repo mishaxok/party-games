@@ -122,6 +122,15 @@ export type PinErrorCode =
   /** The rooms of this game can't be pinned yet. */
   | 'NOT_IN_THIS_GAME';
 
+export type SetGameErrorCode =
+  | 'NOT_IN_ROOM'
+  | 'NOT_HOST'
+  | 'GAME_IN_PROGRESS'
+  | 'UNKNOWN_GAME'
+  /** A company's room keeps its game: the database remembers the settings of one game only. */
+  | 'NOT_IN_THIS_GAME';
+export type SetGameResult = { ok: true } | { ok: false; error: SetGameErrorCode };
+
 export type DeleteCompanyErrorCode = 'NOT_IN_ROOM' | 'NOT_PINNED' | 'NOT_OWNER';
 export type DeleteCompanyResult = { ok: true } | { ok: false; error: DeleteCompanyErrorCode };
 
@@ -172,6 +181,11 @@ export interface RoomClientToServerEvents<Room, Catalog, Settings, Action, Actio
     ack: (result: UpdateSettingsResult) => void,
   ) => void;
   /**
+   * Host only, not while a game is played: the room plays another game (its id, games.ts). The code,
+   * the players and the host stay. Everybody gets 'room:game'.
+   */
+  'room:setGame': (payload: { game: string }, ack: (result: SetGameResult) => void) => void;
+  /**
    * Host only: pin the room as a company with this name. Its code becomes permanent; the owner
    * is whoever holds `ownerToken` (no token yet → the server issues one in the answer).
    */
@@ -192,6 +206,11 @@ export interface RoomClientToServerEvents<Room, Catalog, Settings, Action, Actio
 /** Events the server sends to the client. */
 export interface RoomServerToClientEvents<Room> {
   'room:state': (room: Room) => void;
+  /**
+   * The room plays another game now. Its catalog (in the player's language) comes in the same
+   * message, so that no screen ever sees one game with the catalog of another.
+   */
+  'room:game': (now: { room: Room; catalog: unknown }) => void;
   /** This connection no longer plays: the same player came back from another tab or device. */
   'session:ended': (reason: 'replaced') => void;
   /** The server is stopping for an update: rooms in memory will be gone, come back in a minute. */

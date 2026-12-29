@@ -6,7 +6,7 @@ import { Server } from 'socket.io';
 import { io as connect, type Socket } from 'socket.io-client';
 import { createCompanyStore } from '../companies/store.js';
 import { openDatabase } from '../db/database.js';
-import type { GameAction, GameDefinition } from './game.js';
+import type { GameAction, GameContext, GameDefinition, Moment } from './game.js';
 import type { GameSlot } from './rooms.js';
 import { registerRooms, type RoomServer } from './socket.js';
 
@@ -23,8 +23,8 @@ function clockGame(told: string[], options: { keepsPlaces: boolean; stuck?: bool
     info: { id, path: `/${id}`, minPlayers: 1, maxPlayers: 5 },
     newSlot: () => ({ settings: {}, memory: {}, state: null }),
     restoreSlot: () => ({ settings: {}, memory: {}, state: null }),
-    changeSettings: (slot) => ({ ok: true, slot }),
-    catalog: () => ({}),
+    changeSettings: (slot, patch) => ({ ok: true, slot: { ...slot, settings: patch as object } }),
+    catalog: (lang) => ({ of: id, lang }),
     canStart: () => ({ ok: true }),
     start: (slot) => playing(slot, null),
     parseMove({ type, ms }) {
@@ -47,7 +47,7 @@ function clockGame(told: string[], options: { keepsPlaces: boolean; stuck?: bool
     },
     deadline: (slot) => slot.state?.deadline ?? null,
     phase: (state) => state.phase,
-    lobbyView: () => ({ from: id }),
+    lobbyView: ({ settings }) => ({ from: id, settings }),
     view: () => ({}),
     keepsPlaces: () => options.keepsPlaces,
   } satisfies GameDefinition<Slot, Move, never, object, object, object>;
@@ -58,6 +58,8 @@ describe('the core over Socket.IO', () => {
   let http: HttpServer;
   let server: RoomServer;
   let told: string[];
+  /** The same of the second game, and who came into it. */
+  let toldOther: string[];
   const clients: Socket[] = [];
 
   async function start(options: { keepsPlaces?: boolean; stuck?: boolean } = {}) {
@@ -65,7 +67,17 @@ describe('the core over Socket.IO', () => {
     http = createServer();
     io = new Server(http);
     const game = clockGame(told, { keepsPlaces: false, ...options });
-    const other = clockGame([], { keepsPlaces: false }, 'other');
+    // Its own list: a game of the test before may still hear of its phones going away.
+    const heard: string[] = (toldOther = []);
+    const other = {
+      ...clockGame(heard, { keepsPlaces: false }, 'other'),
+      playerJoined(slot: Slot, playerId: string, { players }: GameContext) {
+        heard.push(`playerJoined: ${players.find((p) => p.id === playerId)?.name}`);
+        return slot;
+      },
+      onChange: (before: Moment<Slot>, after: Moment<Slot>) =>
+        void heard.push(`changed: ${before.game.state?.phase ?? 'lobby'} -> ${after.game.state?.phase ?? 'lobby'}`),
+    };
     server = registerRooms(io, [game, other], 'clock', createCompanyStore(openDatabase(':memory:')), {
       reconnectGraceMs: GRACE_MS,
     });
@@ -261,6 +273,130 @@ describe('the core over Socket.IO', () => {
       await start();
       expect(await plug().emitWithAck('room:create', { name: 'Ann', game })).toEqual({ ok: false, error: 'UNKNOWN_GAME' });
       expect(server.rooms()).toBe(0);
+    });
+  });
+
+  describe('another game in the same room', () => {
+    const setGame = ({ socket }: Phone, game: unknown) => socket.emitWithAck('room:setGame', { game });
+    /** Everything the phone is told of the room, in order. */
+    function news({ socket }: Phone) {
+      const heard: { event: string; data: any }[] = [];
+      for (const event of ['room:state', 'room:game']) socket.on(event, (data) => heard.push({ event, data }));
+      return heard;
+    }
+
+    it('keeps the code, the players and the host; everybody gets the room and the catalog in one message', async () => {
+      await start();
+      const ann = await enter('Ann');
+      const bob = await enter('Bob', ann.session.code);
+      await bob.socket.emitWithAck('player:setLang', { lang: 'en' });
+      await ann.socket.emitWithAck('clock:sync');
+      const [annHears, bobHears] = [news(ann), news(bob)];
+      expect(await setGame(ann, 'other')).toEqual({ ok: true });
+      await expect.poll(() => bobHears).toHaveLength(1);
+      const room = {
+        code: ann.session.code,
+        phase: 'lobby',
+        players: [{ id: ann.session.playerId, isHost: true }, { id: bob.session.playerId, isHost: false }],
+        game: { id: 'other', from: 'other' },
+      };
+      expect(annHears).toMatchObject([{ event: 'room:game', data: { room, catalog: { of: 'other', lang: 'ru' } } }]);
+      expect(bobHears).toMatchObject([{ event: 'room:game', data: { room, catalog: { of: 'other', lang: 'en' } } }]);
+      expect(toldOther).toEqual(['playerJoined: Ann', 'playerJoined: Bob']);
+
+      // Newcomers and those who come back find the new game, and it can be played.
+      const back = await plug().emitWithAck('room:resume', bob.session);
+      expect(back).toMatchObject({ ok: true, room: { game: { id: 'other' } }, catalog: { of: 'other' } });
+      const carl = await plug().emitWithAck('room:join', { name: 'Carl', code: ann.session.code });
+      expect(carl).toMatchObject({ ok: true, room: { game: { id: 'other' } } });
+      expect(await ann.socket.emitWithAck('game:start')).toEqual({ ok: true });
+      expect(server.rooms()).toBe(1);
+      expect(server.roundsInProgress()).toBe(1);
+    });
+
+    it('is for the host only, and not while a game is played', async () => {
+      await start();
+      const { ann, bob } = await playing();
+      expect(await setGame(bob, 'other')).toEqual({ ok: false, error: 'NOT_HOST' });
+      expect(await setGame(ann, 'other')).toEqual({ ok: false, error: 'GAME_IN_PROGRESS' });
+      expect(await plug().emitWithAck('room:setGame', { game: 'other' })).toEqual({ ok: false, error: 'NOT_IN_ROOM' });
+      expect(server.roundsInProgress()).toBe(1);
+      expect(toldOther).toEqual([]);
+    });
+
+    it('refuses what is not a game; the same game changes nothing', async () => {
+      await start();
+      const ann = await enter('Ann');
+      await ann.socket.emitWithAck('clock:sync');
+      const heard = news(ann);
+      for (const game of ['chess', '', undefined, null, 7, '__proto__', { id: 'other' }]) {
+        expect(await setGame(ann, game)).toEqual({ ok: false, error: 'UNKNOWN_GAME' });
+      }
+      expect(await ann.socket.emitWithAck('room:setGame', null)).toEqual({ ok: false, error: 'UNKNOWN_GAME' });
+      ann.socket.emit('room:setGame', { game: 'other' }); // nobody to answer: nothing happens
+      expect(await setGame(ann, 'clock')).toEqual({ ok: true });
+      await ann.socket.emitWithAck('clock:sync');
+      expect(heard).toEqual([]);
+    });
+
+    it('comes back with its settings, without its results, and hears who has gone and come', async () => {
+      await start();
+      const { ann, bob } = await playing();
+      await ann.socket.emitWithAck('room:updateSettings', { loud: true });
+      await ann.socket.emitWithAck('game:action', { type: 'finish' });
+      expect(await setGame(ann, 'other')).toEqual({ ok: true });
+      await ann.socket.emitWithAck('room:updateSettings', { loud: false });
+      bob.socket.emit('room:leave');
+      await expect.poll(() => ann.names).toEqual(['Ann', 'Carl']);
+      expect(told).toEqual([]);
+      const heard = news(ann);
+      expect(await setGame(ann, 'clock')).toEqual({ ok: true });
+      await expect.poll(() => heard).toHaveLength(1);
+      expect(heard[0]!.data.room).toMatchObject({ phase: 'lobby', game: { id: 'clock', settings: { loud: true } } });
+      expect(told).toEqual(['playerLeft: ? gone']);
+
+      await enter('Dan', ann.session.code);
+      toldOther.splice(0);
+      expect(await setGame(ann, 'other')).toEqual({ ok: true });
+      await expect.poll(() => heard.at(-1)!.data.room.game).toEqual({ id: 'other', from: 'other', settings: { loud: false } });
+      expect(toldOther).toEqual(['playerJoined: Dan']); // Ann and Carl it knows
+    });
+
+    it('neither game is shown the slot of the other', async () => {
+      await start();
+      const ann = await enter('Ann', undefined, 'other');
+      await ann.socket.emitWithAck('game:start');
+      await ann.socket.emitWithAck('game:action', { type: 'finish' });
+      const before = [...toldOther];
+      expect(before.at(-1)).toBe('changed: playing -> results');
+      await setGame(ann, 'clock');
+      await ann.socket.emitWithAck('game:start');
+      await ann.socket.emitWithAck('game:action', { type: 'finish' });
+      await setGame(ann, 'other');
+      expect(toldOther).toEqual(before);
+      await ann.socket.emitWithAck('game:start');
+      expect(toldOther.at(-1)).toBe('changed: lobby -> playing');
+    });
+
+    it('a room that closes forgets the games it has left', async () => {
+      await start();
+      const ann = await enter('Ann');
+      await setGame(ann, 'other');
+      ann.socket.emit('room:leave');
+      await expect.poll(() => server.rooms()).toBe(0);
+      expect(told).toEqual([]);
+    });
+
+    it('a company keeps its game; once it is deleted, the room may play another', async () => {
+      await start();
+      const ann = await enter('Ann');
+      expect(await setGame(ann, 'other')).toEqual({ ok: true });
+      expect(await ann.socket.emitWithAck('room:pin', { name: 'Friends' })).toEqual({ ok: false, error: 'NOT_IN_THIS_GAME' });
+      expect(await setGame(ann, 'clock')).toEqual({ ok: true });
+      expect((await ann.socket.emitWithAck('room:pin', { name: 'Friends' })).ok).toBe(true);
+      expect(await setGame(ann, 'other')).toEqual({ ok: false, error: 'NOT_IN_THIS_GAME' });
+      expect(await ann.socket.emitWithAck('company:delete')).toEqual({ ok: true });
+      expect(await setGame(ann, 'other')).toEqual({ ok: true });
     });
   });
 
