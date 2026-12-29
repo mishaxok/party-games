@@ -47,6 +47,9 @@ const EVENT_NAMES: Record<LineEvent, string> = {
   last_place: 'Последнее место',
   final_start: 'Начало финала',
   game_end: 'Конец игры',
+  sync_match: '«Синхрон»: ответы совпали',
+  sync_miss: '«Синхрон»: ответы не совпали',
+  sync_end: 'Конец «Синхрона»',
 };
 
 const row = ({ level, text, id }: { level: WhoLevel; text: string; id: string }, hint?: string) =>

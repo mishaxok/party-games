@@ -14,6 +14,8 @@ import { QuipStep } from './Quip';
 import { revealSeconds, TruthStep } from './Truth';
 import { WhoseStep } from './Whose';
 import { StepTimer } from './StepTimer';
+import { isTripLike } from './hint';
+import { SayIsSame, SyncStep } from './Sync';
 import { useWhoTexts } from './texts';
 import { useNow } from './useNow';
 import { isWritten } from './written';
@@ -47,8 +49,8 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
   const { game: text, evening, final } = texts;
   const now = useNow();
   const { stop, step, card, names, intro, endsWithoutPlayersAt } = trip;
-  /** The words of this evening; null: it is a trip. */
-  const own = trip.program === 'trip' ? null : texts[trip.program];
+  /** The words of this evening; null: it goes from stop to stop. */
+  const own = isTripLike(trip.program) ? null : texts[trip.program];
   const round = trip.program === 'aboutUs' ? texts.settings.programs.aboutUs : evening.rounds[stop.number - 1];
   const few = endsWithoutPlayersAt !== null && (
     <p className="banner" role="status">
@@ -82,6 +84,8 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
           <QuipStep card={card} step={step} connected={connected} line={line} />
         ) : card.type === 'twoTruths' ? (
           <FinalStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />
+        ) : card.type === 'sync' ? (
+          <SyncStep card={card} step={step} connected={connected} line={line} />
         ) : card.type === 'whose' ? (
           <WhoseStep card={card} names={names} step={step} now={now} playerId={playerId} connected={connected} line={line} />
         ) : (
@@ -111,12 +115,14 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
           <p className="muted">{own ? own.overAbout : text.stopOverAbout}</p>
         </div>
       )}
+      {trip.matches && <p className="result-personal">{texts.sync.matches(trip.matches.matched, trip.matches.cards)}</p>}
       {trip.table && <PointsTable rows={trip.table} playerId={playerId} withGained />}
       {step.kind === 'table' && <Narrator line={line} />}
       {card && step.kind === 'reveal' && (
         <>
           <Question card={card} step={step} now={now} program={trip.program} />
           <CardReveal card={card} names={names} playerId={playerId} />
+          {card.type === 'sync' && <SayIsSame card={card} names={names} step={step} playerId={playerId} />}
           <Narrator line={line} after={(card.type === 'truthWorld' || card.type === 'truthHero') && card.outcome ? revealSeconds(card.outcome) : 1} />
         </>
       )}

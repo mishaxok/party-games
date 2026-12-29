@@ -8,7 +8,7 @@ import type { WhoContent } from './content.js';
 import { parseWhoMove, type WhoMove } from './moves.js';
 import { catalogOf, changeSettings, confirmAdult, defaultSettings } from './settings.js';
 import { newWhoSlot, tripOf, type WhoSlot } from './state.js';
-import { answer, backToLobby, canStart, deadlineOf, draft, lookAgain, next, playerLeft, startTrip, swapCard } from './trip.js';
+import { answer, backToLobby, canStart, deadlineOf, draft, lookAgain, next, playerLeft, sayIsSame, startTrip, swapCard } from './trip.js';
 import { whoLobbyView, whoView, type WhoLobbyView, type WhoPlayView } from './view.js';
 
 export type WhoDefinition = GameDefinition<WhoSlot, WhoMove, WhoErrorCode, WhoCatalogInfo, WhoLobbyView, WhoPlayView>;
@@ -39,6 +39,8 @@ export function whoGame(content: WhoContent, { metrics }: { metrics: Pick<Metric
           return next(slot, ctx, playerId, move.step, content);
         case 'swap':
           return swapCard(slot, ctx, playerId, move.step, content);
+        case 'same':
+          return sayIsSame(slot, ctx, playerId, move.step, content);
         case 'confirmAdult':
           return confirmAdult(slot, playerId);
         case 'toLobby':

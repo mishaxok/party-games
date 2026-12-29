@@ -906,6 +906,17 @@ button.quiet.leave {
   font-size: 1.3rem;
 }
 
+.sync-result {
+  text-align: center;
+}
+
+.sync-percent {
+  margin: 0;
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
 .joker-result {
   font-weight: 600;
 }

@@ -1,5 +1,5 @@
 // What the game keeps in a room (`room.game`). Secret: what a player may see of it is in view.ts.
-import type { WhoProgram, WhoSettings, WhoStepKind, WhoTableRow, WhoTitle } from '@party/shared';
+import type { WhoMatches, WhoProgram, WhoSettings, WhoStepKind, WhoTableRow, WhoTitle } from '@party/shared';
 import type { GameSlot } from '../../core/rooms.js';
 import type { Points } from './scoring.js';
 import type { TripCard, TripCardType } from './plan.js';
@@ -66,6 +66,9 @@ export interface Trip {
   /** Points of the trip, and those of this stop. Whoever has left stays in them, not in the table. */
   scores: Points;
   stopScores: Points;
+  /** "In sync": what has matched on the trip and at this stop. A card counts when its reveal is over: till then the two may agree that they mean the same. */
+  matches: WhoMatches;
+  stopMatches: WhoMatches;
   /** Jokers spent, by player. */
   jokersUsed: Points;
   /** For the titles. */
@@ -91,6 +94,7 @@ export interface Finished {
   cards: number;
   table: WhoTableRow[];
   titles: Record<string, WhoTitle>;
+  matches: WhoMatches | null;
   line: string | null;
 }
 

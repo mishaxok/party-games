@@ -3,7 +3,7 @@ import type { GameScreens } from '../../room/game';
 import { Avatar, Avatars } from './Avatar';
 import { whoError } from './actions';
 import { tripCue, type PublicTrip } from './cues';
-import { startHint } from './hint';
+import { isTripLike, startHint } from './hint';
 import { ResultsScreen } from './ResultsScreen';
 import { SettingsPanel } from './SettingsPanel';
 import { getWhoTexts } from './texts';
@@ -26,7 +26,7 @@ export const whoScreens: GameScreens<WhoRoomView, WhoCatalogInfo> = {
     const texts = getWhoTexts();
     const { program } = game.settings;
     if (game.tripNumber > 0) return program === 'trip' ? texts.startNew : texts[program].startNew;
-    return program === 'trip' ? texts.start : texts.evening.start;
+    return isTripLike(program) ? texts.start : texts.evening.start;
   },
   startHint: (_t, room, isHost) => startHint(getWhoTexts(), room, isHost),
   errorText: (t, code) => whoError(t, getWhoTexts(), code),

@@ -5,9 +5,12 @@ import {
   NEXT_FOR_ALL_MS,
   SWAP_MS,
   WHO_PACE,
-  WHO_STOPS,
+  maxPlayersOf,
   minPlayersOf,
+  stopsNeeded,
   type WhoErrorCode,
+  type WhoMatches,
+  type WhoProgram,
   type WhoSettings,
   type WhoStepKind,
 } from '@party/shared';
@@ -20,7 +23,7 @@ import type { WhoContent } from './content.js';
 import { endHappenings, jokerHappenings, lineFor, tableHappenings, type Happening } from './narrator.js';
 import {
   aboutUsPlan, allowedStops, anotherCard, buildPlan, cardById, dealAboutUs, dealFact, dealFinal, dealHeroTruth, dealQuips, dealRound, dealTopics, dealWhose, FINAL_STOP,
-  jokesPlan, liesPlan, nextHero, questionAboutUs, type TripCard,
+  jokesPlan, liesPlan, nextHero, questionAboutUs, syncCard, syncPlan, type TripCard,
 } from './plan.js';
 import { add, JOKER, JOKERS, LAST_STOP, multiply, ranking, type Points } from './scoring.js';
 import { adultsOf } from './settings.js';
@@ -38,7 +41,7 @@ export const WAITING_LINE_MS = 10_000;
 const CLOCK_SLACK_MS = 500;
 
 type Result = SlotResult<WhoSlot, WhoErrorCode>;
-type Content = Pick<WhoContent, 'stops' | 'lines' | 'triples' | 'facts' | 'topics' | 'silentOn'>;
+type Content = Pick<WhoContent, 'stops' | 'lines' | 'triples' | 'facts' | 'topics' | 'silentOn' | 'sync'>;
 
 const refuse = (error: WhoErrorCode): Result => ({ ok: false, error });
 const withTrip = (slot: WhoSlot, trip: Trip): WhoSlot => ({ ...slot, state: { phase: 'playing', trip } });
@@ -46,11 +49,17 @@ const withTrip = (slot: WhoSlot, trip: Trip): WhoSlot => ({ ...slot, state: { ph
 export function canStart(slot: WhoSlot, ctx: GameContext, content: Content): { ok: true } | { ok: false; error: WhoErrorCode } {
   if (tripOf(slot)) return { ok: false, error: 'GAME_IN_PROGRESS' };
   if (ctx.players.length < minPlayersOf(slot.settings.program)) return { ok: false, error: 'NOT_ENOUGH_PLAYERS' };
-  if (slot.settings.program === 'trip' && allowedStops(content, slot.settings).length < WHO_STOPS[slot.settings.length]) return { ok: false, error: 'NOT_ENOUGH_STOPS' };
+  const most = maxPlayersOf(slot.settings.program);
+  if (most !== null && ctx.players.length > most) return { ok: false, error: 'TOO_MANY_PLAYERS' };
+  if (allowedStops(content, slot.settings).length < stopsNeeded(slot.settings)) return { ok: false, error: 'NOT_ENOUGH_STOPS' };
   const adults = adultsOf(slot, ctx.players);
   if (adults && adults.length < ctx.players.length) return { ok: false, error: 'NOT_ALL_ADULTS' };
   return { ok: true };
 }
+
+const NO_MATCHES: WhoMatches = { matched: 0, cards: 0 };
+/** They go from stop to stop; an evening has rounds. */
+const hasStops = (program: WhoProgram): program is 'trip' | 'sync' => program === 'trip' || program === 'sync';
 
 export function startTrip(slot: WhoSlot, ctx: GameContext, content: Content): WhoSlot {
   const tripNumber = slot.memory.tripNumber + 1;
@@ -74,6 +83,8 @@ export function startTrip(slot: WhoSlot, ctx: GameContext, content: Content): Wh
     anonymous: slot.settings.anonymous && ctx.players.length >= MIN_ANONYMOUS_PLAYERS,
     scores: {},
     stopScores: {},
+    matches: NO_MATCHES,
+    stopMatches: NO_MATCHES,
     jokersUsed: {},
     tallies: {},
     places: {},
@@ -99,6 +110,8 @@ function planOf({ settings, memory }: WhoSlot, ctx: GameContext, content: Conten
       return liesPlan();
     case 'aboutUs':
       return aboutUsPlan();
+    case 'sync':
+      return syncPlan(content, settings, memory, ctx.random);
   }
 }
 
@@ -111,12 +124,12 @@ function newStep(slot: WhoSlot, trip: Trip, kind: WhoStepKind, ctx: GameContext,
 
 function openStop(slot: WhoSlot, trip: Trip, index: number, ctx: GameContext, content: Content): WhoSlot {
   const { id } = trip.plan[index]!;
-  if (trip.program !== 'trip' || isFinal({ ...trip, position: { stop: index, card: -1 } })) {
+  if (!hasStops(trip.program) || isFinal({ ...trip, position: { stop: index, card: -1 } })) {
     const round = newStep(slot, { ...trip, position: { stop: index, card: -1 }, current: null, stopScores: {}, waitingSaid: false }, 'intro', ctx);
     return withTrip(slot, isLastStop(round) ? say(round, [{ event: 'final_start', name: null }], ctx, content) : round);
   }
   const seenStops = [...slot.memory.seenStops.filter((seen) => seen !== id), id];
-  const next = { ...trip, position: { stop: index, card: -1 }, current: null, stopScores: {}, waitingSaid: false, intro: introOf(id, trip, ctx, content) };
+  const next = { ...trip, position: { stop: index, card: -1 }, current: null, stopScores: {}, stopMatches: NO_MATCHES, waitingSaid: false, intro: introOf(id, trip, ctx, content) };
   return withTrip({ ...slot, memory: { ...slot.memory, seenStops } }, newStep(slot, next, 'intro', ctx));
 }
 
@@ -185,6 +198,7 @@ function openCard(slot: WhoSlot, trip: Trip, index: number, ctx: GameContext, co
     return showCard(slot, opened, dealFinal(length, fromLast(trip, ctx), ctx.random), ctx);
   }
   if (type === 'truthWorld') return showCard(slot, opened, dealFact(content, id, ctx.players.length, ctx.random), ctx);
+  if (type === 'sync') return showCard(slot, opened, syncCard(content, id), ctx);
   const planned = cardById(content, id);
   if (planned.type === 'truthHero') return showCard(slot, opened, dealHeroTruth(planned, ctx.players.length, ctx.random), ctx);
   if (planned.type === 'whose') return showCard(slot, opened, dealWhose(planned, ctx.players, ctx.random), ctx);
@@ -222,6 +236,7 @@ export function timesOf(trip: Trip): number {
     case 'lies':
       return trip.position.stop + 1;
     case 'aboutUs':
+    case 'sync':
       return 1;
     case 'trip':
       return isLastStop(trip) && !isFinal(trip) ? LAST_STOP : 1;
@@ -241,16 +256,30 @@ function say(trip: Trip, happenings: readonly Happening[], ctx: GameContext, { l
   return line ? { ...trip, line: line.text, said: [...trip.said, line.template] } : trip;
 }
 
+/** The reveal is over: has the card matched? */
+function withMatch(trip: Trip): Trip {
+  const { program, step, current } = trip;
+  if (program !== 'sync' || step.kind !== 'reveal' || !current || current.cancelled) return trip;
+  const matched = CARD_MODULES[current.card.type].matched!(current.data) ? 1 : 0;
+  const more = (matches: WhoMatches) => ({ matched: matches.matched + matched, cards: matches.cards + 1 });
+  return { ...trip, matches: more(trip.matches), stopMatches: more(trip.stopMatches) };
+}
+
 function finish(slot: WhoSlot, trip: Trip, ctx: GameContext, content: Content, early: boolean): WhoSlot {
   const { stop, card } = trip.position;
   const stops = card >= trip.plan[stop]!.cards.length ? stop + 1 : stop;
+  if (trip.program === 'sync') {
+    const { matches } = withMatch(trip);
+    const { line } = say({ ...trip, line: null }, [{ event: 'sync_end', name: null }], ctx, content);
+    return { ...slot, state: { phase: 'results', finished: { program: trip.program, early, stops, cards: trip.cardsPlayed, table: [], titles: {}, matches, line } } };
+  }
   const table = tableOf(trip, ctx);
   // The last table is in `places` already, unless the trip has ended in the middle of a stop.
   const places = trip.step.kind === 'table' ? trip.places : addPlaces(trip.places, table);
   const left = (id: string) => JOKERS[slot.settings.length] - (trip.jokersUsed[id] ?? 0);
   const titles = giveTitles(deedsOf(table.map((row) => row.playerId), trip.tallies, places, left), trip);
   const { line } = say({ ...trip, line: null }, endHappenings(table), ctx, content);
-  return { ...slot, state: { phase: 'results', finished: { program: trip.program, early, stops, cards: trip.cardsPlayed, table, titles, line } } };
+  return { ...slot, state: { phase: 'results', finished: { program: trip.program, early, stops, cards: trip.cardsPlayed, table, titles, matches: null, line } } };
 }
 
 /** Everybody has answered, or the time is over: the answers are shown. */
@@ -270,7 +299,8 @@ function goOnWith(slot: WhoSlot, trip: Trip, current: CurrentCard, ctx: GameCont
   const happenings: Happening[] = [];
   // A cancelled card takes nobody's joker: it was not their fault.
   if (!cancelled) {
-    const points = multiply(module.score(current.data), current.jokers, timesOf(trip));
+    // "In sync" has no points: the two play together.
+    const points = trip.program === 'sync' ? {} : multiply(module.score(current.data), current.jokers, timesOf(trip));
     next.current = { ...current, cancelled, points };
     next.scores = add(trip.scores, points);
     next.stopScores = add(trip.stopScores, points);
@@ -282,6 +312,10 @@ function goOnWith(slot: WhoSlot, trip: Trip, current: CurrentCard, ctx: GameCont
     const nameOf = (id: string) => trip.names[id]!;
     happenings.push(...module.happenings(current.data, nameOf, trip.anonymous));
     if (!trip.anonymous) happenings.push(...jokerHappenings(points, current.jokers, nameOf));
+    // Telepathy that has missed: the two may still agree that it hasn't.
+    if (trip.program === 'sync' && (module.matched!(current.data) || !module.sayIsSame)) {
+      happenings.push({ event: module.matched!(current.data) ? 'sync_match' : 'sync_miss', name: null });
+    }
     // A cancelled card doesn't count: the hero is back in the queue.
     if (current.heroId) next.heroCounts = { ...trip.heroCounts, [current.heroId]: (trip.heroCounts[current.heroId] ?? 0) + 1 };
     const leaders = module.leaders(current.data);
@@ -383,7 +417,7 @@ export function playerLeft(slot: WhoSlot, ctx: GameContext, playerId: string, co
 
 /** How many jokers this player has, one on the card in play included; null: there can be none on it. */
 export function jokersLeft(trip: Trip, { length }: WhoSettings, playerId: string | null): number | null {
-  if (playerId === null || !trip.current || trip.current.heroId === playerId || isLastStop(trip)) return null;
+  if (playerId === null || !trip.current || trip.current.heroId === playerId || isLastStop(trip) || trip.program === 'sync') return null;
   if (CARD_MODULES[trip.current.card.type].withoutJokers) return null;
   return JOKERS[length] - (trip.jokersUsed[playerId] ?? 0);
 }
@@ -446,7 +480,8 @@ export function next(slot: WhoSlot, ctx: GameContext, playerId: string, step: un
   return { ok: true, slot: settle(turn(slot, trip, ctx, content), ctx, content) };
 }
 
-function turn(slot: WhoSlot, trip: Trip, ctx: GameContext, content: Content): WhoSlot {
+function turn(slot: WhoSlot, before: Trip, ctx: GameContext, content: Content): WhoSlot {
+  const trip = withMatch(before);
   const { stop, card } = trip.position;
   const { current } = trip;
   const more: unknown = current ? (CARD_MODULES[current.card.type].goOn?.(current.data) ?? null) : null;
@@ -459,11 +494,23 @@ function turn(slot: WhoSlot, trip: Trip, ctx: GameContext, content: Content): Wh
 }
 
 function openTable(slot: WhoSlot, trip: Trip, ctx: GameContext, content: Content): WhoSlot {
+  if (trip.program === 'sync') return withTrip(slot, newStep(slot, trip, 'table', ctx));
   const table = tableOf(trip, ctx);
   const happenings = tableHappenings(table, trip.lastPlaceSaid);
   const lastPlaceSaid = trip.lastPlaceSaid || happenings.some(({ event }) => event === 'last_place');
   const next = newStep(slot, { ...trip, places: addPlaces(trip.places, table), lastPlaceSaid }, 'table', ctx);
   return withTrip(slot, say(next, happenings, ctx, content));
+}
+
+/** "Telepathy": the two have written the same in other words. It counts when both say so. */
+export function sayIsSame(slot: WhoSlot, ctx: GameContext, playerId: string, step: unknown, content: Content): Result {
+  const trip = tripOf(slot);
+  if (!trip) return refuse('NO_GAME');
+  const { current } = trip;
+  if (trip.step.id !== step || trip.step.kind !== 'reveal' || !current) return refuse('STEP_OVER');
+  const data: unknown = CARD_MODULES[current.card.type].sayIsSame?.(current.data, playerId) ?? null;
+  if (data === null) return refuse('INVALID_ACTION');
+  return { ok: true, slot: settle(withTrip(slot, { ...trip, current: { ...current, data } }), ctx, content) };
 }
 
 const isSwappable = ({ card, data }: CurrentCard, playerId: string) => CARD_MODULES[card.type].maySwap?.(data, playerId) ?? true;

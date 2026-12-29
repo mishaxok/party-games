@@ -10,12 +10,13 @@ export const en: WhoTexts = {
 
   settings: {
     program: 'Programme',
-    programs: { trip: 'The trip', jokes: 'Evening of jokes', lies: 'Lies about the world', aboutUs: 'Lies about us' },
+    programs: { trip: 'The trip', jokes: 'Evening of jokes', lies: 'Lies about the world', aboutUs: 'Lies about us', sync: 'In sync' },
     programHint: {
       trip: 'Stops with questions about each other and battles of jokes.',
       jokes: 'Battles of jokes only: two rounds and a final. 7–15 minutes.',
       lies: 'Strange facts only: lie and find the truth. Two players are enough.',
       aboutUs: 'The truth about each of you among the others’ lies, and a final. 8–15 minutes.',
+      sync: 'For two. You play together: how many answers will match? About 10 minutes.',
     },
     jokes: 'Battles of jokes',
     onOff: { on: 'On', off: 'Off' },
@@ -58,6 +59,7 @@ export const en: WhoTexts = {
       health: 'Sport',
       party: 'Party',
     },
+    forTwo: 'There are two of you: try “In sync” or “Lies about the world”.',
     fewStops: (have, need) => `Too few themes: they have ${countEn(have, 'stop')}, the trip needs ${need}`,
     fewHeroes: (heroes) => `Such a trip has ${heroes} heroes: not everybody gets to be one. Choose a longer trip for that.`,
   },
@@ -166,6 +168,29 @@ export const en: WhoTexts = {
       { icon: '🤥', title: 'The lie', text: 'The heroes come one by one. The others make up a lie about the hero that will be believed.' },
       { icon: '🔎', title: 'The search', text: 'Find the truth among the lies. Points are for the truth and for everybody you have fooled. The hero sees who believes what.' },
       { icon: '🏁', title: 'The final', text: 'Everybody writes two truths and a lie about themselves. The others look for the lie. At the end there is a title for everybody.' },
+    ],
+  },
+
+  sync: {
+    startNew: 'In sync once more',
+    title: 'How in sync you are 🏁',
+    early: 'It ended early: only one player was left',
+    write: 'Write the first thing that comes to mind. It has to match.',
+    isMatch: 'A match!',
+    isMiss: 'No match',
+    silent: 'no answer',
+    isSame: 'It’s the same thing',
+    bothMust: 'It counts if you both agree.',
+    waitsForOther: 'You have said so. Waiting for the other one.',
+    otherSays: (name: string) => `${name} says it’s the same thing. And you?`,
+    matches: (matched: number, cards: number) => `${matched} of ${cards} matched`,
+    verdicts: ['Have you two met?', 'Good company', 'Almost telepaths', 'One brain for two'],
+    rules: [
+      { icon: '💞', title: 'Together', text: 'There is no rival. The more answers match, the higher your percentage.' },
+      { icon: '👉', title: 'Who of us?', text: 'Choose the same name. No talking it over.' },
+      { icon: '🎭', title: 'What will the hero choose?', text: 'One answers honestly, the other guesses. Then the other way round.' },
+      { icon: '🔮', title: 'Telepathy', text: 'Write the same thing on the topic. If you meant one thing in different words, both press “It’s the same thing”.' },
+      { icon: '🔄', title: 'Another question', text: 'Don’t like a question? Each of you may replace one. Not in “Telepathy”.' },
     ],
   },
 
@@ -286,6 +311,7 @@ export const en: WhoTexts = {
   ],
 
   errors: {
+    TOO_MANY_PLAYERS: '“In sync” is for two only. Choose another programme.',
     NOT_ENOUGH_PLAYERS: 'Too few players — invite some more',
     GAME_IN_PROGRESS: 'The game is already on',
     NO_GAME: 'The game is already over',

@@ -51,6 +51,10 @@ export const hero: CardModule<HeroCard, HeroData> = {
     const { guesses, right } = guessesOf(data);
     return { [data.heroId]: { guesses: guesses.length, guessed: right } };
   },
+  matched(data) {
+    const { guesses, right } = guessesOf(data);
+    return guesses.length > 0 && right === guesses.length;
+  },
   happenings(data, nameOf) {
     const { guesses, right } = guessesOf(data);
     return heroHappenings(right, guesses.length, nameOf(data.heroId));

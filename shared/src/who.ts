@@ -72,13 +72,22 @@ export const SWAP_MS = 10_000;
 /** With fewer players the points would tell who voted how anyway. */
 export const MIN_ANONYMOUS_PLAYERS = 4;
 
-/** What the evening is made of: the trip with all kinds of cards, battles of jokes only, strange facts only, or lies about one another. */
-export const WHO_PROGRAMS = ['trip', 'jokes', 'lies', 'aboutUs'] as const;
+/** What the evening is made of: the trip with all kinds of cards, battles of jokes only, strange facts only, lies about one another, or a trip for two who play together. */
+export const WHO_PROGRAMS = ['trip', 'jokes', 'lies', 'aboutUs', 'sync'] as const;
 export type WhoProgram = (typeof WHO_PROGRAMS)[number];
 /** An evening of jokes or of strange facts: two rounds and the final. Their points count once, twice, three times. */
 export const EVENING_ROUNDS = 3;
 /** Lying is fun for two already: the game adds lies of its own. */
-export const minPlayersOf = (program: WhoProgram): number => (program === 'lies' ? 2 : 3);
+export const minPlayersOf = (program: WhoProgram): number => (program === 'lies' || program === 'sync' ? 2 : 3);
+/** null: as many as the room holds. */
+export const maxPlayersOf = (program: WhoProgram): number | null => (program === 'sync' ? 2 : null);
+/** "In sync", for two: this many stops. */
+export const SYNC_STOPS = 3;
+/** How many stops the themes must have; an evening needs none. */
+export function stopsNeeded({ program, length }: Pick<WhoSettings, 'program' | 'length'>): number {
+  if (program === 'sync') return SYNC_STOPS;
+  return program === 'trip' ? WHO_STOPS[length] : 0;
+}
 
 export interface WhoSettings {
   program: WhoProgram;
@@ -158,6 +167,8 @@ interface WhoCardBase {
    */
   points: Record<string, number> | null;
   jokers: string[] | null;
+  /** On the reveal, "in sync" only: have the two given the same answer? null: not such a card, or it doesn't count. */
+  isMatch: boolean | null;
 }
 
 /** "Who of us…": everybody names a player, themselves too. */
@@ -318,7 +329,16 @@ export interface WhoWhoseCard extends WhoCardBase {
   } | null;
 }
 
-export type WhoCard = WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
+/** "Telepathy", for two: both write the first thing that comes to mind about `text`. */
+export interface WhoSyncCard extends WhoCardBase {
+  type: 'sync';
+  /** While they write. */
+  entry: WhoTextEntry | null;
+  /** On the reveal. `answers`: player id -> what they have written, if anything; `same`: who says that both mean the same. */
+  outcome: { answers: Record<string, string>; same: string[] } | null;
+}
+
+export type WhoCard = WhoSyncCard | WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
 
 /** What you are writing on a card, for your phone only: it is there again after a reload. */
 export interface WhoTextEntry {
@@ -328,6 +348,13 @@ export interface WhoTextEntry {
   ready: boolean;
   /** Of each text, in characters as `maxLength` of an input counts them. */
   maxLength: number;
+}
+
+/** "In sync": how many of the cards have matched. */
+export interface WhoMatches {
+  matched: number;
+  /** Without those that don't count: the hero gave no answer. */
+  cards: number;
 }
 
 export interface WhoTableRow {
@@ -348,8 +375,10 @@ export interface WhoTrip {
   stop: { number: number; total: number; title: string | null; times: number; isFinal: boolean };
   /** The votes of this trip are shown without names. */
   anonymous: boolean;
-  /** After a stop: who is where. */
+  /** After a stop: who is where. Not for "in sync": nobody is ahead there. */
   table: WhoTableRow[] | null;
+  /** After a stop of "in sync": what has matched at it. */
+  matches: WhoMatches | null;
   step: WhoStep;
   /** What the narrator says on the intro of a stop. */
   intro: string | null;
@@ -376,6 +405,8 @@ export interface WhoResults {
   table: WhoTableRow[];
   /** Player id -> their title. */
   titles: Record<string, WhoTitle>;
+  /** "In sync" has this instead of the table and the titles. */
+  matches: WhoMatches | null;
 }
 
 /** The game as one player sees it. */
@@ -410,6 +441,8 @@ export type WhoAction =
   | { type: 'next'; step: string }
   /** Another question instead of this one: once a trip for each player. */
   | { type: 'swap'; step: string }
+  /** "Telepathy", on the reveal: we mean the same. It counts when both have said it. */
+  | { type: 'same'; step: string }
   /** 18+: "I am 18, I play". */
   | { type: 'confirmAdult' }
   /** Host only: from the results back to the lobby. */
@@ -419,6 +452,8 @@ export type WhoErrorCode =
   | RoomActionErrorCode
   /** The start: the chosen themes have fewer stops than the trip needs. */
   | 'NOT_ENOUGH_STOPS'
+  /** The start: the program is for two. */
+  | 'TOO_MANY_PLAYERS'
   /** The start: 18+, and not everybody has agreed. */
   | 'NOT_ALL_ADULTS'
   /** The step it was meant for is over. */

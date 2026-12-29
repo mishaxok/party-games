@@ -417,7 +417,7 @@ describe('secrets', () => {
     a.answer(hero, 3);
     b.answer(guesser, 1);
     expect(a.view(watcher).game).toEqual(b.view(watcher).game);
-    expect(a.view(hero).game.trip!.card!.mine).toBe(3);
+    expect(a.view(hero).game.trip!.card).toMatchObject({ mine: 3 });
   });
 
   it('a spectator sees no more than a player who has not answered', () => {

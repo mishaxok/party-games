@@ -4,7 +4,7 @@
 export type WhoMove =
   | { type: 'answer'; step: unknown; answer: unknown; joker: unknown }
   | { type: 'draft'; step: unknown; texts: unknown }
-  | { type: 'next' | 'swap'; step: unknown }
+  | { type: 'next' | 'swap' | 'same'; step: unknown }
   | { type: 'confirmAdult' | 'toLobby' };
 
 /** Takes only the fields the move has. */
@@ -16,6 +16,7 @@ export function parseWhoMove({ type, step, answer, joker, texts }: Record<string
       return { type, step, texts };
     case 'next':
     case 'swap':
+    case 'same':
       return { type, step };
     case 'confirmAdult':
     case 'toLobby':

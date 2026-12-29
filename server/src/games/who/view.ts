@@ -51,6 +51,8 @@ function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: str
   const hidden = trip.anonymous && own.type === 'vote';
   const forEverybody = (view: CardView): CardView => {
     switch (view.type) {
+      case 'sync':
+        return view;
       // The name may be in an option as well as in the question.
       case 'hero':
         return { ...view, options: view.options.map(named) };
@@ -94,6 +96,7 @@ function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: str
     joker: left === null || playerId === null ? null : { left, mine: current.jokers.includes(playerId) },
     points: revealed && !hidden && current.points ? pointsOf(current.points) : null,
     jokers: revealed && !hidden && current.points ? [...current.jokers] : null,
+    isMatch: trip.program === 'sync' && revealed && !cancelled ? module.matched!(data) : null,
   };
 }
 
@@ -103,8 +106,8 @@ export function whoView(slot: WhoSlot, { playerId }: Viewer, ctx: GameContext, c
   return { trip: trip && tripView(slot, trip, playerId, ctx, content), results };
 }
 
-function resultsView({ program, early, stops, cards, table, titles }: Finished): WhoResults {
-  return { program, early, stops, cards, table, titles };
+function resultsView({ program, early, stops, cards, table, titles, matches }: Finished): WhoResults {
+  return { program, early, stops, cards, table, titles, matches };
 }
 
 function tripView(slot: WhoSlot, trip: Trip, playerId: string | null, ctx: GameContext, content: WhoContent): WhoTrip {
@@ -114,7 +117,8 @@ function tripView(slot: WhoSlot, trip: Trip, playerId: string | null, ctx: GameC
     program: trip.program,
     stop: { number: position.stop + 1, total: plan.filter(({ id }) => id !== FINAL_STOP.id).length, title, times: timesOf(trip), isFinal: isFinal(trip) },
     anonymous: trip.anonymous,
-    table: step.kind === 'table' ? tableOf(trip, ctx) : null,
+    table: step.kind === 'table' && trip.program !== 'sync' ? tableOf(trip, ctx) : null,
+    matches: step.kind === 'table' && trip.program === 'sync' ? trip.stopMatches : null,
     step: {
       id: step.id,
       kind: step.kind,

@@ -4,10 +4,11 @@ import type { GameScreenProps } from '../../room/game';
 import { act, startTrip, useMoves } from './actions';
 import { Avatars } from './Avatar';
 import { AdultPanel } from './AdultPanel';
-import { startHint } from './hint';
+import { isTripLike, startHint } from './hint';
 import { Narrator } from './Narrator';
 import { Podium } from './Podium';
 import { PointsTable } from './PointsTable';
+import { SyncResult } from './Sync';
 import { useWhoTexts } from './texts';
 
 export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRoomView>) {
@@ -20,7 +21,8 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
   const isHost = room.players.some((p) => p.id === playerId && p.isHost);
   const missing = minPlayersOf(room.game.settings.program) - room.players.length;
   const hint = startHint(texts, room, isHost);
-  const { title, early } = results.program === 'trip' ? texts.results : texts.evening;
+  const { program, matches } = results;
+  const { title, early } = program === 'trip' ? texts.results : program === 'sync' ? texts.sync : texts.evening;
 
   return (
     <>
@@ -28,13 +30,13 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
         <h2>{title}</h2>
         {results.early && <p>{early}</p>}
         {results.program === 'trip' && <p className="muted">{texts.results.summary(results.stops, results.cards)}</p>}
-        {results.program !== 'trip' && !results.early && <p className="muted">{results.program === 'aboutUs' ? texts.aboutUs.summary : texts.evening.summary}</p>}
+        {!isTripLike(program) && !results.early && <p className="muted">{results.program === 'aboutUs' ? texts.aboutUs.summary : texts.evening.summary}</p>}
       </div>
 
       <Avatars value={room.game.avatars}>
-        <Podium rows={results.table} />
+        {matches ? <SyncResult matches={matches} /> : <Podium rows={results.table} />}
         <Narrator line={room.game.line} />
-        <PointsTable rows={results.table} playerId={playerId} titles={results.titles} />
+        {!matches && <PointsTable rows={results.table} playerId={playerId} titles={results.titles} />}
       </Avatars>
 
       {/* Somebody new came in since the last trip: 18+ needs their word too. */}
@@ -55,7 +57,7 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
           </button>
         </>
       ) : (
-        <p className="muted hint">{results.program === 'trip' ? texts.waitHost : texts.evening.waitHost}</p>
+        <p className="muted hint">{isTripLike(program) ? texts.waitHost : texts.evening.waitHost}</p>
       )}
       {error && <p className="error">{error}</p>}
 

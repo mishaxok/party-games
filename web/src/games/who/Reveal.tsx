@@ -1,7 +1,7 @@
 // Who answered what. What moves here is only CSS (index.css, "the reveal"): everything is on the
 // page at once, and a phone set to less motion shows it at once too.
 import type { ReactNode } from 'react';
-import type { WhoCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
+import type { WhoCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
 import { Avatar } from './Avatar';
 import { Chosen } from './Chosen';
 import { JokeText } from './Quip';
@@ -27,6 +27,8 @@ export function CardReveal({ card, ...props }: Props<WhoCard>) {
       return <TruthReveal card={card} {...props} />;
     case 'twoTruths':
       return <FinalReveal card={card} {...props} />;
+    case 'sync':
+      return <SyncReveal card={card} {...props} />;
     case 'whose':
       return <WhoseReveal card={card} {...props} />;
   }
@@ -259,9 +261,40 @@ function WhoseReveal({ card, names, playerId }: Props<WhoWhoseCard>) {
   );
 }
 
+/** What each of the two has written. */
+function SyncReveal({ card, names, playerId }: Props<WhoSyncCard>) {
+  const { sync: text } = useWhoTexts();
+  const answers = card.outcome?.answers ?? {};
+  // Both, in the order the names have on every phone.
+  return (
+    <>
+      <ul className="players reveal">
+        {Object.entries(names).map(([id, name]) => (
+          <li key={id}>
+            <span className="reveal-name">
+              <Avatar id={id} />
+              <b>{name}</b>
+            </span>
+            <span className={answers[id] ? 'fact' : 'muted'}>{answers[id] ?? text.silent}</span>
+          </li>
+        ))}
+      </ul>
+      <MyPoints card={card} playerId={playerId} />
+    </>
+  );
+}
+
 /** What the card has brought this player, and what became of their joker. */
 function MyPoints({ card, playerId, children }: { card: WhoCard; playerId: string; children?: ReactNode }) {
-  const text = useWhoTexts().game;
+  const { game: text, sync } = useWhoTexts();
+  // Two who play together have no points, only matches.
+  if (card.isMatch !== null) {
+    return (
+      <div className="my-points" role="status">
+        <p className="result-personal">{card.isMatch ? `💞 ${sync.isMatch}` : `💨 ${sync.isMiss}`}</p>
+      </div>
+    );
+  }
   if (!card.points) return <p className="muted hint">{text.pointsLater}</p>;
   const points = card.points[playerId] ?? 0;
   return (
