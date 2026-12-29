@@ -162,7 +162,7 @@ describe('the evening of jokes', () => {
 
 describe('a trip without jokes', () => {
   it('has only the other cards', () => {
-    const table = new Table(4, { length: 'long', jokes: false });
+    const table = new Table(4, { length: 'long', jokes: false, heroTruth: false });
     table.start();
     expect(table.trip.plan.flatMap((stop) => stop.cards.map(({ type }) => type))).not.toContain('quip');
     table.finish();

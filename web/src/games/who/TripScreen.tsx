@@ -14,6 +14,7 @@ import { revealSeconds, TruthStep } from './Truth';
 import { StepTimer } from './StepTimer';
 import { useWhoTexts } from './texts';
 import { useNow } from './useNow';
+import { isWritten } from './written';
 
 export function TripScreen({ room, playerId, connected, onLeave }: GameScreenProps<WhoRoomView>) {
   const t = useT();
@@ -66,7 +67,7 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
   const topic = card?.type === 'truthWorld' ? card.topic : null;
   const topicTitle = topic ? (topic.chooserId === playerId ? texts.truth.pickTopic : texts.truth.picksTopic(names[topic.chooserId] ?? '')) : '';
 
-  if ((card?.type === 'quip' || card?.type === 'truthWorld') && step.kind === 'choice') {
+  if (card && isWritten(card) && step.kind === 'choice') {
     return (
       <>
         <div className="trip-top">
@@ -77,12 +78,12 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
         {card.type === 'quip' ? (
           <QuipStep card={card} step={step} connected={connected} line={line} />
         ) : (
-          <TruthStep card={card} step={step} playerId={playerId} connected={connected} line={line} />
+          <TruthStep card={card} names={names} step={step} now={now} playerId={playerId} connected={connected} line={line} />
         )}
       </>
     );
   }
-  if (card && card.type !== 'quip' && card.type !== 'truthWorld' && step.kind === 'choice') {
+  if (card && !isWritten(card) && step.kind === 'choice') {
     return <Choosing card={card} step={step} names={names} playerId={playerId} now={now} place={place} few={few} line={line} />;
   }
   return (
@@ -109,7 +110,7 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
         <>
           <Question card={card} step={step} now={now} program={trip.program} />
           <CardReveal card={card} names={names} playerId={playerId} />
-          <Narrator line={line} after={card.type === 'truthWorld' && card.outcome ? revealSeconds(card.outcome) : 1} />
+          <Narrator line={line} after={(card.type === 'truthWorld' || card.type === 'truthHero') && card.outcome ? revealSeconds(card.outcome) : 1} />
         </>
       )}
       <NextButton step={step} isHost={isHost} now={now} />

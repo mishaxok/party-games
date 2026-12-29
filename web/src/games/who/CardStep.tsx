@@ -13,11 +13,13 @@ interface Props {
   hint: string;
   /** false: only one player answers, there is nobody to count. */
   counted?: boolean;
+  /** Another question: a button, while there is time for it. */
+  canSwap?: boolean;
   children: (send: Send, busy: boolean) => ReactNode;
 }
 
 /** Under the question of a card where players write: their answers, then how many are ready. */
-export function CardStep({ card, step, hint, counted = true, children }: Props) {
+export function CardStep({ card, step, hint, counted = true, canSwap = false, children }: Props) {
   const { game } = useWhoTexts();
   const { busy, error, run } = useMoves();
 
@@ -39,6 +41,13 @@ export function CardStep({ card, step, hint, counted = true, children }: Props) 
           <p className="round-label" role="status">
             {game.answered(card.answered.count, card.answered.total)}
           </p>
+        )}
+        {canSwap && (
+          <div className="trip-buttons">
+            <button type="button" disabled={busy} onClick={() => void run(() => act({ type: 'swap', step: step.id }))}>
+              🔄 {game.swap}
+            </button>
+          </div>
         )}
         <p className="muted hint">{hint}</p>
         {error && <p className="error">{error}</p>}

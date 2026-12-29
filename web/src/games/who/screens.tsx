@@ -8,6 +8,7 @@ import { ResultsScreen } from './ResultsScreen';
 import { SettingsPanel } from './SettingsPanel';
 import { getWhoTexts } from './texts';
 import { TripScreen } from './TripScreen';
+import { isWritten } from './written';
 
 /** Only this of the room is heard. */
 const publicTrip = ({ code, phase, game }: WhoRoomView): PublicTrip => ({ code, phase, step: game.trip?.step ?? null });
@@ -33,7 +34,7 @@ export const whoScreens: GameScreens<WhoRoomView, WhoCatalogInfo> = {
   Results: ResultsScreen,
   isWriting({ game }) {
     const card = game.trip?.card;
-    return (card?.type === 'quip' || card?.type === 'truthWorld') && card.entry !== null;
+    return card !== undefined && card !== null && isWritten(card) && card.entry !== null;
   },
   rules(_t, room) {
     const program = room?.game.settings.program ?? 'trip';

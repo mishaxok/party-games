@@ -24,6 +24,8 @@ export const uk: WhoTexts = {
     jokesHint: 'Раз або двічі за поїздку всі пишуть жарти й вибирають найкращий.',
     facts: 'Правда чи маячня',
     factsHint: 'Дивний факт про світ: усі вигадують брехню, потім шукають правду.',
+    heroTruth: 'Правда про героя',
+    heroTruthHint: 'Герой пише правду про себе, решта — брехню про нього. Хто знайде правду?',
     length: 'Довжина',
     lengths: { short: 'Коротка', normal: 'Звичайна', long: 'Довга' },
     stops: (n) => count(n, STOPS),
@@ -90,6 +92,7 @@ export const uk: WhoTexts = {
     table: 'Таблиця',
     swap: 'Інше запитання',
     swapHint: 'Один раз за поїздку. Ніхто не дізнається, хто натиснув.',
+    swapOnce: 'Один раз за поїздку. Відповідати всі почнуть заново.',
     swapped: 'Запитання замінили — відповідаємо знову',
     next: 'Далі',
     waitNext: 'Далі гортає хост',
@@ -178,6 +181,11 @@ export const uk: WhoTexts = {
     by: (names: string[]) => `${names.length === 1 ? 'Автор' : 'Автори'}: ${names.join(', ')}`,
     byGame: 'обман від гри',
     ignored: 'Не повірив ніхто',
+    writeTruth: 'Це про тебе. Напиши правду.',
+    myTruth: (hint: string) => `Правда — ${hint}`,
+    writeAbout: (name: string) => `Збреши про гравця ${name} так, щоб повірили.`,
+    watch: 'Дивись, хто в що повірив. Іншим цього не видно.',
+    matched: (names: string[]) => `У точку! ${names.join(', ')}`,
   },
 
   writing: {

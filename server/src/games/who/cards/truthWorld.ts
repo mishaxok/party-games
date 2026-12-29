@@ -1,6 +1,8 @@
 // "Truth or nonsense": a strange but real fact with a gap. Everybody writes a lie for it, then
 // looks for the truth among the lies.
-import { bluffHappenings, bluffPoints, countChoices, isTruth, mayChoose, optionsOf, type Choices, type Fact, type Option } from '../bluffs.js';
+import {
+  bluffHappenings, bluffPoints, chosenOf, countChoices, isTruth, mayChoose, optionsOf, truthOf, type Choices, type Fact, type Option,
+} from '../bluffs.js';
 import { closeWriting, entryOf, isReady, newWriting, saveDraft, sendTexts, textsSent, withoutWriter, writersOf, type Writing } from '../writing.js';
 import { without, type CardModule } from './card.js';
 
@@ -46,11 +48,12 @@ export interface TruthData {
 
 export const MAX_LIE_LENGTH = 40;
 const TOPIC_SECONDS = 10;
-const WRITING_SECONDS = 60;
+export const WRITING_SECONDS = 60;
 const CHOOSING_SECONDS = 35;
 /** With more options than this there is more to read. */
 const EASY_OPTIONS = 6;
 const SECONDS_FOR_ONE_MORE = 2;
+export const choosingSeconds = (options: number) => CHOOSING_SECONDS + Math.max(0, options - EASY_OPTIONS) * SECONDS_FOR_ONE_MORE;
 
 const hasChosen = ({ choices }: TruthData, playerId: string) => Object.hasOwn(choices, playerId);
 
@@ -59,7 +62,8 @@ const withFact = (data: TruthData, fact: DealtFact): TruthData => ({ ...data, fa
 export const truthWorld: CardModule<FactCard, TruthData> = {
   type: 'truthWorld',
   hasHero: false,
-  withoutExtras: true,
+  withoutJokers: true,
+  maySwap: () => false,
   begin({ facts }, chooserId, playerIds) {
     const data: TruthData = {
       facts, chooserId, chosen: null, fact: null, dealtTo: playerIds, players: playerIds, writing: null, knew: [], options: [], choices: {}, isOver: false,
@@ -69,7 +73,7 @@ export const truthWorld: CardModule<FactCard, TruthData> = {
   shownIds: ({ fact }) => (fact ? [fact.id] : []),
   seconds({ fact, writing, options }) {
     if (!fact) return TOPIC_SECONDS;
-    return writing ? WRITING_SECONDS : CHOOSING_SECONDS + Math.max(0, options.length - EASY_OPTIONS) * SECONDS_FOR_ONE_MORE;
+    return writing ? WRITING_SECONDS : choosingSeconds(options.length);
   },
   waitsFor({ fact, chooserId, writing, players }) {
     if (!fact) return players.filter((id) => id === chooserId);
@@ -140,13 +144,7 @@ export const truthWorld: CardModule<FactCard, TruthData> = {
       own: own === -1 ? null : own,
       mine: (playerId !== null && hasChosen(data, playerId) ? choices[playerId] : null) ?? null,
       outcome: revealed && fact
-        ? {
-            truth: options.findIndex(({ isTrue }) => isTrue),
-            source: fact.source,
-            authors: options.map(({ authors }) => [...authors]),
-            counts: countChoices(options, choices),
-            choices: { ...choices },
-          }
+        ? { truth: truthOf(options), source: fact.source, authors: options.map(({ authors }) => [...authors]), ...chosenOf(options, choices) }
         : null,
     };
   },

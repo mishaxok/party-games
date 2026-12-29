@@ -1,10 +1,14 @@
-import type { WhoStep, WhoTruthCard } from '@party/shared';
+import type { WhoBluffOutcome, WhoHeroTruthCard, WhoStep, WhoTruthCard } from '@party/shared';
+import { Avatar } from './Avatar';
+import { Chosen } from './Chosen';
 import { CardStep } from './CardStep';
 import { TextAnswer } from './TextAnswer';
 import { useWhoTexts } from './texts';
 
 interface Props {
-  card: WhoTruthCard;
+  card: WhoTruthCard | WhoHeroTruthCard;
+  names: Record<string, string>;
+  now: number;
   step: WhoStep;
   playerId: string;
   connected: boolean;
@@ -12,7 +16,7 @@ interface Props {
 }
 
 /** Before the fact on an evening of lies: one player chooses its topic, the others see from what. */
-function TopicStep({ card, topic, step, playerId, line }: Omit<Props, 'connected'> & { topic: NonNullable<WhoTruthCard['topic']> }) {
+function TopicStep({ card, topic, step, playerId, line }: Pick<Props, 'card' | 'step' | 'playerId' | 'line'> & { topic: NonNullable<WhoTruthCard['topic']> }) {
   const { truth: text } = useWhoTexts();
   const isMine = topic.chooserId === playerId;
   return (
@@ -33,21 +37,52 @@ function TopicStep({ card, topic, step, playerId, line }: Omit<Props, 'connected
 }
 
 /** Under the fact: first everybody writes a lie, then looks for the truth. */
-export function TruthStep({ card, step, playerId, connected, line }: Props) {
-  const { truth: text } = useWhoTexts();
-  const { topic, entry, options, own, mine } = card;
+export function TruthStep({ card, names, step, now, playerId, connected, line }: Props) {
+  const { truth: text, game } = useWhoTexts();
+  const { entry, options, own, mine } = card;
+  const topic = card.type === 'truthWorld' ? card.topic : null;
   if (topic) return <TopicStep card={card} topic={topic} step={step} playerId={playerId} line={line} />;
+  const knew = card.type === 'truthWorld' && card.knew;
+  const heroId = card.type === 'truthHero' ? card.heroId : null;
+  const isHero = heroId === playerId;
+  const watching = card.type === 'truthHero' ? card.watching : null;
+  const canSwap = card.swapUntil !== null && now < card.swapUntil;
+  const task = heroId === null ? text.write : isHero ? text.writeTruth : text.writeAbout(names[heroId] ?? '');
   return (
-    <CardStep card={card} step={step} hint={line ?? (mine !== null ? text.chosen : '')}>
+    <CardStep card={card} step={step} hint={line ?? (canSwap ? game.swapOnce : mine !== null ? text.chosen : '')} canSwap={canSwap}>
       {(send, busy) => (
         <>
           {entry && (
             <>
-              {card.knew && !entry.ready ? <p className="turn">{text.knew}</p> : <p className="muted hint">{text.write}</p>}
-              <TextAnswer entry={entry} labels={[text.lie(card.hint)]} step={step} busy={busy} connected={connected} onSend={send} />
+              {card.swapped && <p className="muted hint">{game.swapped}</p>}
+              {heroId !== null && (
+                <p className={isHero ? 'turn me about-hero' : 'turn about-hero'}>
+                  <Avatar id={heroId} />
+                  <span>{task}</span>
+                </p>
+              )}
+              {heroId === null && (knew && !entry.ready ? <p className="turn">{text.knew}</p> : <p className="muted hint">{task}</p>)}
+              <TextAnswer entry={entry} labels={[isHero ? text.myTruth(card.hint) : text.lie(card.hint)]} step={step} busy={busy} connected={connected} onSend={send} />
             </>
           )}
-          {options && (
+          {options && watching && (
+            <>
+              <p className="muted hint">{text.watch}</p>
+              <ul className="players reveal">
+                {options.map((option, i) => (
+                  <li key={i} className={i === own ? 'leader' : ''}>
+                    <span className="reveal-name">
+                      <b>{option}</b>
+                      <span className="badge">{game.votes(watching.counts[i]!)}</span>
+                    </span>
+                    {i === own && <span className="muted">✅ {text.isTrue}</span>}
+                    {watching.choices && <Chosen answers={watching.choices} answer={i} names={names} jokers={null} />}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {options && !watching && (
             <>
               <p className="muted hint">{text.choose}</p>
               <ul className="choice-list wide">
@@ -75,7 +110,7 @@ export function TruthStep({ card, step, playerId, connected, line }: Props) {
 }
 
 /** What the reveal shows and when: the lies somebody has believed, the truth, and what nobody has chosen. */
-export function revealOrder({ counts, truth }: NonNullable<WhoTruthCard['outcome']>): { shown: number[]; ignored: number[] } {
+export function revealOrder({ counts, truth }: Pick<WhoBluffOutcome, 'counts' | 'truth'>): { shown: number[]; ignored: number[] } {
   const lies = counts.map((_, i) => i).filter((i) => i !== truth);
   const believed = lies.filter((i) => counts[i]! > 0).sort((a, b) => counts[a]! - counts[b]!);
   return { shown: [...believed, truth], ignored: lies.filter((i) => counts[i] === 0) };
@@ -85,4 +120,4 @@ export function revealOrder({ counts, truth }: NonNullable<WhoTruthCard['outcome
 export const TURN_SECONDS = 1.2;
 
 /** From when all of it is on the screen: before that the narrator would give the truth away. */
-export const revealSeconds = (outcome: NonNullable<WhoTruthCard['outcome']>) => revealOrder(outcome).shown.length * TURN_SECONDS;
+export const revealSeconds = (outcome: Pick<WhoBluffOutcome, 'counts' | 'truth'>) => revealOrder(outcome).shown.length * TURN_SECONDS;
