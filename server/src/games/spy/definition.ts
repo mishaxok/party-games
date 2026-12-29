@@ -8,6 +8,8 @@ import {
   backToLobby,
   canStart,
   castVote,
+  chooseTarget,
+  dropTarget,
   endRound,
   guessSecret,
   passTurn,
@@ -48,7 +50,11 @@ export function spyGame(catalog: SpyCatalog, services: SpyServices = {}): SpyDef
       const { playerId, move } = action;
       switch (move.type) {
         case 'ask':
-          return passTurn(slot, ctx, playerId, move.targetId);
+          return chooseTarget(slot, ctx, playerId, move.targetId);
+        case 'asked':
+          return passTurn(slot, ctx, playerId);
+        case 'unask':
+          return dropTarget(slot, playerId);
         case 'question':
           return askQuestion(slot, ctx, playerId, move.targetId, move.text);
         case 'answer':

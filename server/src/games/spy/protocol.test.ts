@@ -65,7 +65,7 @@ describe('the protocol of "Spy"', () => {
     const states = await playing();
     const before = JSON.stringify(states);
     const values: unknown[] = [undefined, null, 0, -1, true, '', 'x', 'я'.repeat(500), [], [[]], {}, { id: 1 }, '__proto__'];
-    const types = ['ask', 'question', 'answer', 'vote', 'guess', 'castle', 'toString', ...values];
+    const types = ['ask', 'asked', 'unask', 'question', 'answer', 'vote', 'guess', 'castle', 'toString', ...values];
     let sent = 0;
     for (const type of types) {
       for (const value of values) {
@@ -75,7 +75,7 @@ describe('the protocol of "Spy"', () => {
         for (const phone of phones) {
           const answer = await phone.emitWithAck('game:action', action);
           expect(answer).toEqual({ ok: false, error: expect.stringMatching(/^[A-Z_]+$/) });
-          if (!['ask', 'question', 'answer', 'vote', 'guess'].includes(type as string)) expect(answer.error).toBe('INVALID_ACTION');
+          if (!['ask', 'asked', 'unask', 'question', 'answer', 'vote', 'guess'].includes(type as string)) expect(answer.error).toBe('INVALID_ACTION');
           sent++;
         }
       }

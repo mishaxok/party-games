@@ -3,6 +3,8 @@
 /** The fields are as the phone sent them, anything: the rules (game.ts) check them. */
 export type SpyMove =
   | { type: 'ask'; targetId: unknown }
+  | { type: 'asked' }
+  | { type: 'unask' }
   | { type: 'question'; targetId: unknown; text: unknown }
   | { type: 'answer'; text: unknown }
   | { type: 'vote'; suspectId: unknown }
@@ -23,6 +25,8 @@ export function parseSpyMove({ type, targetId, text, suspectId, guess }: Record<
       return { type, suspectId };
     case 'guess':
       return { type, guess };
+    case 'asked':
+    case 'unask':
     case 'end':
     case 'toLobby':
       return { type };

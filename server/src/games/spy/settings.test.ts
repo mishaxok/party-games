@@ -98,7 +98,7 @@ describe('updateSettings', () => {
   });
 
   it('refuses changes during a round', () => {
-    const room = inRound(lobby(), { startedAt: 0, names: {}, packs: [], endsAt: 1, durationMs: 1, firstAskerId: 'host', askerId: 'host', askedById: null, turns: [], online: false, feed: [], waitingForId: null, lastMessageAt: {}, mode: 'locations', difficulty: 'normal', location: 'A1', category: 'Альфа', spyId: 'guest', roles: { host: 'R1' }, choices: ['A1'], votes: {} });
+    const room = inRound(lobby(), { startedAt: 0, names: {}, packs: [], endsAt: 1, durationMs: 1, firstAskerId: 'host', askerId: 'host', askedById: null, askingId: null, turns: [], online: false, feed: [], waitingForId: null, lastMessageAt: {}, mode: 'locations', difficulty: 'normal', location: 'A1', category: 'Альфа', spyId: 'guest', roles: { host: 'R1' }, choices: ['A1'], votes: {} });
     expect(updateSettings(room, 'host', { roundMinutes: 6 }, testCatalog)).toEqual({
       ok: false,
       error: 'GAME_IN_PROGRESS',

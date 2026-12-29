@@ -288,8 +288,16 @@ describe('spy rooms over Socket.IO', () => {
       error: 'NOT_YOUR_TURN',
     });
 
-    const seen = everyone.map((c) => stateWhere(c, (room) => room.round?.turnCount === 1));
+    // Chosen: everyone sees who is being asked, the turn stays.
+    const chosen = everyone.map((c) => stateWhere(c, (room) => room.round?.askingId === playerIds[targetIndex]));
     expect(await asker.emitWithAck('game:action', { type: 'ask', targetId: playerIds[targetIndex]! })).toEqual({ ok: true });
+    for (const view of await Promise.all(chosen)) {
+      expect(view.round).toMatchObject({ askerId: playerIds[askerIndex], turnCount: 0 });
+    }
+
+    const seen = everyone.map((c) => stateWhere(c, (room) => room.round?.turnCount === 1));
+    expect(await target.emitWithAck('game:action', { type: 'asked' })).toEqual({ ok: false, error: 'NOT_YOUR_TURN' });
+    expect(await asker.emitWithAck('game:action', { type: 'asked' })).toEqual({ ok: true });
     for (const view of await Promise.all(seen)) {
       expect(view.round).toMatchObject({ askerId: playerIds[targetIndex], askedById: playerIds[askerIndex] });
     }

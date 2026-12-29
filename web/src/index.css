@@ -473,6 +473,21 @@ button:disabled {
   background: color-mix(in srgb, var(--on-accent) 80%, var(--accent));
 }
 
+/* Who asks whom, read across the table. */
+.turn-pair {
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* On the accent colour of .turn.me. */
+.turn-back {
+  border-color: var(--on-accent);
+  background: transparent;
+  color: var(--on-accent);
+}
+
 /* ---- Online mode: the feed of questions and answers ---- */
 .online {
   display: flex;

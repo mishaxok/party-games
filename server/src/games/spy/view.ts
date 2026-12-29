@@ -69,6 +69,7 @@ export function spyView(slot: SpySlot, viewer: Viewer, ctx: GameContext): SpyVie
           firstAskerId: round.firstAskerId,
           askerId: round.askerId,
           askedById: round.askedById,
+          askingId: round.askingId,
           turnCount: round.turns.length,
           feed: round.feed.map((entry) => ({ ...entry })),
           waitingForId: round.waitingForId,

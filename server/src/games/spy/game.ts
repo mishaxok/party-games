@@ -139,6 +139,7 @@ export function startRound(slot: SpySlot, ctx: GameContext, catalog: SpyCatalog)
     firstAskerId,
     askerId: firstAskerId,
     askedById: null,
+    askingId: null,
     turns: [],
     online: settings.online,
     feed: [],
@@ -212,7 +213,7 @@ function roundWithout({ players }: GameContext, round: Round, playerId: string):
   const roles = { ...round.roles };
   delete roles[playerId];
   // The asker left: the turn goes to the next player in join order (the list wraps around).
-  let { askerId, askedById, waitingForId } = round;
+  let { askerId, askedById, askingId, waitingForId } = round;
   if (askerId === playerId) {
     // `names` has everyone dealt in, in join order, those who left too.
     const order = Object.keys(round.names);
@@ -220,31 +221,60 @@ function roundWithout({ players }: GameContext, round: Round, playerId: string):
     const here = new Set(players.map((p) => p.id));
     askerId = [...order.slice(at + 1), ...order.slice(0, at)].find((id) => here.has(id))!;
     askedById = null;
-    waitingForId = null; // a new asker, a new question
+    askingId = null; // a new asker, a new question
+    waitingForId = null;
   } else if (askedById === playerId) {
     askedById = null;
   }
   // The player asked left: the question stays unanswered, the asker asks someone else.
   if (waitingForId === playerId) waitingForId = null;
+  if (askingId === playerId) askingId = null;
   // Drop the player's own vote and every vote against them.
   const votes = Object.fromEntries(
     Object.entries(round.votes).filter(([voter, suspect]) => voter !== playerId && suspect !== playerId),
   );
-  return { ...round, roles, votes, askerId, askedById, waitingForId };
+  return { ...round, roles, votes, askerId, askedById, askingId, waitingForId };
 }
 
 /**
- * The asker says whom they asked; the turn passes to that player. Not to yourself, and not right
- * back to whoever just asked you.
+ * Live mode, the asker: chooses whom to ask, and everybody sees it. Not yourself, and not right back
+ * whoever just asked you. The turn stays until the question has been asked (passTurn).
  */
-export function passTurn(slot: SpySlot, ctx: GameContext, playerId: string, targetId: unknown): GameOutcome {
+export function chooseTarget(slot: SpySlot, ctx: GameContext, playerId: string, targetId: unknown): GameOutcome {
   const round = roundOf(slot);
   if (!round) return { ok: false, error: 'NO_GAME' };
-  // Online, the turn passes with an answer (answerQuestion), not with a tap.
+  // Online, the asker writes to the player instead (askQuestion).
   if (round.online) return { ok: false, error: 'NOT_IN_THIS_MODE' };
   const error = turnError(ctx, round, playerId, targetId);
   if (error) return { ok: false, error };
-  return { ok: true, slot: withRound(slot, nextTurn(round, playerId, targetId as string, ctx.now)) };
+  return { ok: true, slot: withRound(slot, { ...round, askingId: targetId as string }) };
+}
+
+/** Live mode, the asker: the question has been asked, the turn passes to the player chosen. */
+export function passTurn(slot: SpySlot, ctx: GameContext, playerId: string): GameOutcome {
+  const asking = askingNow(slot, playerId);
+  if (!asking.ok) return asking;
+  return { ok: true, slot: withRound(slot, nextTurn(asking.round, playerId, asking.targetId, ctx.now)) };
+}
+
+/** Live mode, the asker: takes the choice back, to ask somebody else. */
+export function dropTarget(slot: SpySlot, playerId: string): GameOutcome {
+  const asking = askingNow(slot, playerId);
+  if (!asking.ok) return asking;
+  return { ok: true, slot: withRound(slot, { ...asking.round, askingId: null }) };
+}
+
+/** Whom `playerId` is asking aloud, or why they aren't. */
+function askingNow(
+  slot: SpySlot,
+  playerId: string,
+): { ok: true; round: Round; targetId: string } | { ok: false; error: GameErrorCode } {
+  const round = roundOf(slot);
+  if (!round) return { ok: false, error: 'NO_GAME' };
+  if (round.online) return { ok: false, error: 'NOT_IN_THIS_MODE' };
+  if (round.askerId !== playerId) return { ok: false, error: 'NOT_YOUR_TURN' };
+  if (round.askingId === null) return { ok: false, error: 'NOBODY_CHOSEN' };
+  return { ok: true, round, targetId: round.askingId };
 }
 
 /** Why `playerId` can't ask `targetId` now, or null if they can. */
@@ -260,7 +290,7 @@ function turnError({ players }: GameContext, round: Round, playerId: string, tar
 /** The turn passes to the player asked; the question is written down for the statistics. */
 function nextTurn(round: Round, askerId: string, targetId: string, at: number): Round {
   const turns = [...round.turns, { askerId, targetId, at }];
-  return { ...round, askerId: targetId, askedById: askerId, turns };
+  return { ...round, askerId: targetId, askedById: askerId, askingId: null, turns };
 }
 
 /**
@@ -282,7 +312,7 @@ function messageError(round: Round, playerId: string, now: number): GameErrorCod
 }
 
 /**
- * Online mode, the asker: writes a question to a player (the same rules as passTurn). The turn
+ * Online mode, the asker: writes a question to a player (the same rules as chooseTarget). The turn
  * passes once they answer. The text lives only in the room's memory.
  */
 export function askQuestion(slot: SpySlot, ctx: GameContext, playerId: string, targetId: unknown, text: unknown): GameOutcome {

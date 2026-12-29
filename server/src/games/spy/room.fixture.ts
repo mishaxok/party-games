@@ -25,8 +25,15 @@ export const addCustomSet = (room: SpyRoom, playerId: string, custom: CustomSet)
   core.asHost(room, playerId, () => addSet(room.game, custom));
 
 const play = (room: SpyRoom, playerId: string, move: SpyMove, now = 0) => core.play(spy, room, playerId, move, now);
-export const passTurn = (room: SpyRoom, playerId: string, targetId: unknown, now: number) =>
-  play(room, playerId, { type: 'ask', targetId }, now);
+export const chooseTarget = (room: SpyRoom, playerId: string, targetId: unknown) =>
+  play(room, playerId, { type: 'ask', targetId });
+export const confirmAsked = (room: SpyRoom, playerId: string, now = 0) => play(room, playerId, { type: 'asked' }, now);
+export const dropTarget = (room: SpyRoom, playerId: string) => play(room, playerId, { type: 'unask' });
+/** The whole turn: chooses whom to ask, and the question has been asked. */
+export const passTurn = (room: SpyRoom, playerId: string, targetId: unknown, now: number) => {
+  const chosen = chooseTarget(room, playerId, targetId);
+  return chosen.ok ? confirmAsked(chosen.room, playerId, now) : chosen;
+};
 export const askQuestion = (room: SpyRoom, playerId: string, targetId: unknown, text: unknown, now: number) =>
   play(room, playerId, { type: 'question', targetId, text }, now);
 export const answerQuestion = (room: SpyRoom, playerId: string, text: unknown, now: number) =>

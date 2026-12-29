@@ -380,15 +380,18 @@
   (`category`/`choices` или `null`). Есть список — догадка только из него; нет — шпион вписывает ответ
   (`game:action { type: 'guess', guess }`, ≤ `MAX_GUESS_LENGTH` = 60), сравнение через `textKey` (регистр, пробелы, ё/е).
   Попытка одна. Текст «что видит шпион» для лобби и правил — `spyHintText` (web/src/games/spy/rules.ts).
-- «Чей ход» (всегда включён): в раунде `askerId` (кто спрашивает), `askedById` (кто спросил его) и `turns`
-  [{ askerId, targetId, at }] — для статистики (этап 7; клиентам уходит только `turnCount`). Первым спрашивает
-  `firstAskerId`. Спрашивающий шлёт `game:action { type: 'ask', targetId }` (`passTurn` в game.ts): только он
-  (`NOT_YOUR_TURN`), не себе и не сразу в ответ (`INVALID_TARGET`). Ушёл спрашивающий — ход у следующего по
-  списку; ушёл тот, кто спросил, — запрет снимается. Экран — web/src/games/spy/TurnPanel.tsx, E2E — e2e/turns.spec.ts.
+- «Чей ход» (SPEC-spy-turns 2; всегда включён): в раунде `askerId` (кто спрашивает), `askedById` (кто спросил его),
+  `askingId` (кого спрашивают вслух сейчас) и `turns` [{ askerId, targetId, at }] — для статистики (клиентам уходит только
+  `turnCount`). Первым спрашивает `firstAskerId`. Ход в два шага: `ask { targetId }` выбирает (`chooseTarget` в game.ts),
+  `asked` («Вопрос задан») передаёт ход и пишет его в `turns` (`passTurn`), `unask` отменяет выбор (`dropTarget`). Всё —
+  только спрашивающий (`NOT_YOUR_TURN`); выбрать нельзя себя и того, кто только что спросил (`INVALID_TARGET`); подтвердить или
+  отменить без выбора — `NOBODY_CHOSEN`. Ушёл спрашивающий — ход у следующего по списку, выбор сброшен; ушёл тот, кого
+  спрашивают, — спрашивающий выбирает снова; ушёл тот, кто спросил, — запрет снимается. Экран — web/src/games/spy/TurnPanel.tsx
+  («Вопрос задан» — через секунду после выбора, от двойного тапа), сигнал «твой ход» — уже при выборе (screens.tsx), E2E — e2e/turns.spec.ts.
 - «Онлайн» (`settings.online`, по умолчанию false; в лобби — «Как играем: Вживую / Онлайн»). Спрашивающий шлёт
   ход `question { targetId, text }` (правила хода те же, что у `ask`; пока нет ответа — `AWAITING_ANSWER`),
   спрошенный — `answer { text }` (иначе `NOT_ASKED`); с ответом ход переходит к нему и пишется в `turns`.
-  `ask` в онлайне и вопросы вживую → `NOT_IN_THIS_MODE`. Текст: 1…`MAX_MESSAGE_LENGTH` = 200 символов в одну
+  `ask`, `asked`, `unask` в онлайне и вопросы вживую → `NOT_IN_THIS_MODE`. Текст: 1…`MAX_MESSAGE_LENGTH` = 200 символов в одну
   строку (`cleanMessage`), не чаще раза в `MESSAGE_INTERVAL_MS` = 2 с от игрока (`TOO_FAST`), ≤ `MAX_FEED_ENTRIES`
   = 300 вопросов за раунд. Лента `round.feed` (кто, кого, вопрос, ответ; имена скопированы) уходит всем в
   `RoundInfo.feed` и `waitingForId`; живёт только в раунде — не в итогах, базе и логах (logger.test.ts проводит
