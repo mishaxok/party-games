@@ -46,12 +46,21 @@ describe('"Кто из нас?" for the common screens', () => {
 
   it('an evening of jokes has its own words, and themes do not matter', () => {
     const jokes = room({ settings: { ...room().game.settings, program: 'jokes' }, stopsAvailable: 0 });
-    expect(whoScreens.startLabel(common, jokes)).toBe(getWhoTexts().jokes.start);
-    expect(startHint(texts, jokes, true)).toEqual({ text: texts.jokes.ready });
+    expect(whoScreens.startLabel(common, jokes)).toBe(getWhoTexts().evening.start);
+    expect(startHint(texts, jokes, true)).toEqual({ text: texts.evening.ready });
     expect(whoScreens.rules(common, jokes).cards).toBe(getWhoTexts().jokes.rules);
     expect(whoScreens.rules(common, null).cards).toBe(getWhoTexts().rules);
     // What the players see on such an evening has no trip or stops in it.
-    expect(JSON.stringify([ru.jokes, ru.quip])).not.toMatch(/поезд|остановк|джокер/i);
+    expect(JSON.stringify([ru.evening, ru.jokes, ru.lies, ru.quip, ru.truth])).not.toMatch(/поезд|остановк|джокер/i);
+  });
+
+  it('an evening of lies has its own words, and two are enough for it', () => {
+    const lies = room({ settings: { ...room().game.settings, program: 'lies' }, tripNumber: 1, stopsAvailable: 0 });
+    expect(whoScreens.startLabel(common, lies)).toBe(getWhoTexts().lies.startNew);
+    expect(startHint(texts, lies, false)).toEqual({ text: texts.evening.waitHost });
+    expect(whoScreens.rules(common, lies).cards).toBe(getWhoTexts().lies.rules);
+    expect(whoScreens.minPlayers!(lies)).toBe(2);
+    expect(whoScreens.minPlayers!(room())).toBe(3);
   });
 
   it('has words of its own for every refusal, and no word of a round or the spy', () => {
@@ -64,6 +73,6 @@ describe('"Кто из нас?" for the common screens', () => {
       expect(whoError(common, ru, code), code).toMatch(/\S/);
       expect(whoError(common, ru, code), code).not.toMatch(/раунд|шпион/i);
     }
-    expect(whoError(common, ru, 'NOT_ENOUGH_PLAYERS')).toBe('Нужно минимум 3 игрока');
+    expect(whoError(common, ru, 'NOT_ENOUGH_PLAYERS')).toBe('Игроков мало — позови ещё');
   });
 });

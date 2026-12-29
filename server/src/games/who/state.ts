@@ -22,6 +22,7 @@ export interface Step {
 /** The card on the screens. */
 export interface CurrentCard {
   card: TripCard;
+  /** Whom it is about, or who chooses what it will be about. */
   heroId: string | null;
   /** The card's module (cards/) alone knows what is in it. */
   data: unknown;

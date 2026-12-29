@@ -44,11 +44,13 @@ export const SWAP_MS = 10_000;
 /** With fewer players the points would tell who voted how anyway. */
 export const MIN_ANONYMOUS_PLAYERS = 4;
 
-/** What the evening is made of: the trip with all kinds of cards, or battles of jokes only. */
-export const WHO_PROGRAMS = ['trip', 'jokes'] as const;
+/** What the evening is made of: the trip with all kinds of cards, battles of jokes only, or strange facts only. */
+export const WHO_PROGRAMS = ['trip', 'jokes', 'lies'] as const;
 export type WhoProgram = (typeof WHO_PROGRAMS)[number];
-/** The evening of jokes: two rounds and the final. Their points count once, twice, three times. */
-export const JOKES_ROUNDS = 3;
+/** An evening of jokes or of lies: two rounds and the final. Their points count once, twice, three times. */
+export const EVENING_ROUNDS = 3;
+/** Lying is fun for two already: the game adds lies of its own. */
+export const minPlayersOf = (program: WhoProgram): number => (program === 'lies' ? 2 : 3);
 
 export interface WhoSettings {
   program: WhoProgram;
@@ -57,6 +59,7 @@ export interface WhoSettings {
   /** Strange facts to lie about on a trip; a short one has no place for them. */
   facts: boolean;
   length: WhoLength;
+  /** Not for an evening of lies: its facts are for any table. */
   level: WhoLevel;
   /** In the order of WHO_THEMES. May be too few to start (`stopsAvailable`). */
   themes: WhoTheme[];
@@ -193,21 +196,25 @@ export interface WhoQuipCard extends WhoCardBase {
  */
 export interface WhoTruthCard extends WhoCardBase {
   type: 'truthWorld';
+  /** On an evening of lies, before the fact: one player chooses what it will be about, and `text` is empty. */
+  topic: { chooserId: string; options: string[] } | null;
   /** In what form to write: "whom?". */
   hint: string;
   /** While they write. */
   entry: WhoTextEntry | null;
   /** You have written the truth itself: now a lie is wanted. Nobody else is told. */
   knew: boolean;
-  /** null: they still write. */
+  /** null: not yet. */
   options: string[] | null;
   /** Which of them is yours. */
   own: number | null;
-  /** Your answer: the number of the option. */
+  /** Your answer: the number of the option (of the topic, while it is chosen). */
   mine: number | null;
   /** On the reveal. */
   outcome: {
     truth: number;
+    /** Where to read about it: an https link. */
+    source: string;
     /** Of each option: several, if they have written the same; nobody: the truth or a lie of the game's own. */
     authors: string[][];
     counts: number[];
@@ -242,7 +249,7 @@ export interface WhoTableRow {
 
 export interface WhoTrip {
   program: WhoProgram;
-  /** A stop, or a round of the evening of jokes, which has no title. `times`: its points count so many times. */
+  /** A stop, or a round of an evening of jokes or lies, which has no title. `times`: its points count so many times. */
   stop: { number: number; total: number; title: string | null; times: number };
   /** The votes of this trip are shown without names. */
   anonymous: boolean;

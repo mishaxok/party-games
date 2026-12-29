@@ -37,7 +37,7 @@ describe('the lies', () => {
 
   it('whoever writes the truth is told, nobody else is, and has a lie to write still', () => {
     const table = writing();
-    const { truth } = data(table).fact;
+    const { truth } = data(table).fact!;
     const before = JSON.stringify(table.view('p2'));
     expect(table.answer('p1', [truth.toUpperCase() + '.'])).toBe('ok');
     expect(card(table)).toMatchObject({ knew: true, entry: { ready: false }, answered: { count: 0 } });
@@ -49,7 +49,7 @@ describe('the lies', () => {
   it('a truth that stays in the draft is no lie, a real draft is one', () => {
     const table = writing();
     const { id } = table.trip.step;
-    table.send('p1', { type: 'draft', step: id, texts: [data(table).fact.truth] });
+    table.send('p1', { type: 'draft', step: id, texts: [data(table).fact!.truth] });
     expect(card(table).knew).toBe(false);
     table.send('p2', { type: 'draft', step: id, texts: ['не дописано'] });
     table.wait(60_000);

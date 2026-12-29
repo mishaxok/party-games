@@ -928,6 +928,13 @@ button.quiet.leave {
   overflow-wrap: anywhere;
 }
 
+/* Under the points: big enough for a finger. */
+.source-link {
+  display: inline-block;
+  padding: 12px 24px;
+  color: inherit;
+}
+
 .players li.hero-answer {
   animation: light-up 0.4s 1s backwards;
 }

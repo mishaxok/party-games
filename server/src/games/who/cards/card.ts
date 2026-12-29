@@ -10,8 +10,8 @@ import type { TripCard, TripCardType } from '../plan.js';
 export type CardView =
   | Omit<WhoVoteCard, keyof CommonView>
   | Omit<WhoHeroCard, keyof CommonView>
-  | Omit<WhoTruthCard, keyof CommonView>
-  /** Its text is not the same for everybody. */
+  /** Their texts are not the card's: they come later, or are not the same for everybody. */
+  | (Omit<WhoTruthCard, keyof CommonView> & Pick<WhoTruthCard, 'text'>)
   | (Omit<WhoQuipCard, keyof CommonView> & Pick<WhoQuipCard, 'text'>);
 type CommonView = Pick<
   WhoVoteCard,
@@ -25,6 +25,8 @@ export interface CardModule<Card extends TripCard, Data> {
   /** No jokers and no "another question". */
   withoutExtras?: true;
   begin(card: Card, heroId: string | null, playerIds: readonly string[]): Data;
+  /** What the room has seen of it, if that is not known from the start: ids to remember. */
+  shownIds?(data: Data): readonly string[];
   /** Time to answer at the usual pace. */
   seconds(data: Data): number;
   /** Whose answers it waits for. */

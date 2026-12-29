@@ -1,4 +1,4 @@
-import type { WhoCatalogInfo, WhoRoomView } from '@party/shared';
+import { minPlayersOf, type WhoCatalogInfo, type WhoRoomView } from '@party/shared';
 import type { GameScreens } from '../../room/game';
 import { Avatar, Avatars } from './Avatar';
 import { whoError } from './actions';
@@ -20,9 +20,12 @@ export const whoScreens: GameScreens<WhoRoomView, WhoCatalogInfo> = {
       <Avatar id={playerId} />
     </Avatars>
   ),
+  minPlayers: ({ game }) => minPlayersOf(game.settings.program),
   startLabel(_t, { game }) {
-    const { start, startNew } = game.settings.program === 'trip' ? getWhoTexts() : getWhoTexts().jokes;
-    return game.tripNumber > 0 ? startNew : start;
+    const texts = getWhoTexts();
+    const { program } = game.settings;
+    if (game.tripNumber > 0) return program === 'trip' ? texts.startNew : texts[program].startNew;
+    return program === 'trip' ? texts.start : texts.evening.start;
   },
   startHint: (_t, room, isHost) => startHint(getWhoTexts(), room, isHost),
   errorText: (t, code) => whoError(t, getWhoTexts(), code),
@@ -32,6 +35,9 @@ export const whoScreens: GameScreens<WhoRoomView, WhoCatalogInfo> = {
     const card = game.trip?.card;
     return (card?.type === 'quip' || card?.type === 'truthWorld') && card.entry !== null;
   },
-  rules: (_t, room) => ({ cards: room?.game.settings.program === 'jokes' ? getWhoTexts().jokes.rules : getWhoTexts().rules }),
+  rules(_t, room) {
+    const program = room?.game.settings.program ?? 'trip';
+    return { cards: program === 'trip' ? getWhoTexts().rules : getWhoTexts()[program].rules };
+  },
   cue: (before, now) => tripCue(before && publicTrip(before), now && publicTrip(now)),
 };

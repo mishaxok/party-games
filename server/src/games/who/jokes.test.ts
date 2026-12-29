@@ -144,8 +144,8 @@ describe('the evening of jokes', () => {
       table.finish();
       said.add(table.view().game.line ?? '');
     }
-    for (const line of content.notForJokes) expect(said).not.toContain(line);
-    expect(JSON.stringify(content.lines)).toContain(content.notForJokes[0]);
+    for (const line of content.silentOn.jokes) expect(said).not.toContain(line);
+    expect(JSON.stringify(content.lines)).toContain(content.silentOn.jokes[0]);
   });
 
   it('somebody leaves between the rounds: the next one is dealt to those who are here', () => {

@@ -10,6 +10,6 @@ export function startHint(texts: WhoTexts, { game }: WhoRoomView, isHost: boolea
   if (adults && adults.confirmed < adults.total) {
     return { text: `18+ · ${texts.adults.count(adults.confirmed, adults.total)}`, blocked: true };
   }
-  const { ready, waitHost } = isTrip ? texts : texts.jokes;
+  const { ready, waitHost } = isTrip ? texts : texts.evening;
   return { text: isHost ? ready : waitHost };
 }

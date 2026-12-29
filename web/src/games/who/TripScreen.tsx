@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { WhoAction, WhoCard, WhoRoomView, WhoStep, WhoTrip } from '@party/shared';
+import type { WhoAction, WhoCard, WhoProgram, WhoRoomView, WhoStep, WhoTrip } from '@party/shared';
 import { useT } from '../../i18n';
 import { formatRemaining } from '../../room/clock';
 import type { GameScreenProps } from '../../room/game';
@@ -40,10 +40,12 @@ interface StepProps {
 }
 
 function Step({ trip, line, playerId, isHost, connected }: StepProps) {
-  const { game: text, jokes } = useWhoTexts();
+  const texts = useWhoTexts();
+  const { game: text, evening } = texts;
   const now = useNow();
   const { stop, step, card, names, intro, endsWithoutPlayersAt } = trip;
-  const isTrip = trip.program === 'trip';
+  /** The words of this evening; null: it is a trip. */
+  const own = trip.program === 'trip' ? null : texts[trip.program];
   const few = endsWithoutPlayersAt !== null && (
     <p className="banner" role="status">
       {text.fewPlayers(formatRemaining(endsWithoutPlayersAt - now))}
@@ -51,8 +53,8 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
   );
   const place = (
     <p className="muted trip-place">
-      {isTrip ? text.stop(stop.number, stop.total) : jokes.rounds[stop.number - 1]}
-      {card && isTrip && (
+      {own ? evening.rounds[stop.number - 1] : text.stop(stop.number, stop.total)}
+      {card && !own && (
         <>
           <br />
           {stop.title}
@@ -61,18 +63,21 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
     </p>
   );
 
+  const topic = card?.type === 'truthWorld' ? card.topic : null;
+  const topicTitle = topic ? (topic.chooserId === playerId ? texts.truth.pickTopic : texts.truth.picksTopic(names[topic.chooserId] ?? '')) : '';
+
   if ((card?.type === 'quip' || card?.type === 'truthWorld') && step.kind === 'choice') {
     return (
       <>
         <div className="trip-top">
           {place}
-          <Question card={card} step={step} now={now} />
+          <Question card={card} step={step} now={now} program={trip.program} title={topicTitle} />
         </div>
         {few}
         {card.type === 'quip' ? (
           <QuipStep card={card} step={step} connected={connected} line={line} />
         ) : (
-          <TruthStep card={card} step={step} connected={connected} line={line} />
+          <TruthStep card={card} step={step} playerId={playerId} connected={connected} line={line} />
         )}
       </>
     );
@@ -86,23 +91,23 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
       {few}
       {step.kind === 'intro' && (
         <div className="card trip-text trip-intro">
-          <h2>{isTrip ? stop.title : jokes.rounds[stop.number - 1]}</h2>
-          <p>{isTrip ? intro : jokes.about[stop.number - 1]}</p>
-          {stop.times > 1 && <p className="turn">{isTrip ? text.double : jokes.times(stop.times)}</p>}
+          <h2>{own ? evening.rounds[stop.number - 1] : stop.title}</h2>
+          <p>{own ? own.about[stop.number - 1] : intro}</p>
+          {stop.times > 1 && <p className="turn">{own ? evening.times(stop.times) : text.double}</p>}
         </div>
       )}
       {step.kind === 'intro' && <Narrator line={line} />}
       {step.kind === 'table' && (
         <div className="trip-text">
-          <h2>{isTrip ? text.stopOver : jokes.over}</h2>
-          <p className="muted">{isTrip ? text.stopOverAbout : jokes.overAbout}</p>
+          <h2>{own ? evening.over : text.stopOver}</h2>
+          <p className="muted">{own ? own.overAbout : text.stopOverAbout}</p>
         </div>
       )}
       {trip.table && <PointsTable rows={trip.table} playerId={playerId} withGained />}
       {step.kind === 'table' && <Narrator line={line} />}
       {card && step.kind === 'reveal' && (
         <>
-          <Question card={card} step={step} now={now} />
+          <Question card={card} step={step} now={now} program={trip.program} />
           <CardReveal card={card} names={names} playerId={playerId} />
           <Narrator line={line} after={card.type === 'truthWorld' && card.outcome ? revealSeconds(card.outcome) : 1} />
         </>
@@ -112,18 +117,28 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
   );
 }
 
-function Question({ card, step, now }: { card: WhoCard; step: WhoStep; now: number }) {
+interface QuestionProps {
+  card: WhoCard;
+  step: WhoStep;
+  now: number;
+  program?: WhoProgram;
+  /** Instead of the card's text, while it has none. */
+  title?: string;
+}
+
+function Question({ card, step, now, program = 'trip', title }: QuestionProps) {
   const { game: text, quip } = useWhoTexts();
   const labelOf = ({ number, total }: WhoCard) => {
     const battle = card.type === 'quip' ? card.battle : null;
     if (battle) return quip.battle(battle.number, battle.total);
     // An evening of jokes has one card in a round: nothing to count.
-    return total > 1 ? text.card(number, total) : '';
+    if (total === 1) return '';
+    return program === 'lies' ? text.fact(number, total) : text.card(number, total);
   };
   return (
     <div className="trip-text">
       <StepTimer label={labelOf(card)} step={step} now={now} />
-      <p className="trip-question">{card.text || quip.writeTwo}</p>
+      <p className="trip-question">{card.text || title || quip.writeTwo}</p>
     </div>
   );
 }
