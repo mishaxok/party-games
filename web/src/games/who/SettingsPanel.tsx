@@ -68,6 +68,7 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
   const stops = WHO_STOPS[settings.length];
   const truthStops = heroTruthStops(settings.length, room.players.length).length;
   const heroTruth = settings.heroTruth ? 'on' : 'off';
+  const final = settings.final ? 'on' : 'off';
   const hasHeroTruth = isTrip && truthStops > 0;
   const heroes = stops * HEROES_PER_STOP + (settings.heroTruth ? truthStops : 0);
   // A theme with nothing for this level would be a switch that does nothing.
@@ -119,6 +120,9 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
                   {text.facts}: <b>{text.onOff[facts]}</b>
                 </p>
               )}
+              <p>
+                {text.final}: <b>{text.onOff[final]}</b>
+              </p>
             </>
           )}
           {hasLevel && (
@@ -231,6 +235,16 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
             chosen={facts}
             onChoose={(option) => void update({ facts: option === 'on' })}
             hint={text.factsHint}
+          />
+        )}
+        {isTrip && (
+          <Choice
+            label={text.final}
+            options={['on', 'off'] as const}
+            names={text.onOff}
+            chosen={final}
+            onChoose={(option) => void update({ final: option === 'on' })}
+            hint={text.finalHint[final]}
           />
         )}
         {isTrip && (

@@ -4,12 +4,12 @@ import type { GameContext, Viewer } from '../../core/game.js';
 import type { CardView } from './cards/card.js';
 import { CARD_MODULES } from './cards/index.js';
 import type { WhoContent } from './content.js';
-import { allowedStops } from './plan.js';
+import { allowedStops, FINAL_STOP } from './plan.js';
 import { lobbyLine } from './narrator.js';
 import type { Points } from './scoring.js';
 import { adultsOf } from './settings.js';
 import { tripOf, type CurrentCard, type Finished, type Trip, type WhoSlot } from './state.js';
-import { jokersLeft, nextForAllAt, swapUntil, tableOf, timesOf, WAIT_PLAYERS_MS } from './trip.js';
+import { isFinal, jokersLeft, nextForAllAt, swapUntil, tableOf, timesOf, WAIT_PLAYERS_MS } from './trip.js';
 
 export type WhoLobbyView = Pick<WhoGameView, 'settings' | 'tripNumber' | 'stopsAvailable' | 'adults' | 'avatars' | 'line'>;
 export type WhoPlayView = Pick<WhoGameView, 'trip' | 'results'>;
@@ -37,6 +37,9 @@ function lineOf(slot: WhoSlot, { players }: GameContext, { lines }: WhoContent):
   return slot.state.phase === 'playing' ? slot.state.trip.line : slot.state.finished.line;
 }
 
+/** Anonymous: here the points of the others would tell what they have chosen. */
+const ONLY_OWN_POINTS: readonly CardView['type'][] = ['truthWorld', 'truthHero', 'twoTruths'];
+
 function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: string | null): WhoCard {
   const { card, data, heroId, swapped, cancelled } = current;
   const module = CARD_MODULES[card.type];
@@ -58,6 +61,11 @@ function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: str
         if (!battle?.outcome || !trip.anonymous) return view;
         return { ...view, battle: { ...battle, outcome: { ...battle.outcome, votes: null } } };
       }
+      case 'twoTruths': {
+        const { watching, outcome } = view;
+        if (!trip.anonymous) return view;
+        return { ...view, watching: watching && { ...watching, choices: null }, outcome: outcome && { ...outcome, choices: null } };
+      }
       case 'truthHero': {
         // The hero has left: what they wrote about themselves goes with them.
         if (cancelled) return { ...view, options: null, own: null, outcome: null };
@@ -70,7 +78,7 @@ function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: str
     }
   };
   // Here the points would tell it too, but only the others' points: how many have believed is on the screens.
-  const pointsOf = (points: Points) => (trip.anonymous && (own.type === 'truthWorld' || own.type === 'truthHero') ? { [playerId ?? '']: points[playerId ?? ''] ?? 0 } : { ...points });
+  const pointsOf = (points: Points) => (trip.anonymous && ONLY_OWN_POINTS.includes(own.type) ? { [playerId ?? '']: points[playerId ?? ''] ?? 0 } : { ...points });
   const left = jokersLeft(trip, slot.settings, playerId);
   return {
     ...forEverybody(own),
@@ -102,7 +110,7 @@ function tripView(slot: WhoSlot, trip: Trip, playerId: string | null, ctx: GameC
   const title = content.stops.find(({ id }) => id === plan[position.stop]!.id)?.title ?? null;
   return {
     program: trip.program,
-    stop: { number: position.stop + 1, total: plan.length, title, times: timesOf(trip) },
+    stop: { number: position.stop + 1, total: plan.filter(({ id }) => id !== FINAL_STOP.id).length, title, times: timesOf(trip), isFinal: isFinal(trip) },
     anonymous: trip.anonymous,
     table: step.kind === 'table' ? tableOf(trip, ctx) : null,
     step: {

@@ -5,9 +5,10 @@ import { hero } from './hero.js';
 import { quip } from './quip.js';
 import { truthHero } from './truthHero.js';
 import { truthWorld } from './truthWorld.js';
+import { twoTruths } from './twoTruths.js';
 import { vote } from './vote.js';
 
 /** The trip gives a module only its own card and data, so it needn't know their types. */
 type AnyCardModule = CardModule<any, any>;
 
-export const CARD_MODULES: Record<TripCardType, AnyCardModule> = { vote, hero, quip, truthHero, truthWorld };
+export const CARD_MODULES: Record<TripCardType, AnyCardModule> = { vote, hero, quip, truthHero, truthWorld, twoTruths };

@@ -97,7 +97,7 @@ describe('buildPlan', () => {
   });
 
   it('remembers the evening: new questions while there are any, then the oldest ones', () => {
-    const table = new Table(4, { length: 'long' });
+    const table = new Table(4, { length: 'long', final: false });
     const inOrder: string[] = [];
     for (let trip = 0; trip < 4; trip++) {
       expect(table.start()).toBe('ok');

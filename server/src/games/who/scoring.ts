@@ -19,7 +19,14 @@ export const POINTS = {
   lie: 1500,
 } as const;
 
-/** The last stop counts double: this version has no final to end with. */
+/** "Two truths and a lie", for all of it: finding every lie, and fooling everybody. A longer trip needs a bigger final to matter. */
+export const FINAL = {
+  short: { found: 2000, fooling: 1000 },
+  normal: { found: 3000, fooling: 1500 },
+  long: { found: 4500, fooling: 2250 },
+} as const satisfies Record<WhoLength, object>;
+
+/** The last stop counts double if there is no final to end with. */
 export const LAST_STOP = 2;
 export const JOKER = 2;
 export const JOKERS = { short: 2, normal: 3, long: 4 } as const satisfies Record<WhoLength, number>;

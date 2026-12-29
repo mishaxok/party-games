@@ -14,12 +14,14 @@ interface Props {
   connected: boolean;
   /** Above each field; without them "your answer". */
   labels?: string[];
+  /** What is wrong with the texts; '': nothing. They can't be sent then. */
+  problem?: (texts: string[]) => string;
   /** false: the server hasn't taken it. */
   onSend: (texts: string[]) => Promise<boolean>;
 }
 
 /** Where players write their own answers. Give it the step's id as the key: every step begins anew. */
-export function TextAnswer({ entry, step, busy, connected, labels, onSend }: Props) {
+export function TextAnswer({ entry, step, busy, connected, labels, problem, onSend }: Props) {
   const { writing: text } = useWhoTexts();
   const [texts, setTexts] = useState(entry.texts);
   const [withNote] = useState(() => !isNoteRead());
@@ -42,6 +44,7 @@ export function TextAnswer({ entry, step, busy, connected, labels, onSend }: Pro
   }, [id, endsAt]);
 
   const isFull = texts.every((typed) => typed.trim() !== '');
+  const wrong = problem?.(texts) ?? '';
   const labelOf = (i: number) => labels?.[i] ?? (texts.length === 1 ? text.answer : text.answerNumber(i + 1));
 
   function change(i: number, typed: string) {
@@ -51,7 +54,7 @@ export function TextAnswer({ entry, step, busy, connected, labels, onSend }: Pro
   }
 
   async function send() {
-    if (!isFull || busy || !connected) return;
+    if (!isFull || wrong || busy || !connected) return;
     drafts.current?.stop();
     if (await onSend(texts)) rememberNote();
     else drafts.current?.changed(texts); // still only a draft
@@ -115,7 +118,8 @@ export function TextAnswer({ entry, step, busy, connected, labels, onSend }: Pro
           </span>
         </label>
       ))}
-      <button type="submit" className="primary" disabled={busy || !connected || !isFull}>
+      {wrong && <p className="error">{wrong}</p>}
+      <button type="submit" className="primary" disabled={busy || !connected || !isFull || wrong !== ''}>
         {text.ready}
       </button>
       <p className="muted hint">{text.draftCounts}</p>

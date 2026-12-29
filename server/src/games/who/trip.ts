@@ -12,11 +12,12 @@ import {
   type WhoStepKind,
 } from '@party/shared';
 import type { GameContext, SlotResult } from '../../core/game.js';
+import { shuffle } from '../../random.js';
 import { onlyHere } from './avatars.js';
 import { CARD_MODULES } from './cards/index.js';
 import type { WhoContent } from './content.js';
 import { endHappenings, jokerHappenings, lineFor, tableHappenings, type Happening } from './narrator.js';
-import { allowedStops, anotherCard, buildPlan, cardById, dealFact, dealHeroTruth, dealQuips, dealRound, dealTopics, jokesPlan, liesPlan, nextHero, type TripCard } from './plan.js';
+import { allowedStops, anotherCard, buildPlan, cardById, dealFact, dealFinal, dealHeroTruth, dealQuips, dealRound, dealTopics, FINAL_STOP, jokesPlan, liesPlan, nextHero, type TripCard } from './plan.js';
 import { add, JOKER, JOKERS, LAST_STOP, multiply, ranking, type Points } from './scoring.js';
 import { adultsOf } from './settings.js';
 import { tripOf, type CurrentCard, type PlannedStop, type Trip, type WhoSlot } from './state.js';
@@ -84,8 +85,10 @@ export function startTrip(slot: WhoSlot, ctx: GameContext, content: Content): Wh
 
 function planOf({ settings, memory }: WhoSlot, ctx: GameContext, content: Content): PlannedStop[] {
   switch (settings.program) {
-    case 'trip':
-      return buildPlan(content, settings, memory, ctx.random, ctx.players.length);
+    case 'trip': {
+      const stops = buildPlan(content, settings, memory, ctx.random, ctx.players.length);
+      return settings.final ? [...stops, FINAL_STOP] : stops;
+    }
     case 'jokes':
       return jokesPlan();
     case 'lies':
@@ -102,7 +105,7 @@ function newStep(slot: WhoSlot, trip: Trip, kind: WhoStepKind, ctx: GameContext,
 
 function openStop(slot: WhoSlot, trip: Trip, index: number, ctx: GameContext, content: Content): WhoSlot {
   const { id } = trip.plan[index]!;
-  if (trip.program !== 'trip') {
+  if (trip.program !== 'trip' || isFinal({ ...trip, position: { stop: index, card: -1 } })) {
     const round = newStep(slot, { ...trip, position: { stop: index, card: -1 }, current: null, stopScores: {}, waitingSaid: false }, 'intro', ctx);
     return withTrip(slot, isLastStop(round) ? say(round, [{ event: 'final_start', name: null }], ctx, content) : round);
   }
@@ -169,6 +172,7 @@ function openCard(slot: WhoSlot, trip: Trip, index: number, ctx: GameContext, co
     const card = dealTopics(content, id, known, ctx.players.length, ctx.random);
     return showCard(slot, opened, card, ctx, { heroId: isLastStop(trip) ? lastOf(trip, ctx) : nextHero(ctx.players, trip, ctx.random) });
   }
+  if (type === 'twoTruths') return showCard(slot, opened, dealFinal(slot.settings.length, fromLast(trip, ctx), ctx.random), ctx);
   if (type === 'truthWorld') return showCard(slot, opened, dealFact(content, id, ctx.players.length, ctx.random), ctx);
   const planned = cardById(content, id);
   if (planned.type === 'truthHero') return showCard(slot, opened, dealHeroTruth(planned, ctx.players.length, ctx.random), ctx);
@@ -195,11 +199,18 @@ function lastOf(trip: Trip, ctx: GameContext): string {
   return last[Math.floor(ctx.random() * last.length)]!.playerId;
 }
 
-/** How many times the points of this stop or round count. */
-export const timesOf = (trip: Trip) => (trip.program !== 'trip' ? trip.position.stop + 1 : isLastStop(trip) ? LAST_STOP : 1);
+/** Everybody, from the last place to the first: the leader is not known till the end. By chance among equals. */
+const fromLast = (trip: Trip, ctx: GameContext) =>
+  shuffle(ranking(ctx.players, trip.scores, {}), ctx.random).sort((a, b) => b.place - a.place).map(({ playerId }) => playerId);
 
-/** The last stop counts double, and jokers can't make it four times. */
+/** How many times the points of this stop or round count. */
+export const timesOf = (trip: Trip) => (trip.program !== 'trip' ? trip.position.stop + 1 : isLastStop(trip) && !isFinal(trip) ? LAST_STOP : 1);
+
+/** Of an evening: its final. Of a trip: the final, or, without it, the last stop, which counts double, and jokers can't make it four times. */
 export const isLastStop = ({ position, plan }: Trip) => position.stop === plan.length - 1;
+
+/** "Two truths and a lie", after all the stops of a trip. */
+export const isFinal = ({ position, plan }: Trip) => plan[position.stop]!.id === FINAL_STOP.id;
 
 /** The narrator's line about the first of these that has one left, if any. */
 function say(trip: Trip, happenings: readonly Happening[], ctx: GameContext, { lines, silentOn }: Content): Trip {
@@ -420,6 +431,7 @@ function turn(slot: WhoSlot, trip: Trip, ctx: GameContext, content: Content): Wh
   if (current && more !== null) return goOnWith(slot, trip, { ...current, data: more }, ctx, content);
   const cards = trip.plan[stop]!.cards.length;
   if (card + 1 < cards) return openCard(slot, trip, card + 1, ctx, content);
+  if (isFinal(trip)) return finish(slot, trip, ctx, content, false); // the results are its table
   if (card < cards) return openTable(slot, { ...trip, position: { stop, card: cards }, current: null }, ctx, content);
   return stop + 1 < trip.plan.length ? openStop(slot, trip, stop + 1, ctx, content) : finish(slot, trip, ctx, content, false);
 }

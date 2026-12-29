@@ -5,6 +5,7 @@ import { formatRemaining } from '../../room/clock';
 import type { GameScreenProps } from '../../room/game';
 import { act, useMoves } from './actions';
 import { Avatars } from './Avatar';
+import { FinalStep } from './Final';
 import { CardChoice, type ChoiceCard } from './Choice';
 import { Narrator } from './Narrator';
 import { PointsTable } from './PointsTable';
@@ -42,7 +43,7 @@ interface StepProps {
 
 function Step({ trip, line, playerId, isHost, connected }: StepProps) {
   const texts = useWhoTexts();
-  const { game: text, evening } = texts;
+  const { game: text, evening, final } = texts;
   const now = useNow();
   const { stop, step, card, names, intro, endsWithoutPlayersAt } = trip;
   /** The words of this evening; null: it is a trip. */
@@ -54,8 +55,8 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
   );
   const place = (
     <p className="muted trip-place">
-      {own ? evening.rounds[stop.number - 1] : text.stop(stop.number, stop.total)}
-      {card && !own && (
+      {stop.isFinal ? final.title : own ? evening.rounds[stop.number - 1] : text.stop(stop.number, stop.total)}
+      {card && stop.title && (
         <>
           <br />
           {stop.title}
@@ -77,6 +78,8 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
         {few}
         {card.type === 'quip' ? (
           <QuipStep card={card} step={step} connected={connected} line={line} />
+        ) : card.type === 'twoTruths' ? (
+          <FinalStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />
         ) : (
           <TruthStep card={card} names={names} step={step} now={now} playerId={playerId} connected={connected} line={line} />
         )}
@@ -92,8 +95,8 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
       {few}
       {step.kind === 'intro' && (
         <div className="card trip-text trip-intro">
-          <h2>{own ? evening.rounds[stop.number - 1] : stop.title}</h2>
-          <p>{own ? own.about[stop.number - 1] : intro}</p>
+          <h2>{stop.isFinal ? final.title : own ? evening.rounds[stop.number - 1] : stop.title}</h2>
+          <p>{stop.isFinal ? final.intro : own ? own.about[stop.number - 1] : intro}</p>
           {stop.times > 1 && <p className="turn">{own ? evening.times(stop.times) : text.double}</p>}
         </div>
       )}
@@ -128,8 +131,9 @@ interface QuestionProps {
 }
 
 function Question({ card, step, now, program = 'trip', title }: QuestionProps) {
-  const { game: text, quip } = useWhoTexts();
+  const { game: text, quip, final } = useWhoTexts();
   const labelOf = ({ number, total }: WhoCard) => {
+    if (card.type === 'twoTruths') return card.turn ? final.turn(card.turn.number, card.turn.total) : '';
     const battle = card.type === 'quip' ? card.battle : null;
     if (battle) return quip.battle(battle.number, battle.total);
     // An evening of jokes has one card in a round: nothing to count.
@@ -139,7 +143,7 @@ function Question({ card, step, now, program = 'trip', title }: QuestionProps) {
   return (
     <div className="trip-text">
       <StepTimer label={labelOf(card)} step={step} now={now} />
-      <p className="trip-question">{card.text || title || quip.writeTwo}</p>
+      <p className="trip-question">{card.type === 'twoTruths' ? (card.entry ? final.write : card.turn ? final.find : '') : card.text || title || quip.writeTwo}</p>
     </div>
   );
 }
