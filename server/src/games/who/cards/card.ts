@@ -1,6 +1,6 @@
 // What a card is for the trip. Time, "Next", other questions and the queue of heroes are the trip's
 // (trip.ts): a card knows only what is asked, what may be answered and what is shown.
-import type { WhoHeroCard, WhoQuipCard, WhoTruthCard, WhoVoteCard } from '@party/shared';
+import type { WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoTruthCard, WhoVoteCard } from '@party/shared';
 import type { Happening } from '../narrator.js';
 import type { Points } from '../scoring.js';
 import type { CardFacts } from '../tally.js';
@@ -10,6 +10,7 @@ import type { TripCard, TripCardType } from '../plan.js';
 export type CardView =
   | Omit<WhoVoteCard, keyof CommonView>
   | Omit<WhoHeroCard, keyof CommonView>
+  | Omit<WhoHeroTruthCard, keyof CommonView>
   /** Their texts are not the card's: they come later, or are not the same for everybody. */
   | (Omit<WhoTruthCard, keyof CommonView> & Pick<WhoTruthCard, 'text'>)
   | (Omit<WhoQuipCard, keyof CommonView> & Pick<WhoQuipCard, 'text'>);
@@ -22,8 +23,9 @@ export interface CardModule<Card extends TripCard, Data> {
   type: TripCardType;
   /** Is it about one player? */
   hasHero: boolean;
-  /** No jokers and no "another question". */
-  withoutExtras?: true;
+  withoutJokers?: true;
+  /** May this player ask for another question now? Not there: everybody may. The time and "once a trip" are the trip's. */
+  maySwap?(data: Data, playerId: string): boolean;
   begin(card: Card, heroId: string | null, playerIds: readonly string[]): Data;
   /** What the room has seen of it, if that is not known from the start: ids to remember. */
   shownIds?(data: Data): readonly string[];

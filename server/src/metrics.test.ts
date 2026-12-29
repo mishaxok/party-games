@@ -26,6 +26,7 @@ describe('metrics', () => {
       'party_cards_played_total{type="vote"} 0',
       'party_cards_played_total{type="hero"} 0',
       'party_cards_played_total{type="quip"} 0',
+      'party_cards_played_total{type="truthHero"} 0',
       'party_cards_played_total{type="truthWorld"} 0',
       'party_errors_total{kind="round_not_saved"} 0',
       'party_errors_total{kind="settings_not_saved"} 0',

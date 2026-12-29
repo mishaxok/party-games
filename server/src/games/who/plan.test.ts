@@ -24,9 +24,11 @@ describe('buildPlan', () => {
           expect(withJokes).toEqual({ short: [2], normal: [3], long: [3, 5] }[length]);
           const withFacts = plan.flatMap((stop, i) => (stop.cards.at(-1)!.type === 'truthWorld' ? [i + 1] : []));
           expect(withFacts).toEqual({ short: [], normal: [4], long: [4] }[length]);
+          const withTruths = plan.flatMap((stop, i) => (stop.cards.some((card) => card.type === 'truthHero') ? [i + 1] : []));
+          expect(withTruths).toEqual({ short: [], normal: [2], long: [2, 6] }[length]);
           for (const [i, stop] of plan.entries()) {
             expect(stopOf(stop.id).level).toBeLessThanOrEqual(level);
-            expect(stop.cards.map((card) => card.type)).toEqual(['vote', 'vote', 'vote', 'hero', 'hero', ...(withJokes.includes(i + 1) ? ['quip'] : []), ...(withFacts.includes(i + 1) ? ['truthWorld'] : [])]);
+            expect(stop.cards.map((card) => card.type)).toEqual(['vote', 'vote', 'vote', 'hero', 'hero', ...(withTruths.includes(i + 1) ? ['truthHero'] : []), ...(withJokes.includes(i + 1) ? ['quip'] : []), ...(withFacts.includes(i + 1) ? ['truthWorld'] : [])]);
             // One comparison for all the cards: thousands of them are slow.
             const wrong = stop.cards.filter(({ type }) => type !== 'truthWorld').filter(({ id, type }) => !id.startsWith(`${stop.id}.${type}.`) || cardById(content, id).level > level);
             expect(wrong).toEqual([]);
@@ -139,12 +141,15 @@ describe('the queue of heroes', () => {
       const table = new Table(count, { length: 'long' }, seed);
       table.start();
       const heroes: string[] = [];
+      let last: string | null = null; // some cards ask twice
       while (table.view().phase === 'playing') {
-        if (table.trip.step.kind === 'choice' && table.trip.current!.heroId) heroes.push(table.trip.current!.heroId);
+        const { current } = table.trip;
+        if (current?.heroId && current.card.id !== last) heroes.push(current.heroId);
+        last = current?.card.id ?? last;
         if (table.trip.step.kind === 'choice') table.answerAll();
         else expect(table.next()).toBe('ok'); // or this would never end
       }
-      expect(heroes).toHaveLength(12);
+      expect(heroes).toHaveLength(14);
       heroes.forEach((hero, i) => expect(hero).not.toBe(heroes[i - 1]));
       const times = table.ids.map((id) => heroes.filter((hero) => hero === id).length);
       expect(Math.max(...times) - Math.min(...times)).toBeLessThanOrEqual(1);

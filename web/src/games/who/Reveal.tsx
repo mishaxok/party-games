@@ -1,8 +1,9 @@
 // Who answered what. What moves here is only CSS (index.css, "the reveal"): everything is on the
 // page at once, and a phone set to less motion shows it at once too.
 import type { ReactNode } from 'react';
-import type { WhoCard, WhoHeroCard, WhoQuipCard, WhoTruthCard, WhoVoteCard } from '@party/shared';
+import type { WhoCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoTruthCard, WhoVoteCard } from '@party/shared';
 import { Avatar } from './Avatar';
+import { Chosen } from './Chosen';
 import { JokeText } from './Quip';
 import { revealOrder, TURN_SECONDS } from './Truth';
 import { useWhoTexts } from './texts';
@@ -21,40 +22,10 @@ export function CardReveal({ card, ...props }: Props<WhoCard>) {
       return <HeroReveal card={card} {...props} />;
     case 'quip':
       return <QuipReveal card={card} {...props} />;
+    case 'truthHero':
     case 'truthWorld':
       return <TruthReveal card={card} {...props} />;
   }
-}
-
-/** Everybody who gave this answer flies in to it, one after another. */
-function Chosen({
-  answers,
-  answer,
-  names,
-  jokers,
-}: {
-  answers: Record<string, string | number>;
-  answer: string | number;
-  names: Record<string, string>;
-  jokers: string[] | null;
-}) {
-  const ids = Object.keys(answers);
-  return (
-    <span className="chips">
-      {ids.map(
-        (id, i) =>
-          answers[id] === answer && (
-            <span key={id} className="chip fly-in" style={{ animationDelay: `${i * 80}ms` }}>
-              <Avatar id={id} />
-              <span>
-                {names[id]}
-                {jokers?.includes(id) && ' 🃏'}
-              </span>
-            </span>
-          ),
-      )}
-    </span>
-  );
 }
 
 function VoteReveal({ card, names, playerId }: Props<WhoVoteCard>) {
@@ -173,12 +144,15 @@ function QuipReveal({ card, names, playerId }: Props<WhoQuipCard>) {
 }
 
 /** The lies one after another, each with whom it has fooled; the truth is the last. */
-function TruthReveal({ card, names, playerId }: Props<WhoTruthCard>) {
+function TruthReveal({ card, names, playerId }: Props<WhoTruthCard | WhoHeroTruthCard>) {
   const { truth: text, game } = useWhoTexts();
   const { options, outcome } = card;
+  if (card.type === 'truthHero' && card.cancelled) return <p className="turn">{game.cancelled}</p>;
   if (!options || !outcome) return null;
   const { shown, ignored } = revealOrder(outcome);
   const authorsOf = (i: number) => outcome.authors[i]!.map((id) => names[id] ?? '');
+  const source = card.type === 'truthWorld' ? card.outcome?.source : undefined;
+  const matched = card.type === 'truthHero' ? (card.outcome?.matched ?? []) : [];
   const after = (turns: number) => ({ animationDelay: `${turns * TURN_SECONDS}s` });
   return (
     <>
@@ -192,6 +166,7 @@ function TruthReveal({ card, names, playerId }: Props<WhoTruthCard>) {
                 <span className="badge">{game.votes(outcome.counts[i]!)}</span>
               </span>
               <span className="muted">{isTrue ? `✅ ${text.isTrue}` : `🤥 ${authorsOf(i).length > 0 ? text.by(authorsOf(i)) : text.byGame}`}</span>
+              {isTrue && matched.length > 0 && <span>🎯 {text.matched(matched.map((id) => names[id] ?? ''))}</span>}
               {outcome.choices && <Chosen answers={outcome.choices} answer={i} names={names} jokers={null} />}
             </li>
           );
@@ -204,11 +179,13 @@ function TruthReveal({ card, names, playerId }: Props<WhoTruthCard>) {
           </p>
         )}
         <MyPoints card={card} playerId={playerId} />
-        <p className="muted hint">
-          <a className="source-link" href={outcome.source} target="_blank" rel="noreferrer">
-            {text.doubt}
-          </a>
-        </p>
+        {source && (
+          <p className="muted hint">
+            <a className="source-link" href={source} target="_blank" rel="noreferrer">
+              {text.doubt}
+            </a>
+          </p>
+        )}
       </div>
     </>
   );

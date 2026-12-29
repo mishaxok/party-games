@@ -65,7 +65,8 @@ const hasVoted = ({ votes }: QuipData, playerId: string) => Object.hasOwn(votes,
 export const quip: CardModule<QuipCard, QuipData> = {
   type: 'quip',
   hasHero: false,
-  withoutExtras: true,
+  withoutJokers: true,
+  maySwap: () => false,
   begin: ({ format, tasks }, _heroId, playerIds) => ({
     format, tasks, players: playerIds, writing: newWriting(playerIds, MAX_QUIP_LENGTH, FORMATS[format].fields), battles: [], at: 0, voters: [], votes: {}, isOver: false,
   }),

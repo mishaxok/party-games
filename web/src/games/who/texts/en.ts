@@ -21,6 +21,8 @@ export const en: WhoTexts = {
     jokesHint: 'Once or twice a trip everybody writes a joke and the best one is chosen.',
     facts: 'Truth or nonsense',
     factsHint: 'A strange fact about the world: everybody makes up a lie, then looks for the truth.',
+    heroTruth: 'The truth about the hero',
+    heroTruthHint: 'The hero writes the truth about themselves, the others lie about them. Who will find it?',
     length: 'Length',
     lengths: { short: 'Short', normal: 'Normal', long: 'Long' },
     stops: (n) => countEn(n, 'stop'),
@@ -87,6 +89,7 @@ export const en: WhoTexts = {
     table: 'The table',
     swap: 'Another question',
     swapHint: 'Once a trip. Nobody will know who asked.',
+    swapOnce: 'Once a trip. Everybody starts answering anew.',
     swapped: 'The question was replaced — answer again',
     next: 'Next',
     waitNext: 'The host turns the page',
@@ -175,6 +178,11 @@ export const en: WhoTexts = {
     by: (names: string[]) => `Written by ${names.join(', ')}`,
     byGame: 'a lie from the game',
     ignored: 'Nobody believed',
+    writeTruth: 'This one is about you. Write the truth.',
+    myTruth: (hint: string) => `The truth — ${hint}`,
+    writeAbout: (name: string) => `Lie about ${name} so that they believe it.`,
+    watch: 'See who believes what. The others can’t see it.',
+    matched: (names: string[]) => `Spot on! ${names.join(', ')}`,
   },
 
   writing: {

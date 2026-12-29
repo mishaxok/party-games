@@ -1,9 +1,10 @@
 // Which stops and cards a trip is made of, and whose turn it is to be the hero. Pure: chance comes in `random`.
-import { ADULT_LEVEL, EVENING_ROUNDS, WHO_STOPS, type WhoLength, type WhoLevel, type WhoSettings } from '@party/shared';
+import { ADULT_LEVEL, EVENING_ROUNDS, heroTruthStops, WHO_STOPS, type WhoLength, type WhoLevel, type WhoSettings } from '@party/shared';
 import { shuffle } from '../../random.js';
 import type { Stop, StopCard, WhoContent, WorldFact } from './content.js';
 import { inCircle, pairUp } from './battles.js';
 import type { QuipCard } from './cards/quip.js';
+import type { HeroTruthCard } from './cards/truthHero.js';
 import type { DealtFact, FactCard } from './cards/truthWorld.js';
 import { optionsAtMost } from './bluffs.js';
 import type { PlannedStop, WhoMemory } from './state.js';
@@ -11,17 +12,17 @@ import type { PlannedStop, WhoMemory } from './state.js';
 type Random = () => number;
 
 /** The cards this version can play. */
-export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthWorld';
+export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld';
 /** As it is in the content, at the stops. */
 export type PlannedCard = Extract<StopCard, { type: TripCardType }>;
 /** As it is played: the jokes come several at once, each with its authors; the facts belong to no stop. */
-export type TripCard = Exclude<PlannedCard, { type: 'quip' }> | QuipCard | FactCard;
+export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' }> | QuipCard | HeroTruthCard | FactCard;
 
 /** HEROES_PER_STOP in shared counts the heroes of this list. */
 const CARDS_OF_A_STOP: readonly TripCardType[] = ['vote', 'vote', 'vote', 'hero', 'hero'];
-const PLAYABLE: readonly string[] = ['vote', 'hero', 'quip'] satisfies TripCardType[];
+const PLAYABLE: readonly string[] = ['vote', 'hero', 'quip', 'truthHero'] satisfies TripCardType[];
 
-/** The stops (from 0) that end with jokes. Three players will have other special cards in between. */
+/** The stops (from 0) that end with jokes. `heroTruthStops` are in shared: the lobby speaks of them. */
 const QUIP_STOPS = { short: [1], normal: [2], long: [2, 4] } as const;
 const QUIP_STOPS_OF_THREE = { short: [1], normal: [1], long: [1, 4] } as const;
 const quipStops = (length: WhoLength, players: number): readonly number[] => (players > 3 ? QUIP_STOPS : QUIP_STOPS_OF_THREE)[length];
@@ -109,7 +110,9 @@ export function buildPlan(
   const factsOfTrip: string[] = [];
   return chooseStops(allowedStops(content, settings), settings, seen.seenStops, random).map((stop, i) => {
     const used = new Set<string>();
-    const types = settings.jokes && quipStops(settings.length, players).includes(i) ? [...CARDS_OF_A_STOP, 'quip' as const] : CARDS_OF_A_STOP;
+    const types: TripCardType[] = [...CARDS_OF_A_STOP];
+    if (settings.heroTruth && heroTruthStops(settings.length, players).includes(i)) types.push('truthHero');
+    if (settings.jokes && quipStops(settings.length, players).includes(i)) types.push('quip');
     const cards: PlannedStop['cards'] = types.map((type) => {
       const cards = cardsOf([stop], type, settings.level, used);
       const card = pickFresh(cards, seen.seenCards, settings.level, random) ?? pickOldest(cards, seen.seenCards);
@@ -193,10 +196,19 @@ export function dealQuips(
   return { type: 'quip', format: 'single', id: first, ids: cards.map(({ id }) => id), tasks };
 }
 
-/** What is left to chance is decided at once: which of the game's own lies come first, and where each option will stand. */
+/** Which lies of the game's own come first and where each option will stand. */
+function dealtLies(own: readonly string[], players: number, random: Random): { decoys: string[]; places: number[] } {
+  const places = Array.from({ length: optionsAtMost(players, { decoys: own }) }, (_, i) => i);
+  return { decoys: shuffle(own, random), places: shuffle(places, random) };
+}
+
+export const dealHeroTruth = ({ id, text, hint, decoys }: Extract<PlannedCard, { type: 'truthHero' }>, players: number, random: Random): HeroTruthCard => ({
+  type: 'truthHero', id, text, hint, ...dealtLies(decoys, players, random),
+});
+
+/** A fact with all that is left to chance decided at once. */
 function dealt({ topics }: Pick<WhoContent, 'topics'>, { id, text, hint, truth, accept, decoys, source, topic }: WorldFact, players: number, random: Random): DealtFact {
-  const places = Array.from({ length: optionsAtMost(players, { decoys }) }, (_, i) => i);
-  return { id, text, hint, truth, accept, source, topic: topics[topic]!, decoys: shuffle(decoys, random), places: shuffle(places, random) };
+  return { id, text, hint, truth, accept, source, topic: topics[topic]!, ...dealtLies(decoys, players, random) };
 }
 
 /** On a trip: the plan's fact. */

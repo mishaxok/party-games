@@ -1,5 +1,5 @@
-// Lies about the world: what everybody chooses the truth from, who has fooled whom. Pure; the steps
-// are the card's (cards/truthWorld.ts). Nothing here says which option is the truth before the end.
+// Lies about the world and about the hero: what everybody chooses the truth from, who has fooled whom. Pure; the steps
+// are the card's (cards/truthWorld.ts, cards/truthHero.ts). Nothing here says which option is the truth before the end.
 import type { Happening } from './narrator.js';
 import { add, POINTS, share, type Points } from './scoring.js';
 import { isSameAnswer, normalizeForDisplay } from './text.js';
@@ -26,7 +26,7 @@ export interface Fact {
   decoys: readonly string[];
 }
 
-export const isTruth = ({ truth, accept }: Fact, text: string): boolean => [truth, ...accept].some((right) => isSameAnswer(right, text));
+export const isTruth = ({ truth, accept }: Pick<Fact, 'truth' | 'accept'>, text: string): boolean => [truth, ...accept].some((right) => isSameAnswer(right, text));
 
 /**
  * `written`: player id -> their lie. `places`: a random order, one number for every option there
@@ -61,6 +61,11 @@ export function mayChoose(options: readonly Option[], playerId: string, choice: 
 
 export const countChoices = (options: readonly Option[], choices: Choices): number[] =>
   options.map((_, i) => Object.values(choices).filter((choice) => choice === i).length);
+
+export const truthOf = (options: readonly Option[]): number => options.findIndex(({ isTrue }) => isTrue);
+
+/** Who has believed what, to be shown; names are taken away in view.ts if the votes are anonymous. */
+export const chosenOf = (options: readonly Option[], choices: Choices) => ({ counts: countChoices(options, choices), choices: { ...choices } });
 
 /** How many have answered and could have believed this lie. */
 const believers = ({ authors }: Option, choices: Choices) => Object.keys(choices).filter((id) => !authors.includes(id)).length;

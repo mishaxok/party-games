@@ -35,6 +35,10 @@ export type WhoPace = (typeof WHO_PACES)[number];
 
 /** Cards of one stop about one player, the hero. */
 export const HEROES_PER_STOP = 2;
+/** The stops (from 0) that also have "the truth about the hero". With three players it takes the place of a card they can't play. */
+export const heroTruthStops = (length: WhoLength, players: number): readonly number[] => (players > 3 ? HERO_TRUTH_STOPS : HERO_TRUTH_STOPS_OF_THREE)[length];
+const HERO_TRUTH_STOPS = { short: [], normal: [1], long: [1, 5] } as const;
+const HERO_TRUTH_STOPS_OF_THREE = { short: [0], normal: [0, 3], long: [0, 3] } as const;
 
 /** "Next" is the host's at once, everybody's after this. */
 export const NEXT_FOR_ALL_MS = 15_000;
@@ -54,10 +58,12 @@ export const minPlayersOf = (program: WhoProgram): number => (program === 'lies'
 
 export interface WhoSettings {
   program: WhoProgram;
-  /** Battles of jokes on a trip. `length`, `themes`, `facts` and this are only for the trip. */
+  /** Battles of jokes on a trip. `length`, `themes`, `facts`, `heroTruth` and this are only for the trip. */
   jokes: boolean;
   /** Strange facts to lie about on a trip; a short one has no place for them. */
   facts: boolean;
+  /** "The truth about the hero" on a trip: see `heroTruthStops`. */
+  heroTruth: boolean;
   length: WhoLength;
   /** Not for an evening of lies: its facts are for any table. */
   level: WhoLevel;
@@ -120,7 +126,7 @@ interface WhoCardBase {
   joker: { left: number; mine: boolean } | null;
   /**
    * On the reveal: player id -> points, and who had a joker on the card (counted in the points).
-   * Not for anonymous votes: until the table nobody knows (of a strange fact you are sent your own points).
+   * Not for anonymous votes: until the table nobody knows (where they look for the truth you are sent your own points).
    */
   points: Record<string, number> | null;
   jokers: string[] | null;
@@ -190,40 +196,56 @@ export interface WhoQuipCard extends WhoCardBase {
   mine: number | null;
 }
 
-/**
- * "Truth or nonsense": a real fact with a gap. First everybody writes a lie for it (`entry`), then
- * looks for the truth among the lies (`options`), which all look alike.
- */
-export interface WhoTruthCard extends WhoCardBase {
-  type: 'truthWorld';
-  /** On an evening of lies, before the fact: one player chooses what it will be about, and `text` is empty. */
-  topic: { chooserId: string; options: string[] } | null;
+/** Everybody writes something for the gap (`entry`), then the truth is looked for among the lies (`options`), which all look alike. */
+interface WhoBluffCard extends WhoCardBase {
   /** In what form to write: "whom?". */
   hint: string;
   /** While they write. */
   entry: WhoTextEntry | null;
-  /** You have written the truth itself: now a lie is wanted. Nobody else is told. */
-  knew: boolean;
   /** null: not yet. */
   options: string[] | null;
   /** Which of them is yours. */
   own: number | null;
-  /** Your answer: the number of the option (of the topic, while it is chosen). */
+  /** Your answer: the number of the option. */
   mine: number | null;
-  /** On the reveal. */
-  outcome: {
-    truth: number;
-    /** Where to read about it: an https link. */
-    source: string;
-    /** Of each option: several, if they have written the same; nobody: the truth or a lie of the game's own. */
-    authors: string[][];
-    counts: number[];
-    /** Player id -> the number of the option; null on a trip with anonymous votes. */
-    choices: Record<string, number> | null;
-  } | null;
 }
 
-export type WhoCard = WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoTruthCard;
+/** Who has believed what. */
+export interface WhoChosen {
+  /** Of each option. */
+  counts: number[];
+  /** Player id -> the number of the option; null on a trip with anonymous votes. */
+  choices: Record<string, number> | null;
+}
+
+export interface WhoBluffOutcome extends WhoChosen {
+  truth: number;
+  /** Of each option: several, if they have written the same; nobody: the truth or a lie of the game's own. */
+  authors: string[][];
+}
+
+/** "Truth or nonsense": a real fact with a gap, and everybody lies about it. */
+export interface WhoTruthCard extends WhoBluffCard {
+  type: 'truthWorld';
+  /** On an evening of lies, before the fact: one player chooses what it will be about, `text` is empty, `mine` is the topic. */
+  topic: { chooserId: string; options: string[] } | null;
+  /** You have written the truth itself: now a lie is wanted. Nobody else is told. */
+  knew: boolean;
+  /** On the reveal. `source`: where to read about it, an https link. */
+  outcome: (WhoBluffOutcome & { source: string }) | null;
+}
+
+/** "The truth about the hero": the hero writes the truth, the others lie about them. The hero doesn't choose. */
+export interface WhoHeroTruthCard extends WhoBluffCard {
+  type: 'truthHero';
+  heroId: string;
+  /** For the hero only, while the others choose. */
+  watching: WhoChosen | null;
+  /** On the reveal. `matched`: whose lie was the truth; it is their answer, their choice is not counted. */
+  outcome: (WhoBluffOutcome & { matched: string[] }) | null;
+}
+
+export type WhoCard = WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoTruthCard | WhoHeroTruthCard;
 
 /** What you are writing on a card, for your phone only: it is there again after a reload. */
 export interface WhoTextEntry {

@@ -25,6 +25,8 @@ export const ru = {
     jokesHint: 'Раз или два за поездку все пишут шутки и выбирают лучшую.',
     facts: 'Правда или бред',
     factsHint: 'Странный факт о мире: все придумывают ложь, потом ищут правду.',
+    heroTruth: 'Правда о герое',
+    heroTruthHint: 'Герой пишет правду о себе, остальные — ложь о нём. Кто найдёт правду?',
     length: 'Длина',
     lengths: { short: 'Короткая', normal: 'Обычная', long: 'Длинная' } satisfies Record<WhoLength, string>,
     stops: (n: number) => count(n, STOPS),
@@ -91,6 +93,7 @@ export const ru = {
     table: 'Таблица',
     swap: 'Другой вопрос',
     swapHint: 'Один раз за поездку. Никто не узнает, кто нажал.',
+    swapOnce: 'Один раз за поездку. Отвечать все начнут заново.',
     swapped: 'Вопрос заменили — отвечаем заново',
     next: 'Дальше',
     waitNext: 'Дальше листает хост',
@@ -179,6 +182,11 @@ export const ru = {
     by: (names: string[]) => `${names.length === 1 ? 'Автор' : 'Авторы'}: ${names.join(', ')}`,
     byGame: 'обман от игры',
     ignored: 'Не поверил никто',
+    writeTruth: 'Это про тебя. Напиши правду.',
+    myTruth: (hint: string) => `Правда — ${hint}`,
+    writeAbout: (name: string) => `Соври про игрока ${name} так, чтобы поверили.`,
+    watch: 'Смотри, кто во что поверил. Другим это не видно.',
+    matched: (names: string[]) => `В точку! ${names.join(', ')}`,
   },
 
   writing: {

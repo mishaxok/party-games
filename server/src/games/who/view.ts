@@ -58,12 +58,19 @@ function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: str
         if (!battle?.outcome || !trip.anonymous) return view;
         return { ...view, battle: { ...battle, outcome: { ...battle.outcome, votes: null } } };
       }
+      case 'truthHero': {
+        // The hero has left: what they wrote about themselves goes with them.
+        if (cancelled) return { ...view, options: null, own: null, outcome: null };
+        const { watching, outcome } = view;
+        if (!trip.anonymous) return view;
+        return { ...view, watching: watching && { ...watching, choices: null }, outcome: outcome && { ...outcome, choices: null } };
+      }
       case 'truthWorld':
         return view.outcome && trip.anonymous ? { ...view, outcome: { ...view.outcome, choices: null } } : view;
     }
   };
   // Here the points would tell it too, but only the others' points: how many have believed is on the screens.
-  const pointsOf = (points: Points) => (trip.anonymous && own.type === 'truthWorld' ? { [playerId ?? '']: points[playerId ?? ''] ?? 0 } : { ...points });
+  const pointsOf = (points: Points) => (trip.anonymous && (own.type === 'truthWorld' || own.type === 'truthHero') ? { [playerId ?? '']: points[playerId ?? ''] ?? 0 } : { ...points });
   const left = jokersLeft(trip, slot.settings, playerId);
   return {
     ...forEverybody(own),

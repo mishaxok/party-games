@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   HEROES_PER_STOP,
+  heroTruthStops,
   MIN_ANONYMOUS_PLAYERS,
   WHO_LENGTHS,
   WHO_LEVELS,
@@ -65,7 +66,10 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
   const hasLevel = settings.program !== 'lies';
   const hasFacts = isTrip && settings.length !== 'short';
   const stops = WHO_STOPS[settings.length];
-  const heroes = stops * HEROES_PER_STOP;
+  const truthStops = heroTruthStops(settings.length, room.players.length).length;
+  const heroTruth = settings.heroTruth ? 'on' : 'off';
+  const hasHeroTruth = isTrip && truthStops > 0;
+  const heroes = stops * HEROES_PER_STOP + (settings.heroTruth ? truthStops : 0);
   // A theme with nothing for this level would be a switch that does nothing.
   const themes = catalog.themes.filter((theme) => theme.stops[settings.level] > 0);
   const chosenThemes = themes.filter((theme) => settings.themes.includes(theme.id));
@@ -105,6 +109,11 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
               <p>
                 {text.jokes}: <b>{text.onOff[jokes]}</b>
               </p>
+              {hasHeroTruth && (
+                <p>
+                  {text.heroTruth}: <b>{text.onOff[heroTruth]}</b>
+                </p>
+              )}
               {hasFacts && (
                 <p>
                   {text.facts}: <b>{text.onOff[facts]}</b>
@@ -202,6 +211,16 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
             chosen={jokes}
             onChoose={(option) => void update({ jokes: option === 'on' })}
             hint={text.jokesHint}
+          />
+        )}
+        {hasHeroTruth && (
+          <Choice
+            label={text.heroTruth}
+            options={['on', 'off'] as const}
+            names={text.onOff}
+            chosen={heroTruth}
+            onChoose={(option) => void update({ heroTruth: option === 'on' })}
+            hint={text.heroTruthHint}
           />
         )}
         {hasFacts && (

@@ -16,7 +16,7 @@ import { onlyHere } from './avatars.js';
 import { CARD_MODULES } from './cards/index.js';
 import type { WhoContent } from './content.js';
 import { endHappenings, jokerHappenings, lineFor, tableHappenings, type Happening } from './narrator.js';
-import { allowedStops, anotherCard, buildPlan, cardById, dealFact, dealQuips, dealRound, dealTopics, jokesPlan, liesPlan, nextHero, type TripCard } from './plan.js';
+import { allowedStops, anotherCard, buildPlan, cardById, dealFact, dealHeroTruth, dealQuips, dealRound, dealTopics, jokesPlan, liesPlan, nextHero, type TripCard } from './plan.js';
 import { add, JOKER, JOKERS, LAST_STOP, multiply, ranking, type Points } from './scoring.js';
 import { adultsOf } from './settings.js';
 import { tripOf, type CurrentCard, type PlannedStop, type Trip, type WhoSlot } from './state.js';
@@ -171,6 +171,7 @@ function openCard(slot: WhoSlot, trip: Trip, index: number, ctx: GameContext, co
   }
   if (type === 'truthWorld') return showCard(slot, opened, dealFact(content, id, ctx.players.length, ctx.random), ctx);
   const planned = cardById(content, id);
+  if (planned.type === 'truthHero') return showCard(slot, opened, dealHeroTruth(planned, ctx.players.length, ctx.random), ctx);
   const card = planned.type === 'quip' ? dealQuips(content, slot.settings, {
     stopId: trip.plan[stop]!.id,
     first: planned.id,
@@ -350,7 +351,7 @@ export function playerLeft(slot: WhoSlot, ctx: GameContext, playerId: string, co
 /** How many jokers this player has, one on the card in play included; null: there can be none on it. */
 export function jokersLeft(trip: Trip, { length }: WhoSettings, playerId: string | null): number | null {
   if (playerId === null || !trip.current || trip.current.heroId === playerId || isLastStop(trip)) return null;
-  if (CARD_MODULES[trip.current.card.type].withoutExtras) return null;
+  if (CARD_MODULES[trip.current.card.type].withoutJokers) return null;
   return JOKERS[length] - (trip.jokersUsed[playerId] ?? 0);
 }
 
@@ -431,10 +432,12 @@ function openTable(slot: WhoSlot, trip: Trip, ctx: GameContext, content: Content
   return withTrip(slot, say(next, happenings, ctx, content));
 }
 
+const isSwappable = ({ card, data }: CurrentCard, playerId: string) => CARD_MODULES[card.type].maySwap?.(data, playerId) ?? true;
+
 /** Until when this player may ask for another question; null: they may not. */
 export function swapUntil({ step, current, swappedBy }: Trip, playerId: string | null): number | null {
   if (step.kind !== 'choice' || !current || playerId === null || swappedBy.includes(playerId)) return null;
-  if (CARD_MODULES[current.card.type].withoutExtras) return null;
+  if (!isSwappable(current, playerId)) return null;
   return current.shownAt + SWAP_MS;
 }
 
@@ -444,11 +447,11 @@ export function swapCard(slot: WhoSlot, ctx: GameContext, playerId: string, step
   if (!trip) return refuse('NO_GAME');
   const { current, position } = trip;
   if (trip.step.id !== step || trip.step.kind !== 'choice' || !current) return refuse('STEP_OVER');
-  if (current.card.type === 'quip') return refuse('SWAP_OVER'); // it has no such button
+  if (!isSwappable(current, playerId)) return refuse('SWAP_OVER'); // there is no such button
   if (trip.swappedBy.includes(playerId)) return refuse('SWAP_USED');
   if (ctx.now > current.shownAt + SWAP_MS + CLOCK_SLACK_MS) return refuse('SWAP_OVER');
   const planned = trip.plan[position.stop]!;
-  const card = anotherCard(
+  const other = anotherCard(
     content,
     slot.settings,
     {
@@ -459,7 +462,8 @@ export function swapCard(slot: WhoSlot, ctx: GameContext, playerId: string, step
     },
     ctx.random,
   );
-  if (!card || card.type === 'quip') return refuse('NO_OTHER_CARD');
+  if (!other || other.type === 'quip') return refuse('NO_OTHER_CARD');
+  const card = other.type === 'truthHero' ? dealHeroTruth(other, ctx.players.length, ctx.random) : other;
   const cards = planned.cards.with(position.card, { type: card.type, id: card.id });
   const plan: PlannedStop[] = trip.plan.with(position.stop, { ...planned, cards });
   const changed = { ...trip, plan, swappedBy: [...trip.swappedBy, playerId] };
