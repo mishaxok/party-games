@@ -1,6 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { Server } from 'socket.io';
-import { GAMES } from '@party/shared';
 import { createCompanyStore, type CompanyStore } from './companies/store.js';
 import { registerRooms } from './core/socket.js';
 import { isDatabaseOk, type Database } from './db/database.js';
@@ -73,13 +72,6 @@ async function handleHttp(
 
   if (await packsApi.handle(req, res)) return;
   if (statsApi.handle(req, res)) return;
-
-  // The site root leads to the first game; the second one is not announced yet.
-  if (req.url === '/') {
-    res.writeHead(302, { Location: GAMES[0].path });
-    res.end();
-    return;
-  }
 
   if (options.staticDir && (await serveStatic(req, res, options.staticDir))) return;
 

@@ -54,6 +54,9 @@ token=$(echo "$created" | sed -n 's/.*"ownerToken":"\([^"]*\)".*/\1/p')
 curl -fsS -H "authorization: Bearer $token" "http://127.0.0.1:$PORT/api/packs" | grep -q '"title":"Smoke"'
 echo "  /api/packs creates a pack and lists it for its owner"
 
+curl -fsS "http://127.0.0.1:$PORT/" | grep -q '<div id="root">'
+echo "  / serves the app"
+
 curl -fsS "http://127.0.0.1:$PORT/spy" | grep -q '<div id="root">'
 echo "  /spy serves the app"
 

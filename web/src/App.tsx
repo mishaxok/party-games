@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { GAMES, parseGamePath } from '@party/shared';
+import { parseGamePath } from '@party/shared';
 import { SITE_GAMES } from './games';
 import { part, usePart, type Part } from './part';
 import { PartStatus } from './PartStatus';
@@ -7,6 +7,7 @@ import { RoomApp } from './room/RoomApp';
 import { SettingsButton } from './settings/SettingsButton';
 
 // Loaded only when opened: players don't download the pack editor (and zod).
+const homePage: Part<ComponentType> = part('home', () => import('./home/HomePage').then((m) => m.HomePage));
 const packsPage: Part<ComponentType> = part('packs', () => import('./packs/PacksApp').then((m) => m.PacksApp));
 const statsPage: Part<ComponentType<{ code: string }>> = part('stats', () => import('./stats/StatsPage').then((m) => m.StatsPage));
 
@@ -21,12 +22,12 @@ function LazyPage<Props extends object>({ page, props }: { page: Part<ComponentT
 }
 
 /**
- * Tiny router: /spy (and /spy/CODE) is the game, /spy/CODE/stats a company's statistics,
+ * Tiny router: / is the home page with all the games, /spy (and /spy/CODE) is the game, /spy/CODE/stats a company's statistics,
  * /packs the player's own packs.
  */
 export function App() {
   const path = window.location.pathname;
-  const isGame = !/^\/packs\/?$|\/stats\/?$/.test(path); // the game has the "?" button in the corner
+  const isGame = !/^\/$|^\/packs\/?$|\/stats\/?$/.test(path); // the game has the "?" button in the corner
   return (
     <>
       <Page path={path} />
@@ -36,10 +37,11 @@ export function App() {
 }
 
 function Page({ path }: { path: string }) {
+  if (path === '/') return <LazyPage page={homePage} props={{}} />;
   if (/^\/packs\/?$/.test(path)) return <LazyPage page={packsPage} props={{}} />;
   const route = parseGamePath(path);
   if (!route) {
-    window.location.replace(GAMES[0].path);
+    window.location.replace('/');
     return null;
   }
   const code = decodeURIComponent(route.code);

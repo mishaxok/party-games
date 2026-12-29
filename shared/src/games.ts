@@ -14,7 +14,7 @@ export interface GameInfo {
 export const SPY = { id: 'spy', path: '/spy', minPlayers: 3, maxPlayers: 10, companies: true } as const satisfies GameInfo;
 export const WHO = { id: 'who', path: '/who', minPlayers: 3, maxPlayers: 10 } as const satisfies GameInfo;
 
-/** Every game the site opens. The first one is where the site root leads. */
+/** Every game the site opens, in the order of the home page. */
 export const GAMES = [SPY, WHO] as const satisfies readonly GameInfo[];
 export type GameId = (typeof GAMES)[number]['id'];
 

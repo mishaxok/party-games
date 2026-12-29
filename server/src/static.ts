@@ -24,6 +24,7 @@ const MIME_TYPES: Record<string, string> = {
 const APP_PREFIXES = [...GAMES.map((game) => game.path), '/packs'];
 
 export function isAppRoute(pathname: string): boolean {
+  if (pathname === '/') return true; // the home page
   if (path.extname(pathname) !== '') return false; // somebody looks for a file: there is no such page
   return APP_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }

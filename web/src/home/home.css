@@ -1,0 +1,81 @@
+/* The home page. Its colours are the theme's (settings/themes.css). */
+.home-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+}
+
+/* Clear of the settings button in the corner. */
+.home-top h1 {
+  padding: 0 44px;
+  line-height: 1.2;
+}
+
+.home-back {
+  border-color: var(--accent);
+  text-align: center;
+}
+
+.home-games {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.home-game {
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.home-game h2 {
+  font-size: 1.4rem;
+}
+
+.home-game:hover {
+  border-color: var(--accent);
+}
+
+.home-game:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.home-game-about {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.home-facts,
+.home-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.home-facts {
+  font-weight: 600;
+}
+
+.home-game .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.home-links a {
+  padding: 4px 0;
+  color: inherit;
+}
+
+.home-stack {
+  font-size: 0.8rem;
+}
