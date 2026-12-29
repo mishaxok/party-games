@@ -32,7 +32,18 @@ const next = (page: Page) => page.getByRole('button', { name: 'Дальше' });
 const start = (page: Page) => page.getByRole('button', { name: 'Поехали!' });
 const onAll = (phones: Phone[], check: (page: Page) => Promise<void>) => Promise.all(phones.map(({ page }) => check(page)));
 
-/** The last card of the short trip: everybody writes, then the battles; `next` turns the last reveal too. */
+/** The votes and the heroes of a stop that has a special card after them. */
+async function playQuestions(phones: Phone[]) {
+  for (let card = 1; card <= 4; card++) {
+    await onAll(phones, async (page) => {
+      await expect(page.getByText(`Вопрос ${card} из 5`)).toBeVisible();
+      await choice(page).first().click();
+    });
+    await next(phones[0]!.page).click();
+  }
+}
+
+/** The last card of a stop: everybody writes, then the battles; `next` turns the last reveal too. */
 async function playJokes(phones: Phone[]) {
   const [host] = phones;
   await onAll(phones, async (page) => {
@@ -70,8 +81,8 @@ test('a short trip of four, with a reload in the middle of a question', async ({
     await onAll(phones, (page) => expect(page.getByText(`Остановка ${stop} из 2`)).toBeVisible());
     await expect(next(guest!.page)).toBeHidden(); // the host's for the first seconds
     await next(host!.page).click();
-    for (let card = 1; card <= 5; card++) {
-      await onAll(phones, (page) => expect(page.getByText(`Вопрос ${card} из ${stop === 1 ? 5 : 6}`)).toBeVisible());
+    for (let card = 1; card <= 4; card++) {
+      await onAll(phones, (page) => expect(page.getByText(`Вопрос ${card} из 5`)).toBeVisible());
       await choice(guest!.page).first().click();
       await expect(host!.page.getByText('Ответили: 1 из 4')).toBeVisible();
       if (card === 2) {
@@ -84,13 +95,13 @@ test('a short trip of four, with a reload in the middle of a question', async ({
       await onAll(phones, (page) => expect(page.locator('.players')).toBeVisible()); // who answered what
       await next(host!.page).click();
     }
-    if (stop === 2) await playJokes(phones);
+    await playJokes(phones); // at the first stop too: they are instead of "whose fact"
     await expect(guest!.page.getByText('Остановка позади')).toBeVisible();
     await next(host!.page).click();
   }
 
   await onAll(phones, (page) => expect(page.getByText('Итоги поездки')).toBeVisible());
-  await expect(guest!.page.getByText('Позади 2 остановки и 11 вопросов')).toBeVisible();
+  await expect(guest!.page.getByText('Позади 2 остановки и 10 вопросов')).toBeVisible();
   await host!.page.getByRole('button', { name: 'Ещё поездка' }).click();
   await onAll(phones, (page) => expect(page.getByText('Остановка 1 из 2')).toBeVisible());
 });
@@ -104,14 +115,11 @@ test('a battle of jokes: a reload and a lost connection while writing, the votes
   await host!.page.getByRole('radiogroup', { name: 'Чей факт?' }).getByRole('radio', { name: 'Нет' }).click();
   await start(host!.page).click();
   const field = (page: Page) => page.getByLabel('Твой ответ');
-  // To the jokes: ten questions before them.
-  for (const cards of [5, 5]) {
+  // To the jokes, which are instead of "whose fact": four questions before them.
+  await next(host!.page).click();
+  for (let card = 1; card <= 4; card++) {
+    await onAll(phones, (page) => choice(page).first().click());
     await next(host!.page).click();
-    for (let card = 1; card <= cards; card++) {
-      await onAll(phones, (page) => choice(page).first().click());
-      await next(host!.page).click();
-    }
-    if (await guest!.page.getByText('Остановка позади').isVisible()) await next(host!.page).click();
   }
 
   await expect(guest!.page.getByText('Это увидят только игроки этой комнаты')).toBeVisible();
@@ -203,7 +211,7 @@ test('points: a joker doubles them, the table adds them up', async ({ browser })
   const phones = await gather(browser);
   const [host, guest] = phones;
   await host!.page.getByRole('radio', { name: 'Короткая' }).click();
-  await host!.page.getByRole('radiogroup', { name: 'Чей факт?' }).getByRole('radio', { name: 'Нет' }).click();
+  for (const special of ['Чей факт?', 'Битвы шуток']) await host!.page.getByRole('radiogroup', { name: special }).getByRole('radio', { name: 'Нет' }).click();
   await host!.page.getByRole('radiogroup', { name: 'Финал' }).getByRole('radio', { name: 'Нет' }).click();
   await start(host!.page).click();
   await next(host!.page).click();
@@ -326,8 +334,8 @@ test('from the lobby to the results: a title for everybody, a new trip with new 
     for (let stop = 1; stop <= stops; stop++) {
       await onAll(phones, (page) => expect(page.getByText(`Остановка ${stop} из 2`)).toBeVisible());
       await next(host!.page).click();
-      for (let card = 1; card <= 5; card++) {
-        await onAll(phones, (page) => expect(page.getByText(`Вопрос ${card} из ${stop === 1 ? 5 : 6}`)).toBeVisible());
+      for (let card = 1; card <= 4; card++) {
+        await onAll(phones, (page) => expect(page.getByText(`Вопрос ${card} из 5`)).toBeVisible());
         questions.push(await guest!.page.locator('.trip-question').innerText());
         await choice(guest!.page).first().click();
         await expect(guest!.page.getByText('Готово, ждём остальных')).toBeVisible();
@@ -342,7 +350,7 @@ test('from the lobby to the results: a title for everybody, a new trip with new 
         if (stop === 1 && card === 1) await onAll(phones, (page) => expect(page.locator('.narrator')).toHaveCount(1));
         await next(host!.page).click();
       }
-      if (stop === 2) await playJokes(phones);
+      await playJokes(phones);
       await expect(guest!.page.getByText('Остановка позади')).toBeVisible();
       await next(host!.page).click();
     }
@@ -418,19 +426,9 @@ test('a strange fact: everybody lies, then looks for the truth', async ({ browse
   for (const other of ['Битвы шуток', 'Правда о герое']) await host!.page.getByRole('radiogroup', { name: other }).getByRole('radio', { name: 'Нет' }).click();
   await start(host!.page).click();
 
-  // Three players: it ends the third stop.
-  for (let stop = 1; stop <= 3; stop++) {
-    await expect(host!.page.getByText(`Остановка ${stop} из 4`)).toBeVisible();
-    await next(host!.page).click();
-    for (let card = 1; card <= 5; card++) {
-      await onAll(phones, async (page) => {
-        await expect(page.getByText(`Вопрос ${card} из`)).toBeVisible();
-        await choice(page).first().click();
-      });
-      await next(host!.page).click();
-    }
-    if (stop < 3) await next(host!.page).click();
-  }
+  // The only special card left: it ends the first stop already.
+  await next(host!.page).click();
+  await playQuestions(phones);
 
   const lie = (page: Page) => page.getByLabel(/^Твоя ложь/);
   const ready = (page: Page) => page.getByRole('button', { name: 'Готово' }).click();
@@ -519,14 +517,7 @@ test('the truth about the hero: another question, the hero watches the others ch
   await host!.page.getByRole('radiogroup', { name: 'Битвы шуток' }).getByRole('radio', { name: 'Нет' }).click();
   await start(host!.page).click();
   await next(host!.page).click();
-  // Three players: it ends the first stop.
-  for (let card = 1; card <= 5; card++) {
-    await onAll(phones, async (page) => {
-      await expect(page.getByText(`Вопрос ${card} из 6`)).toBeVisible();
-      await choice(page).first().click();
-    });
-    await next(host!.page).click();
-  }
+  await playQuestions(phones); // three players: it ends the first stop
 
   await onAll(phones, (page) => expect(page.getByLabel(/^(Правда|Твоя ложь) —/)).toBeVisible());
   const isHero = await Promise.all(phones.map(({ page }) => page.getByText('Это про тебя').isVisible()));
@@ -723,13 +714,7 @@ test('whose fact: everybody writes on one topic, the author pretends to guess, t
   await expect(guest!.page.getByText('Чей факт?: Есть')).toBeVisible();
   await start(host!.page).click();
   await next(host!.page).click();
-  for (let card = 1; card <= 5; card++) {
-    await onAll(phones, async (page) => {
-      await expect(page.getByText(`Вопрос ${card} из 6`)).toBeVisible();
-      await choice(page).first().click();
-    });
-    await next(host!.page).click();
-  }
+  await playQuestions(phones);
 
   const field = (page: Page) => page.getByLabel('Твой факт');
   const topic = (page: Page) => page.locator('.trip-question');
@@ -775,4 +760,56 @@ test('whose fact: everybody writes on one topic, the author pretends to guess, t
   }
   expect(new Set(authors).size).toBe(4);
   await onAll(phones, (page) => expect(page.getByText('Остановка позади')).toBeVisible());
+});
+
+test('a full trip as it comes: whose fact, jokes, the final, the results', async ({ browser }) => {
+  const phones = await gather(browser);
+  const [host, guest] = phones;
+  await host!.page.getByRole('radio', { name: 'Короткая' }).click();
+  await start(host!.page).click();
+  const ready = (page: Page) => page.getByRole('button', { name: 'Готово' }).click();
+
+  await onAll(phones, (page) => expect(page.getByText('Остановка 1 из 2')).toBeVisible());
+  await next(host!.page).click();
+  await playQuestions(phones);
+  for (const { page, name } of phones) {
+    await page.getByLabel('Твой факт').fill(`Тайна: ${name}`);
+    await ready(page);
+  }
+  for (let fact = 1; fact <= 4; fact++) {
+    await onAll(phones, async (page) => {
+      await expect(page.getByText(`Факт ${fact} из 4`)).toBeVisible();
+      await choice(page).first().click();
+    });
+    await expect(host!.page.locator('.reveal li', { hasText: 'Автор' })).toBeVisible();
+    await next(host!.page).click();
+  }
+  await expect(guest!.page.getByText('Остановка позади')).toBeVisible();
+  await next(host!.page).click();
+
+  await onAll(phones, (page) => expect(page.getByText('Остановка 2 из 2')).toBeVisible());
+  await next(host!.page).click();
+  await playQuestions(phones);
+  await playJokes(phones);
+  await expect(guest!.page.getByText('Остановка позади')).toBeVisible();
+  await next(host!.page).click();
+
+  await onAll(phones, (page) => expect(page.getByRole('heading', { name: 'Финал' })).toBeVisible());
+  await next(host!.page).click();
+  for (const { page, name } of phones) {
+    for (const label of ['Правда 1', 'Правда 2', 'Ложь']) await page.getByLabel(label).fill(`${label}: ${name}`);
+    await ready(page);
+  }
+  for (let turn = 1; turn <= 4; turn++) {
+    await onAll(phones, (page) => expect(page.getByText(`Игрок ${turn} из 4`)).toBeVisible());
+    // Before anybody answers: the last answer opens the reveal.
+    const isAuthor = await Promise.all(phones.map(({ page }) => page.getByText('Это про тебя').isVisible()));
+    for (const { page } of phones.filter((_, i) => !isAuthor[i])) await choice(page).first().click();
+    await expect(host!.page.locator('.reveal li', { hasText: '🤥 Ложь' })).toBeVisible();
+    await next(host!.page).click();
+  }
+
+  await onAll(phones, (page) => expect(page.getByText('Итоги поездки')).toBeVisible());
+  await expect(guest!.page.getByText('Позади 2 остановки и 11 вопросов')).toBeVisible();
+  await expect(guest!.page.locator('.player-title')).toHaveCount(4);
 });

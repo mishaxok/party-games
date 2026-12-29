@@ -43,8 +43,8 @@ describe('where it is on a trip', () => {
       for (let seed = 1; seed <= 20; seed++) {
         for (const players of [4, 10]) {
           const stops = plan({ length, level }, players, seed);
-          expect(stops.flatMap(({ cards }, i) => cards.flatMap(({ type }, at) => (type === 'whose' ? [[i, at]] : [])))).toEqual([[0, 5]]);
-          expect(stops[0]!.cards[5]!.id.startsWith(`${stops[0]!.id}.whose.`)).toBe(true);
+          expect(stops.flatMap(({ cards }, i) => cards.flatMap(({ type }, at) => (type === 'whose' ? [[i, at]] : [])))).toEqual([[0, 4]]);
+          expect(stops[0]!.cards[4]!.id.startsWith(`${stops[0]!.id}.whose.`)).toBe(true);
         }
       }
     }

@@ -35,13 +35,34 @@ export type WhoPace = (typeof WHO_PACES)[number];
 
 /** Cards of one stop about one player, the hero. */
 export const HEROES_PER_STOP = 2;
-/** The stops (from 0) that also have "the truth about the hero". With three players it takes the place of a card they can't play. */
-export const heroTruthStops = (length: WhoLength, players: number): readonly number[] => (players > 3 ? HERO_TRUTH_STOPS : HERO_TRUTH_STOPS_OF_THREE)[length];
-const HERO_TRUTH_STOPS = { short: [], normal: [1], long: [1, 5] } as const;
-const HERO_TRUTH_STOPS_OF_THREE = { short: [0], normal: [0, 3], long: [0, 3] } as const;
 
 /** With fewer players a trip has no "whose fact is it": there is hardly anybody to guess from. */
 export const MIN_WHOSE_PLAYERS = 4;
+
+/** The cards that end a stop, one each. */
+export type WhoSpecialCard = 'whose' | 'truthHero' | 'quip' | 'truthWorld';
+/** By stops, as many as WHO_STOPS has. */
+const SPECIAL_CARDS = {
+  short: ['whose', 'quip'],
+  normal: ['whose', 'truthHero', 'quip', 'truthWorld'],
+  long: ['whose', 'truthHero', 'quip', 'truthWorld', 'quip', 'truthHero'],
+} as const satisfies Record<WhoLength, readonly WhoSpecialCard[]>;
+const SPECIAL_CARDS_OF_THREE = {
+  short: ['truthHero', 'quip'],
+  normal: ['truthHero', 'quip', 'truthWorld', 'truthHero'],
+  long: ['truthHero', 'quip', 'truthWorld', 'truthHero', 'quip', 'truthWorld'],
+} as const satisfies Record<WhoLength, readonly WhoSpecialCard[]>;
+/** Which special card each stop has if the host turns none of them off. */
+export const specialCards = (length: WhoLength, players: number): readonly WhoSpecialCard[] =>
+  (players >= MIN_WHOSE_PLAYERS ? SPECIAL_CARDS : SPECIAL_CARDS_OF_THREE)[length];
+/** The setting that turns each of them off. */
+const SPECIAL_SETTING = { whose: 'whose', truthHero: 'heroTruth', quip: 'jokes', truthWorld: 'facts' } as const satisfies Record<WhoSpecialCard, keyof WhoSettings>;
+
+/** The special card of every stop: instead of one turned off comes the next allowed one of the same trip, round and round. null: all are off. */
+export function chosenSpecialCards(settings: Pick<WhoSettings, 'length' | (typeof SPECIAL_SETTING)[WhoSpecialCard]>, players: number): (WhoSpecialCard | null)[] {
+  const all = specialCards(settings.length, players);
+  return all.map((_, stop) => [...all.slice(stop), ...all.slice(0, stop)].find((card) => settings[SPECIAL_SETTING[card]]) ?? null);
+}
 
 /** "Next" is the host's at once, everybody's after this. */
 export const NEXT_FOR_ALL_MS = 15_000;
@@ -63,11 +84,11 @@ export interface WhoSettings {
   program: WhoProgram;
   /** Battles of jokes on a trip. `length`, `themes`, `whose`, `facts`, `heroTruth`, `final` and this are only for the trip. */
   jokes: boolean;
-  /** "Whose fact is it" at the first stop of a trip, from MIN_WHOSE_PLAYERS on. */
+  /** "Whose fact is it" on a trip, from MIN_WHOSE_PLAYERS on: see `specialCards`. */
   whose: boolean;
   /** Strange facts to lie about on a trip; a short one has no place for them. */
   facts: boolean;
-  /** "The truth about the hero" on a trip: see `heroTruthStops`. */
+  /** "The truth about the hero" on a trip: see `specialCards`. */
   heroTruth: boolean;
   /** "Two truths and a lie" after the last stop of a trip. Without it the last stop counts double. */
   final: boolean;

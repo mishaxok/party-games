@@ -50,7 +50,7 @@ describe('points of a battle', () => {
 });
 
 function writing(players = 4, settings: Partial<WhoSettings> = {}, seed = 1): Table {
-  const table = new Table(players, { length: 'short', whose: false, final: false, ...settings }, seed);
+  const table = new Table(players, { length: 'short', final: false, ...settings }, seed);
   table.start();
   table.toCard('quip');
   return table;
@@ -88,7 +88,7 @@ describe('the jokes on a trip', () => {
     table.answerAll();
     expect(table.next()).toBe('ok');
     expect(table.trip.step.kind).toBe('table');
-    expect(table.trip.cardsPlayed).toBe(11);
+    expect(table.trip.cardsPlayed).toBe(10);
   });
 
   it('until the votes are over nobody gets the authors; the authors see the votes come in', () => {

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import {
+  chosenSpecialCards,
   HEROES_PER_STOP,
-  heroTruthStops,
   MIN_ANONYMOUS_PLAYERS,
-  MIN_WHOSE_PLAYERS,
+  specialCards,
   WHO_LENGTHS,
   WHO_LEVELS,
   WHO_PACES,
@@ -65,15 +65,15 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
   const facts = settings.facts ? 'on' : 'off';
   // Its facts are for any table.
   const hasLevel = settings.program !== 'lies';
-  const hasFacts = isTrip && settings.length !== 'short';
+  const special = specialCards(settings.length, room.players.length);
+  const hasFacts = isTrip && special.includes('truthWorld');
   const stops = WHO_STOPS[settings.length];
-  const truthStops = heroTruthStops(settings.length, room.players.length).length;
   const whose = settings.whose ? 'on' : 'off';
-  const hasWhose = isTrip && room.players.length >= MIN_WHOSE_PLAYERS;
+  const hasWhose = isTrip && special.includes('whose');
   const heroTruth = settings.heroTruth ? 'on' : 'off';
   const final = settings.final ? 'on' : 'off';
-  const hasHeroTruth = isTrip && truthStops > 0;
-  const heroes = stops * HEROES_PER_STOP + (settings.heroTruth ? truthStops : 0);
+  const hasHeroTruth = isTrip && special.includes('truthHero');
+  const heroes = stops * HEROES_PER_STOP + chosenSpecialCards(settings, room.players.length).filter((card) => card === 'truthHero').length;
   // A theme with nothing for this level would be a switch that does nothing.
   const themes = catalog.themes.filter((theme) => theme.stops[settings.level] > 0);
   const chosenThemes = themes.filter((theme) => settings.themes.includes(theme.id));
