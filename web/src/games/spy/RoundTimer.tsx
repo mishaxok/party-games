@@ -24,7 +24,8 @@ export function RoundTimer({ endsAt, durationMs, upHint }: Props) {
     return () => clearInterval(id);
   }, []);
 
-  const remaining = endsAt - now;
+  // The phone's idea of the server's clock is a little off: never more than the whole time.
+  const remaining = Math.min(durationMs, endsAt - now);
   const timeUp = remaining <= 0;
 
   const before = useRef(remaining);
