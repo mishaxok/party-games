@@ -1,0 +1,231 @@
+/* The scenes on the games' cards (scenes.tsx). Colours are the theme's, sizes follow the text size.
+   Only transform and opacity move: easy on the battery. */
+.scene {
+  position: relative;
+  height: 11rem;
+  margin: -16px -16px 0; /* over the card's padding, to its edges */
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--decor) 9%, var(--bg));
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* ---- Spy ---- */
+.scene-spy {
+  perspective: 700px;
+}
+
+.spy-card {
+  position: absolute;
+  top: calc(50% - 4.4rem);
+  left: calc(50% - 3.25rem);
+  width: 6.5rem;
+  height: 8.8rem;
+}
+
+.spy-card.left {
+  transform: translate(-5.25rem, 0.6rem) rotate(-13deg);
+}
+
+.spy-card.right {
+  transform: translate(5.25rem, 0.6rem) rotate(13deg);
+}
+
+.spy-card.yours {
+  animation: spy-nudge 5s ease-in-out infinite;
+}
+
+.spy-turn {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.35s ease-out;
+}
+
+.spy-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 2px solid var(--decor);
+  border-radius: 12px;
+  background: var(--bg);
+  line-height: 1.25;
+  text-align: center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.spy-face.covered {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      color-mix(in srgb, var(--decor) 24%, transparent) 0 9px,
+      color-mix(in srgb, var(--decor) 7%, transparent) 9px 18px
+    ),
+    var(--bg);
+}
+
+.spy-face.inside {
+  border-color: var(--accent);
+  transform: rotateY(180deg);
+}
+
+.spy-icon {
+  font-size: 2.1rem;
+}
+
+.spy-hold {
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 0.85rem;
+}
+
+.scene-spy.open .spy-turn {
+  transform: scale(1.1) rotateY(180deg);
+}
+
+.scene-spy.open .yours {
+  animation: none;
+}
+
+@keyframes spy-nudge {
+  0%,
+  78%,
+  100% {
+    transform: none;
+  }
+  84% {
+    transform: translateY(-4px) rotate(-3deg);
+  }
+  91% {
+    transform: translateY(-4px) rotate(3deg);
+  }
+}
+
+/* ---- Who of us? ---- */
+.scene-who {
+  container-type: inline-size; /* 1cqw: 1% of the scene's width */
+}
+
+.who-question {
+  padding: 0.8rem 16px 0;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.who-player,
+.who-vote {
+  position: absolute;
+  left: calc(var(--x) * 1cqw);
+  border-radius: 50%;
+  background: var(--color);
+}
+
+.who-player {
+  bottom: 1.1rem;
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  margin-left: -1.4rem;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.who-player.chosen {
+  transform: scale(1.1);
+  animation: who-chosen 6s ease-in-out infinite;
+}
+
+.who-player.chosen::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+  animation: who-ring 6s infinite;
+}
+
+.who-vote {
+  --landed: translate(calc(var(--way) * 1cqw + var(--place) * 1.2rem), -3.4rem);
+  bottom: 2rem;
+  width: 1rem;
+  height: 1rem;
+  margin-left: -0.5rem;
+  border: 2px solid var(--accent);
+  transform: var(--landed);
+  animation: who-vote 6s cubic-bezier(0.4, 0, 0.3, 1) infinite both;
+}
+
+@keyframes who-vote {
+  0%,
+  12% {
+    transform: none;
+    opacity: 0;
+  }
+  15% {
+    transform: translateY(-2.1rem);
+    opacity: 1;
+  }
+  32%,
+  84% {
+    transform: var(--landed);
+    opacity: 1;
+  }
+  92%,
+  100% {
+    transform: var(--landed);
+    opacity: 0;
+  }
+}
+
+@keyframes who-chosen {
+  0%,
+  34%,
+  92%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: scale(1.22);
+  }
+  46%,
+  84% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes who-ring {
+  0%,
+  34%,
+  92%,
+  100% {
+    opacity: 0;
+  }
+  40%,
+  84% {
+    opacity: 1;
+  }
+}
+
+/* The votes have landed; the card still opens, at once. */
+@media (prefers-reduced-motion: reduce) {
+  .spy-card.yours,
+  .who-player.chosen,
+  .who-player.chosen::after,
+  .who-vote {
+    animation: none;
+  }
+
+  .spy-turn {
+    transition: none;
+  }
+}

@@ -19,10 +19,12 @@ export const en: HomeTexts = {
     line: 'Everyone knows the word except one of you. Find out who is bluffing',
     time: (min, max) => `${min}–${max} minute rounds`,
     inside: ['In one room or online', 'Your own packs'],
+    hold: 'Hold me',
   },
   who: {
     line: 'Questions about each other, joke duels and lies that everyone believes',
     time: (min, max) => `${min}–${max} minutes`,
+    question: 'Who of us would get lost in a supermarket?',
     forTwo: (programs) => `For two: ${programs.map((name) => `“${name}”`).join(' and ')}`,
   },
 

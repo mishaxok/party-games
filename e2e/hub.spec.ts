@@ -75,6 +75,44 @@ for (const width of [390, 1280]) {
   });
 }
 
+/** Which way the spy's card is turned: the transform of a card lying still is "none". */
+const spyCard = (page: Page) => page.locator('.spy-turn');
+
+test('holding the card of "Spy" opens it and stays here, a tap goes to the game', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // no nudging: the card stays under the pointer
+  await page.goto('/');
+  await expect(spyCard(page)).toHaveCSS('transform', 'none');
+  await page.locator('.scene-spy').hover();
+  await page.mouse.down();
+  await expect(spyCard(page)).not.toHaveCSS('transform', 'none');
+  await page.mouse.up();
+  await expect(spyCard(page)).toHaveCSS('transform', 'none');
+  await expect(page).toHaveURL('/');
+
+  // Let go outside the scene: still not a tap.
+  await page.mouse.down();
+  await expect(spyCard(page)).not.toHaveCSS('transform', 'none');
+  await page.getByText('Вычислите, кто блефует').hover();
+  await page.mouse.up();
+  await expect(spyCard(page)).toHaveCSS('transform', 'none');
+  await expect(page).toHaveURL('/');
+
+  await page.locator('.scene-spy').tap();
+  await expect(page).toHaveURL('/spy');
+});
+
+test('the games are side by side on a computer, one under another on a phone', async ({ page }) => {
+  const boxes = () => Promise.all(['Шпион', 'Кто из нас?'].map(async (name) => (await game(page, name).boundingBox())!));
+  await page.goto('/');
+  const [upper, lower] = await boxes();
+  expect(lower!.y).toBeGreaterThan(upper!.y + upper!.height);
+
+  await page.setViewportSize({ width: 1280, height: 844 });
+  const [left, right] = await boxes();
+  expect(right!.y).toBe(left!.y);
+  expect(right!.x).toBeGreaterThan(left!.x + left!.width);
+});
+
 test('an address the site does not know leads to the home page', async ({ page }) => {
   await page.goto('/who/ABCD/what');
   await expect(page).toHaveURL('/');

@@ -1,4 +1,4 @@
-// What the home page says about each game. A new game is one more entry here and its texts:
+// What the home page says about each game. A new game is one more entry here, its texts and its scene (scenes.tsx):
 // the types ask for it as soon as it is in GAMES.
 import { minPlayersOf, ROUND_MINUTES_OPTIONS, SPY, WHO, WHO_PROGRAMS, type GameId } from '@party/shared';
 import type { WhoTexts } from '../games/who/texts';

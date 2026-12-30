@@ -22,10 +22,14 @@ export const ru = {
     line: 'Все знают слово, кроме одного. Вычислите, кто блефует',
     time: (min: number, max: number) => `раунд ${min}–${count(max, MINUTES)}`,
     inside: ['Вживую или онлайн', 'Свои паки'],
+    /** On the covered card: it opens while it is held. */
+    hold: 'Подержи',
   },
   who: {
     line: 'Вопросы друг о друге, дуэли шуток и враньё, в которое все верят',
     time: (min: number, max: number) => `${min}–${count(max, MINUTES)}`,
+    /** Like the game's questions, but not one of them: those never leave the server (e2e/content-secrets.spec.ts). */
+    question: 'Кто из нас потеряется в супермаркете?',
     /** The programs two players can choose, by their names in the game. */
     forTwo: (programs: string[]) => `Вдвоём: ${programs.map((name) => `«${name}»`).join(' и ')}`,
   },
