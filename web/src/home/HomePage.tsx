@@ -6,6 +6,7 @@ import { useT } from '../i18n';
 import { loadSession } from '../room/session';
 import { CATALOG } from './catalog';
 import { parseRoomCode } from './roomCode';
+import { SCENES } from './scenes';
 import { useHomeTexts } from './texts';
 import './home.css';
 
@@ -82,7 +83,7 @@ function JoinForm() {
   }
 
   return (
-    <form className="card" onSubmit={join}>
+    <form className="card home-join" onSubmit={join}>
       <label className="field">
         <span>{t.code}</span>
         <input
@@ -119,8 +120,16 @@ function GameLink({ id }: { id: GameId }) {
   const { info, name } = SITE_GAMES[id];
   const title = name(useT());
   const { line, players, time, inside, note } = CATALOG[id](t, useWhoTexts());
+  const Scene = SCENES[id];
   return (
-    <a className="card home-game" href={info.path} aria-labelledby={`game-${id}`} aria-describedby={`about-${id}`}>
+    <a
+      className="card home-game"
+      href={info.path}
+      draggable={false} // a mouse holding the scene would drag the link away
+      aria-labelledby={`game-${id}`}
+      aria-describedby={`about-${id}`}
+    >
+      <Scene />
       <h2 id={`game-${id}`}>{title}</h2>
       <div id={`about-${id}`} className="home-game-about">
         <p>{line}</p>

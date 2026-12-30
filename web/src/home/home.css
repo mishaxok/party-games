@@ -24,6 +24,7 @@
 }
 
 .home-game {
+  overflow: hidden; /* the scene keeps to the rounded corners */
   color: inherit;
   text-decoration: none;
   touch-action: manipulation;
@@ -78,4 +79,25 @@
 
 .home-stack {
   font-size: 0.8rem;
+}
+
+/* A computer: the games side by side, the forms as wide as on the other pages. */
+@media (min-width: 800px) {
+  .app.home {
+    max-width: 1000px;
+    gap: 24px;
+  }
+
+  .home-back,
+  .home-join {
+    align-self: center;
+    width: 100%;
+    max-width: 448px;
+  }
+
+  .home-games {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
 }

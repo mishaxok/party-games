@@ -23,10 +23,12 @@ export const uk: HomeTexts = {
     line: 'Усі знають слово, крім одного. Вирахуйте, хто блефує',
     time: (min, max) => `раунд ${min}–${count(max, MINUTES)}`,
     inside: ['Наживо або онлайн', 'Власні паки'],
+    hold: 'Потримай',
   },
   who: {
     line: 'Питання одне про одного, дуелі жартів і брехня, у яку всі вірять',
     time: (min, max) => `${min}–${count(max, MINUTES)}`,
+    question: 'Хто з нас загубиться в супермаркеті?',
     forTwo: (programs) => `Удвох: ${programs.map((name) => `«${name}»`).join(' і ')}`,
   },
 
