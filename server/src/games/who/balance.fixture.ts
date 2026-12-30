@@ -37,6 +37,10 @@ function anyAnswer(table: Table, playerId: string, alike: number, random: Random
     case 'quip':
     case 'remix':
       return card.battle!.canVote ? oneOf(card.battle!.jokes.length, card.battle!.own) : null;
+    case 'context': {
+      const options = card.pairs!.flatMap((_, i) => (card.own.includes(i) ? [] : [i]));
+      return card.canVote ? anyOf(options, random) : null;
+    }
     case 'truthWorld':
       return oneOf(card.options!.length, card.own);
     case 'truthHero':

@@ -29,6 +29,8 @@ export const en: WhoTexts = {
     heroTruthHint: 'The hero writes the truth about themselves, the others lie about them. Who will find it?',
     remix: 'In other people’s words',
     remixHint: 'Everybody answers a simple question, and the answers are cut into words. Put a new answer together from the words of others.',
+    context: 'Out of context',
+    contextHint: 'Everybody answers an ordinary question, and somebody else gives the answer a ridiculous headline.',
     final: 'The final',
     finalHint: { on: 'After the last stop everybody writes two truths and a lie about themselves, and the others look for the lie.', off: 'Without the final the last stop counts double and has no jokers.' },
     length: 'Length',
@@ -228,6 +230,21 @@ export const en: WhoTexts = {
     draftCounts: 'When the time is up, what you have put together counts.',
   },
 
+  context: {
+    answer: 'Answer as it is. Then somebody will give your answer a ridiculous headline.',
+    headline: 'Write a headline that makes this answer ridiculous',
+    said: (name: string) => `${name} says`,
+    label: 'Headline',
+    example: 'For example: “Review of a first date”. The real question comes at the end.',
+    which: 'Which is funnier?',
+    choose: 'You can’t choose a pair with your headline or your answer.',
+    yours: 'your pair',
+    watch: 'Only your pairs are here: the others vote.',
+    asked: (question: string) => `The question was: ${question}`,
+    noRival: 'There is only one pair: nothing to choose from',
+    nothing: 'Too little was written to laugh at. On we go.',
+  },
+
   final: {
     title: 'The final',
     intro: 'Two truths and a lie. Everybody writes three things about themselves, and one of them is made up. The others look for it.',
@@ -322,6 +339,7 @@ export const en: WhoTexts = {
     { icon: '✍️', title: 'Whose fact?', text: 'Everybody writes about themselves on the same topic. Then you guess whose fact is whose. The author presses a name too, not to be found out.' },
     { icon: '😂', title: 'The funniest', text: 'Finish a joke. A secret rival has the same task. The others choose which is funnier.' },
     { icon: '✂️', title: 'In other people’s words', text: 'Answers to a simple question are cut into words and dealt to the others. Put a funny answer together from them. Only on a long trip.' },
+    { icon: '📰', title: 'Out of context', text: 'Answer an ordinary question. Somebody else gets your answer and gives it a ridiculous headline. Vote for the funniest pair: both get points. Only on a long trip, and not with parents.' },
     { icon: '🤥', title: 'Truth or nonsense', text: 'The fact is real but has a gap. Make up a lie, then find the truth. Sometimes the fact is about one of you, and the hero writes the truth. Points for the truth and for everybody who believed you.' },
     { icon: '🏁', title: 'The final', text: 'Everybody writes two truths and a lie about themselves. The others look for the lie.' },
     { icon: '🃏', title: 'Points and jokers', text: 'Agree with the others or guess the hero to get points. A joker doubles them for one question.' },

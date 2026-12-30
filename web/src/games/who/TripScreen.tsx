@@ -5,6 +5,7 @@ import { formatRemaining } from '../../room/clock';
 import type { GameScreenProps } from '../../room/game';
 import { act, useMoves } from './actions';
 import { Avatars } from './Avatar';
+import { ContextStep } from './Context';
 import { FinalStep } from './Final';
 import { CardChoice, type ChoiceCard } from './Choice';
 import { Narrator } from './Narrator';
@@ -85,6 +86,8 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
           <QuipStep card={card} step={step} connected={connected} line={line} />
         ) : card.type === 'remix' ? (
           <RemixStep card={card} step={step} connected={connected} line={line} />
+        ) : card.type === 'context' ? (
+          <ContextStep card={card} names={names} step={step} connected={connected} line={line} />
         ) : card.type === 'twoTruths' ? (
           <FinalStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />
         ) : card.type === 'sync' ? (
@@ -144,7 +147,7 @@ interface QuestionProps {
 }
 
 function Question({ card, step, now, program = 'trip', title }: QuestionProps) {
-  const { game: text, quip, final } = useWhoTexts();
+  const { game: text, quip, final, context } = useWhoTexts();
   const labelOf = ({ number, total }: WhoCard) => {
     if (card.type === 'twoTruths') return card.turn ? final.turn(card.turn.number, card.turn.total) : '';
     if (card.type === 'truthHero' && card.turn) return final.turn(card.turn.number, card.turn.total);
@@ -158,7 +161,7 @@ function Question({ card, step, now, program = 'trip', title }: QuestionProps) {
   return (
     <div className="trip-text">
       <StepTimer label={labelOf(card)} step={step} now={now} />
-      <p className="trip-question">{card.type === 'twoTruths' ? (card.entry ? final.write : card.turn ? final.find : '') : card.text || title || (card.type === 'quip' ? quip.writeTwo : '')}</p>
+      <p className="trip-question">{card.type === 'twoTruths' ? (card.entry ? final.write : card.turn ? final.find : '') : card.text || title || (card.type === 'context' ? (card.quote ? context.headline : card.pairs ? context.which : '') : card.type === 'quip' ? quip.writeTwo : '')}</p>
     </div>
   );
 }

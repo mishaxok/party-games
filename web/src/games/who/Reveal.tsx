@@ -1,9 +1,10 @@
 // Who answered what. What moves here is only CSS (index.css, "the reveal"): everything is on the
 // page at once, and a phone set to less motion shows it at once too.
 import type { ReactNode } from 'react';
-import type { WhoCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
+import type { WhoCard, WhoContextCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
 import { Avatar } from './Avatar';
 import { Chosen } from './Chosen';
+import { PairText } from './Context';
 import { JokeText } from './Quip';
 import { revealOrder, TURN_SECONDS } from './Truth';
 import { useWhoTexts } from './texts';
@@ -26,6 +27,8 @@ export function CardReveal({ card, ...props }: Props<WhoCard>) {
     case 'truthHero':
     case 'truthWorld':
       return <TruthReveal card={card} {...props} />;
+    case 'context':
+      return <ContextReveal card={card} {...props} />;
     case 'twoTruths':
       return <FinalReveal card={card} {...props} />;
     case 'sync':
@@ -146,6 +149,40 @@ function QuipReveal({ card, names, playerId }: Props<WhoQuipCard | WhoRemixCard>
           <MyPoints card={card} playerId={playerId} />
         </div>
       )}
+    </>
+  );
+}
+
+/** The headlines with their authors, and what the answers were really about. */
+function ContextReveal({ card, names, playerId }: Props<WhoContextCard>) {
+  const { context: text, game } = useWhoTexts();
+  const { pairs, outcome } = card;
+  if (!pairs || !outcome) return <p className="muted hint">{text.nothing}</p>;
+  const most = Math.max(...outcome.counts);
+  return (
+    <>
+      {!outcome.voted && <p className="turn">{text.noRival}</p>}
+      <ul className="players reveal">
+        {pairs.map(({ headline, answer, victimId }, i) => {
+          const author = outcome.authors[i]!;
+          const count = outcome.counts[i]!;
+          return (
+            <li key={i} className={count > 0 && count === most ? 'leader' : ''}>
+              <PairText headline={headline} answer={answer} name={names[victimId] ?? ''} />
+              <span className="muted small later">{text.asked(outcome.questions[i]!)}</span>
+              <span className="reveal-name later">
+                ✍️ <Avatar id={author} />
+                <b>{names[author]}</b>
+                {outcome.voted && <span className="badge">{game.votes(count)}</span>}
+              </span>
+              {outcome.votes && <Chosen answers={outcome.votes} answer={i} names={names} jokers={null} />}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="later">
+        <MyPoints card={card} playerId={playerId} />
+      </div>
     </>
   );
 }

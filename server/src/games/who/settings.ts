@@ -15,7 +15,7 @@ import type { GameContext, SlotResult } from '../../core/game.js';
 import type { WhoContent } from './content.js';
 import type { WhoSlot } from './state.js';
 
-export const defaultSettings = (): WhoSettings => ({ program: 'trip', jokes: true, whose: true, facts: true, heroTruth: true, remix: true, final: true, length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', anonymous: false });
+export const defaultSettings = (): WhoSettings => ({ program: 'trip', jokes: true, whose: true, facts: true, heroTruth: true, remix: true, context: true, final: true, length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', anonymous: false });
 
 /** One of the options, or undefined if it is anything else. */
 const oneOf = <T>(options: readonly T[], value: unknown): T | undefined => options.find((option) => option === value);
@@ -23,16 +23,16 @@ const oneOf = <T>(options: readonly T[], value: unknown): T | undefined => optio
 /** What a phone sent, which may be anything, as a patch; null if any field is wrong. */
 function parsePatch(patch: unknown): Partial<WhoSettings> | null {
   if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return null;
-  const { program, jokes, whose, facts, heroTruth, remix, final, length, level, themes, pace, anonymous } = patch as Record<string, unknown>;
+  const { program, jokes, whose, facts, heroTruth, remix, context, final, length, level, themes, pace, anonymous } = patch as Record<string, unknown>;
   const result: Partial<WhoSettings> = {};
   if (program !== undefined && !(result.program = oneOf(WHO_PROGRAMS, program))) return null;
   if (length !== undefined && !(result.length = oneOf(WHO_LENGTHS, length))) return null;
   if (level !== undefined && (result.level = oneOf(WHO_LEVELS, level)) === undefined) return null;
   if (pace !== undefined && !(result.pace = oneOf(WHO_PACES, pace))) return null;
-  for (const [name, value] of Object.entries({ anonymous, jokes, whose, facts, heroTruth, remix, final })) {
+  for (const [name, value] of Object.entries({ anonymous, jokes, whose, facts, heroTruth, remix, context, final })) {
     if (value === undefined) continue;
     if (typeof value !== 'boolean') return null;
-    result[name as 'anonymous' | 'jokes' | 'whose' | 'facts' | 'heroTruth' | 'remix' | 'final'] = value;
+    result[name as 'anonymous' | 'jokes' | 'whose' | 'facts' | 'heroTruth' | 'remix' | 'context' | 'final'] = value;
   }
   if (themes !== undefined) {
     if (!Array.isArray(themes) || !themes.every((theme) => oneOf(WHO_THEMES, theme))) return null;

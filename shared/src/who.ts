@@ -40,27 +40,31 @@ export const HEROES_PER_STOP = 2;
 export const MIN_WHOSE_PLAYERS = 4;
 
 /** The cards that end a stop, one each. */
-export type WhoSpecialCard = 'whose' | 'truthHero' | 'quip' | 'truthWorld' | 'remix';
+export type WhoSpecialCard = 'whose' | 'truthHero' | 'quip' | 'truthWorld' | 'remix' | 'context';
 /** By stops, as many as WHO_STOPS has. */
 const SPECIAL_CARDS = {
   short: ['whose', 'quip'],
   normal: ['whose', 'truthHero', 'quip', 'truthWorld'],
-  long: ['whose', 'truthHero', 'quip', 'truthWorld', 'remix', 'truthHero'],
+  long: ['whose', 'truthHero', 'quip', 'truthWorld', 'remix', 'context'],
 } as const satisfies Record<WhoLength, readonly WhoSpecialCard[]>;
 const SPECIAL_CARDS_OF_THREE = {
   short: ['truthHero', 'quip'],
   normal: ['truthHero', 'quip', 'truthWorld', 'truthHero'],
   long: ['truthHero', 'quip', 'truthWorld', 'truthHero', 'quip', 'truthWorld'],
 } as const satisfies Record<WhoLength, readonly WhoSpecialCard[]>;
+/** "Out of context" is not for parents: nobody can tell what will be written. */
+export const MIN_CONTEXT_LEVEL = 1 satisfies WhoLevel;
 /** Which special card each stop has if the host turns none of them off. */
-export const specialCards = (length: WhoLength, players: number): readonly WhoSpecialCard[] =>
-  (players >= MIN_WHOSE_PLAYERS ? SPECIAL_CARDS : SPECIAL_CARDS_OF_THREE)[length];
+export function specialCards({ length, level }: Pick<WhoSettings, 'length' | 'level'>, players: number): readonly WhoSpecialCard[] {
+  if (players < MIN_WHOSE_PLAYERS) return SPECIAL_CARDS_OF_THREE[length];
+  return level >= MIN_CONTEXT_LEVEL ? SPECIAL_CARDS[length] : SPECIAL_CARDS[length].map((card) => (card === 'context' ? 'truthHero' : card));
+}
 /** The setting that turns each of them off. */
-const SPECIAL_SETTING = { whose: 'whose', truthHero: 'heroTruth', quip: 'jokes', truthWorld: 'facts', remix: 'remix' } as const satisfies Record<WhoSpecialCard, keyof WhoSettings>;
+const SPECIAL_SETTING = { whose: 'whose', truthHero: 'heroTruth', quip: 'jokes', truthWorld: 'facts', remix: 'remix', context: 'context' } as const satisfies Record<WhoSpecialCard, keyof WhoSettings>;
 
 /** The special card of every stop: instead of one turned off comes the next allowed one of the same trip, round and round. null: all are off. */
-export function chosenSpecialCards(settings: Pick<WhoSettings, 'length' | (typeof SPECIAL_SETTING)[WhoSpecialCard]>, players: number): (WhoSpecialCard | null)[] {
-  const all = specialCards(settings.length, players);
+export function chosenSpecialCards(settings: Pick<WhoSettings, 'length' | 'level' | (typeof SPECIAL_SETTING)[WhoSpecialCard]>, players: number): (WhoSpecialCard | null)[] {
+  const all = specialCards(settings, players);
   return all.map((_, stop) => [...all.slice(stop), ...all.slice(0, stop)].find((card) => settings[SPECIAL_SETTING[card]]) ?? null);
 }
 
@@ -91,7 +95,7 @@ export function stopsNeeded({ program, length }: Pick<WhoSettings, 'program' | '
 
 export interface WhoSettings {
   program: WhoProgram;
-  /** Battles of jokes on a trip. `length`, `themes`, `whose`, `facts`, `heroTruth`, `remix`, `final` and this are only for the trip. */
+  /** Battles of jokes on a trip. `length`, `themes`, `whose`, `facts`, `heroTruth`, `remix`, `context`, `final` and this are only for the trip. */
   jokes: boolean;
   /** "Whose fact is it" on a trip, from MIN_WHOSE_PLAYERS on: see `specialCards`. */
   whose: boolean;
@@ -101,6 +105,8 @@ export interface WhoSettings {
   heroTruth: boolean;
   /** "In other people's words" on a long trip: see `specialCards`. */
   remix: boolean;
+  /** "Out of context" on a long trip, not with parents: see `specialCards`. */
+  context: boolean;
   /** "Two truths and a lie" after the last stop of a trip. Without it the last stop counts double. */
   final: boolean;
   length: WhoLength;
@@ -260,6 +266,37 @@ export interface WhoRemixCard extends WhoCardBase {
   mine: number | null;
 }
 
+/**
+ * "Out of context": everybody answers a question of their own (`text`, `entry`); then gets the answer of
+ * somebody else (`quote`) and writes a headline that makes it ridiculous (`entry`); then all the pairs
+ * are there, and the funniest is chosen.
+ */
+export interface WhoContextCard extends WhoCardBase {
+  type: 'context';
+  /** While they write: the answer, then the headline. */
+  entry: WhoTextEntry | null;
+  /** Whose answer you write a headline for; null: not now. Its question is not told before the reveal. */
+  quote: { playerId: string; answer: string } | null;
+  /** null: they still write, or (on the reveal) there is nothing. `victimId`: whose answer it is. */
+  pairs: { headline: string; answer: string; victimId: string }[] | null;
+  /** The numbers of the pairs with your headline or your answer: you can't choose them. */
+  own: number[];
+  canVote: boolean;
+  /** Your vote: the number of the pair. */
+  mine: number | null;
+  /** On the reveal, for each pair. */
+  outcome: {
+    /** Of the headlines. */
+    authors: string[];
+    questions: string[];
+    counts: number[];
+    /** false: there was nothing to choose from. */
+    voted: boolean;
+    /** Voter id -> the number of the pair; null on a trip with anonymous votes. */
+    votes: Record<string, number> | null;
+  } | null;
+}
+
 /** What you have to put an answer together from. A word is its number: the dealt ones come first, then the common ones. */
 export interface WhoWordEntry {
   /** Each may be taken once. */
@@ -377,7 +414,7 @@ export interface WhoSyncCard extends WhoCardBase {
   outcome: { answers: Record<string, string>; same: string[] } | null;
 }
 
-export type WhoCard = WhoSyncCard | WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoRemixCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
+export type WhoCard = WhoSyncCard | WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoRemixCard | WhoContextCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
 
 /** What you are writing on a card, for your phone only: it is there again after a reload. */
 export interface WhoTextEntry {

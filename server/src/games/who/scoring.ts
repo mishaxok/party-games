@@ -13,6 +13,10 @@ export const POINTS = {
   quip: 1500,
   /** …and this if there were enough of them. */
   knockout: 250,
+  /** "Out of context": times the number of the pairs, so that the average stays the same. */
+  context: 750,
+  /** …but never more. */
+  contextMost: 2250,
   /** "Whose fact is it": for finding every author. */
   whose: 1500,
   /** …and to the author, if nobody has found them. */
@@ -44,6 +48,12 @@ export function share(max: number, part: number, whole: number): number {
 
 /** Player id -> points. */
 export type Points = Readonly<Record<string, number>>;
+
+/** For a headline, and half of it for whoever was made fun of. One pair alone has no votes: it brings the average. */
+export function contextPoints(count: number, votes: number, pairs: number): { author: number; victim: number } {
+  const author = pairs === 1 ? POINTS.context : Math.min(POINTS.contextMost, share(POINTS.context * pairs, count, votes));
+  return { author, victim: share(author, 1, 2) };
+}
 
 /** What the card brings in the end: `points` are rounded already, only then they are multiplied. */
 export function multiply(points: Points, jokers: readonly string[], times: number): Points {
