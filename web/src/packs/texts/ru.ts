@@ -1,8 +1,8 @@
-import { PACK_LIMITS, type PackApiErrorCode, type PackType } from '@party/shared';
+import { PACK_LIMITS, type PackApiErrorCode, type PackType, type QuestionKind } from '@party/shared';
 import { count, plural } from '../../i18n/plural';
 import type { PackProblem } from '../draft';
 
-const { titleMax, itemMax, itemsMin, itemsMax, rolesMin, rolesMax, optionsMin, optionsMax, packsPerOwner, changesWindowMinutes } = PACK_LIMITS;
+const { titleMax, itemMax, itemsMin, itemsMax, rolesMin, rolesMax, optionsMin, optionsMax, questionMax, optionMax, packsPerOwner, changesWindowMinutes } = PACK_LIMITS;
 const LOCATIONS = ['локация', 'локации', 'локаций'] as const;
 const WORDS = ['слово', 'слова', 'слов'] as const;
 const QUESTIONS = ['вопрос', 'вопроса', 'вопросов'] as const;
@@ -13,7 +13,7 @@ export const ru = {
   title: 'Мои паки',
   allGames: '← Все игры',
   about:
-    'Свои наборы локаций и слов для игр. Они привязаны к этому браузеру: если очистить данные сайта, доступ к ним пропадёт. Важному паку сделай код кнопкой «Поделиться» и запиши его: по нему пак можно добавить снова.',
+    'Свои наборы локаций, слов и вопросов для игр. Они привязаны к этому браузеру: если очистить данные сайта, доступ к ним пропадёт. Важному паку сделай код кнопкой «Поделиться» и запиши его: по нему пак можно добавить снова.',
   newPack: 'Новый пак',
   addByCode: 'Добавить по коду',
   limit: `Это максимум — ${count(packsPerOwner, ['пак', 'пака', 'паков'])}. Удали ненужный, чтобы добавить новый.`,
@@ -52,7 +52,16 @@ export const ru = {
     title: 'Название пака',
     titlePlaceholder: 'Например, Наш офис',
     type: 'Что в паке',
-    typeAbout: { locations: 'Места, и у каждого — роли для игроков.', words: 'Просто слова, без ролей.', questions: 'Вопросы для «Кто из нас?».' },
+    typeAbout: { locations: 'Места, и у каждого — роли для игроков.', words: 'Просто слова, без ролей.', questions: 'Вопросы для «Кто из нас?». Одна строка — один вопрос, и по ней видно, чем он станет:' },
+    questions: {
+      one: 'Вопрос',
+      /** Как имя героя пишется в строке; сервер понимает и {hero}. */
+      hero: '{герой}',
+      examples: ['Кто из нас опоздает на свою свадьбу?', 'Кот завёл канал. Первый пост: ___', 'Что {герой} делает в пробке? | Поёт | Спит'],
+      kinds: { vote: '«Кто из нас?»: все называют игрока', quip: '«Смешнее всех»: все пишут шутку', hero: '«Что выберет герой?»: надо угадать' } satisfies Record<QuestionKind, string>,
+      insert: 'Вставить знак',
+      insertSign: (sign: string) => `Вставить ${sign}`,
+    },
     hiddenRoles: 'В паке слов ролей нет: если сохранить так, роли пропадут. Вернёшь «Локации» — вернутся.',
     atLeast: `нужно хотя бы ${itemsMin}`,
     addCategory: '+ Категория',
@@ -86,6 +95,7 @@ export const ru = {
   list: {
     open: 'Вставить списком',
     about: 'Каждая строка — слово или локация с ролями: «Пляж: спасатель, турист». Категория — строка «## Транспорт».',
+    aboutQuestions: 'Каждая строка — вопрос. Пропуск для шутки — ___, варианты для героя — через |.',
     label: 'Список',
     example: 'Пляж: спасатель, турист\nСамолёт: пилот, пассажир',
     add: 'Добавить в пак',
@@ -97,11 +107,12 @@ export const ru = {
 
   problems: {
     NO_TITLE: 'Напиши название',
-    NO_TYPE: 'Выбери, что в паке: локации или слова',
+    NO_TYPE: 'Выбери, что в паке',
     REPEATED: 'Уже есть',
     EMPTY: 'Пусто: заполни или удали',
     TITLE_TOO_LONG: `Не длиннее ${titleMax} символов`,
     TOO_LONG: `Не длиннее ${itemMax} символов`,
+    QUESTION_TOO_LONG: `Вопрос — до ${questionMax} символов, вариант — до ${optionMax}`,
     ONE_LINE: 'Без переносов строк',
     NO_COLON: 'Без двоеточия',
     NO_HASH: 'Не может начинаться с #',

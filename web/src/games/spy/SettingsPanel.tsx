@@ -1,16 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   PACK_GROUPS,
   ROUND_MINUTES_OPTIONS,
   SPY_DIFFICULTIES,
   type LocationSetInfo,
   type PackGroup,
-  type PackType,
   type RoomSettings,
   type WordSetInfo,
 } from '@party/shared';
 import { loadOwnerToken } from '../../owner';
-import { listPacks } from '../../packs/api';
+import { useOwnPacks } from '../../packs/useOwnPacks';
 import { useT } from '../../i18n';
 import type { SettingsOutcome } from '../../room/outcomes';
 import { spyHintText } from './rules';
@@ -41,40 +40,6 @@ interface SetRow {
 const fromLocations = (sets: LocationSetInfo[]): SetRow[] =>
   sets.map((s) => ({ id: s.id, name: s.name, size: s.locationCount, group: s.group }));
 const fromWords = (sets: WordSetInfo[]): SetRow[] => sets.map((s) => ({ id: s.id, name: s.name, size: s.wordCount, group: s.group }));
-
-/** The host's own packs, from /api/packs; refreshed when they come back to this tab. */
-function useOwnPacks(enabled: boolean): { packs: (SetRow & { type: PackType })[]; failed: boolean } {
-  const [packs, setPacks] = useState<(SetRow & { type: PackType })[]>([]);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    if (!enabled) return;
-    let cancelled = false;
-    const load = () => {
-      listPacks()
-        .then((all) => {
-          if (cancelled) return;
-          setFailed(false);
-          setPacks(all.map((pack) => ({ id: pack.id, name: pack.title, size: pack.items.length, type: pack.type })));
-        })
-        .catch(() => {
-          if (!cancelled) setFailed(true);
-        });
-    };
-    load();
-    // A pack made in another tab (the packs page opens in one) shows up on return.
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') load();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      cancelled = true;
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [enabled]);
-
-  return { packs, failed };
-}
 
 export function SettingsPanel(props: Props) {
   const t = useT();

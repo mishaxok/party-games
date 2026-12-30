@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { checkPack, PACK_LIMITS, SPY_PACK_TYPES, type Pack, type PackType } from '@party/shared';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { checkPack, GAP, PACK_LIMITS, PACK_TYPES, parseQuestionLine, questionKind, SPY_PACK_TYPES, type Pack, type PackType } from '@party/shared';
+import { flushSync } from 'react-dom';
 import { useT } from '../i18n';
 import { createPack, PackRequestError, updatePack } from './api';
 import {
@@ -40,14 +41,14 @@ interface Props {
 }
 
 /**
- * A pack field by field: title, type, then words or locations one by one. What is typed is checked
+ * A pack field by field: title, type, then words, locations or questions one by one. What is typed is checked
  * with the server's own schema, and every mistake is shown next to its field.
  */
 export function PackEditor({ pack, onSaved, onClose }: Props) {
   const texts = usePackTexts();
   const t = texts.editor;
   const common = useT();
-  const [initial] = useState(() => (pack ? draftFromPack(pack) : emptyDraft()));
+  const [initial] = useState(() => (pack ? draftFromPack(pack, t.questions.hero) : emptyDraft()));
   const [draft, setDraft] = useState(initial);
   /** Mistakes are shown only after the first try to save: an empty form is not a mistake yet. */
   const [tried, setTried] = useState(false);
@@ -119,6 +120,8 @@ export function PackEditor({ pack, onSaved, onClose }: Props) {
 
   const { type } = draft;
   const items = allItems(draft);
+  // A saved pack stays in its game: questions don't turn into words, nor words into questions.
+  const types = !pack ? PACK_TYPES : pack.type === 'questions' ? [] : SPY_PACK_TYPES;
   const hiddenRoles = type === 'words' && items.some((item) => item.roles.length > 0);
 
   return (
@@ -148,23 +151,28 @@ export function PackEditor({ pack, onSaved, onClose }: Props) {
       </label>
 
       <div className="setting">
-        <span>{t.type}</span>
-        <div className="segmented" role="radiogroup" aria-label={t.type}>
-          {SPY_PACK_TYPES.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={type === option}
-              aria-invalid={problems.has('type')}
-              className={type === option ? 'selected' : ''}
-              onClick={() => change((d) => ({ ...d, type: option }))}
-            >
-              {common.settings.modes[option]}
-            </button>
-          ))}
-        </div>
+        {types.length > 0 && (
+          <>
+            <span>{t.type}</span>
+            <div className="segmented" role="radiogroup" aria-label={t.type}>
+              {types.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={type === option}
+                  aria-invalid={problems.has('type')}
+                  className={type === option ? 'selected' : ''}
+                  onClick={() => change((d) => ({ ...d, type: option }))}
+                >
+                  {texts.types[option]}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {type && <p className="muted small">{t.typeAbout[type]}</p>}
+        {type === 'questions' && <QuestionRules />}
         <Problem problem={problems.get('type')} />
         {hiddenRoles && (
           <p className="problem">{t.hiddenRoles}</p>
@@ -196,16 +204,18 @@ export function PackEditor({ pack, onSaved, onClose }: Props) {
             />
           ))}
 
-          <div>
-            <button
-              type="button"
-              className="quiet"
-              onClick={() => change((d) => ({ ...d, groups: [...d.groups, newGroup('')] }))}
-            >
-              {t.addCategory}
-            </button>
-            <p className="muted small">{t.categoryAbout}</p>
-          </div>
+          {type !== 'questions' && (
+            <div>
+              <button
+                type="button"
+                className="quiet"
+                onClick={() => change((d) => ({ ...d, groups: [...d.groups, newGroup('')] }))}
+              >
+                {t.addCategory}
+              </button>
+              <p className="muted small">{t.categoryAbout}</p>
+            </div>
+          )}
         </>
       )}
 
@@ -280,7 +290,18 @@ function Group({ draft, group, type, problems, openId, onOpen, change }: GroupPr
         <ul className="editor-items">
           {group.items.map((item) => (
             <li key={item.id}>
-              {type === 'words' ? (
+              {type === 'questions' ? (
+                <Row
+                  long
+                  label={t.questions.one}
+                  value={item.text}
+                  problem={problems.get(`item:${item.id}`)}
+                  note={<KindOf line={item.text} />}
+                  onChange={(text) => change((d) => updateItem(d, item.id, (i) => ({ ...i, text })))}
+                  removeLabel={t.remove(item.text)}
+                  onRemove={() => change((d) => removeItem(d, item.id))}
+                />
+              ) : type === 'words' ? (
                 <Row
                   label={common.word}
                   value={item.text}
@@ -304,12 +325,76 @@ function Group({ draft, group, type, problems, openId, onOpen, change }: GroupPr
       )}
 
       <AddField
+        long={type === 'questions'}
         label={t.newItem[type]}
         value={group.pending}
         onChange={(pending) => change((d) => updateGroup(d, group.id, (g) => ({ ...g, pending })))}
         onAdd={add}
       />
     </div>
+  );
+}
+
+/** The three kinds of questions, each by an example. */
+function QuestionRules() {
+  const t = usePackTexts().editor.questions;
+  return (
+    <ul className="question-rules">
+      {t.examples.map((line) => (
+        <li key={line}>
+          <code>{line}</code>
+          <KindOf line={line} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What this line will be in the game. */
+function KindOf({ line }: { line: string }) {
+  const t = usePackTexts().editor.questions;
+  const question = parseQuestionLine(line);
+  if (question.text === '') return null;
+  return <span className="muted small">→ {t.kinds[questionKind(question)]}</span>;
+}
+
+interface LongFieldProps {
+  label: string;
+  value: string;
+  placeholder?: string;
+  autoFocus?: boolean;
+  invalid: boolean;
+  onChange: (text: string) => void;
+  onKeyDown?: (event: KeyboardEvent) => void;
+  field?: RefObject<HTMLTextAreaElement | null>;
+}
+
+/** One line of text that may be long: it wraps, and the field is as high as the text. */
+function LongField({ label, value, placeholder, autoFocus, invalid, onChange, onKeyDown, field }: LongFieldProps) {
+  const own = useRef<HTMLTextAreaElement>(null);
+  const ref = field ?? own;
+  useLayoutEffect(() => {
+    const { current } = ref;
+    if (!current) return;
+    current.style.height = 'auto';
+    current.style.height = `${current.scrollHeight + current.offsetHeight - current.clientHeight}px`;
+  }, [ref, value]);
+
+  return (
+    <textarea
+      ref={ref}
+      className="pack-text long-field"
+      rows={1}
+      aria-label={label}
+      placeholder={placeholder}
+      value={value}
+      onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, ' '))}
+      onKeyDown={onKeyDown ?? ((e) => e.key === 'Enter' && e.preventDefault())}
+      autoComplete="off"
+      autoFocus={autoFocus}
+      enterKeyHint="enter"
+      aria-invalid={invalid}
+    />
   );
 }
 
@@ -392,6 +477,10 @@ function Location({ item, open, problems, onToggle, change }: LocationProps) {
 }
 
 interface RowProps {
+  /** A question: it needs more than one line. */
+  long?: boolean;
+  /** Under the field while there is no problem with it. */
+  note?: ReactNode;
   label: string;
   value: string;
   placeholder?: string;
@@ -403,30 +492,36 @@ interface RowProps {
 }
 
 /** A text that can be corrected in place or removed. */
-function Row({ label, value, placeholder, problem, autoFocus, onChange, removeLabel, onRemove }: RowProps) {
+function Row({ long, note, label, value, placeholder, problem, autoFocus, onChange, removeLabel, onRemove }: RowProps) {
   return (
     <div>
       <div className="editor-row">
-        <input
-          aria-label={label}
-          value={value}
-          placeholder={placeholder}
-          onChange={(e) => onChange(e.target.value)}
-          maxLength={PACK_LIMITS.itemMax}
-          autoComplete="off"
-          autoFocus={autoFocus}
-          aria-invalid={problem !== undefined}
-        />
+        {long ? (
+          <LongField label={label} value={value} placeholder={placeholder} autoFocus={autoFocus} invalid={problem !== undefined} onChange={onChange} />
+        ) : (
+          <input
+            aria-label={label}
+            value={value}
+            placeholder={placeholder}
+            onChange={(e) => onChange(e.target.value)}
+            maxLength={PACK_LIMITS.itemMax}
+            autoComplete="off"
+            autoFocus={autoFocus}
+            aria-invalid={problem !== undefined}
+          />
+        )}
         <button type="button" className="icon-btn" aria-label={removeLabel} onClick={onRemove}>
           ✕
         </button>
       </div>
-      <Problem problem={problem} />
+      {problem ? <Problem problem={problem} /> : note}
     </div>
   );
 }
 
 interface AddFieldProps {
+  /** A question: it needs more than one line. */
+  long?: boolean;
   label: string;
   value: string;
   problem?: PackProblem;
@@ -437,14 +532,31 @@ interface AddFieldProps {
 }
 
 /** "New word" and its button. Enter adds too, and the cursor stays: the next one can be typed at once. */
-function AddField({ label, value, problem, autoFocus, onChange, onAdd }: AddFieldProps) {
+function AddField({ long, label, value, problem, autoFocus, onChange, onAdd }: AddFieldProps) {
   const t = usePackTexts().editor;
   const input = useRef<HTMLInputElement>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
   const [refused, setRefused] = useState('');
 
   function add() {
     if (value.trim() !== '') setRefused(onAdd());
-    input.current?.focus();
+    (long ? area : input).current?.focus();
+  }
+
+  function type(text: string) {
+    setRefused('');
+    onChange(text);
+  }
+
+  /** Puts it where the cursor is: these signs are hard to find on a phone's keyboard. */
+  function insert(sign: string) {
+    const { current } = area;
+    if (!current) return;
+    const [before, after] = [value.slice(0, current.selectionStart), value.slice(current.selectionEnd)];
+    const start = before === '' || before.endsWith(' ') ? before + sign : `${before} ${sign}`;
+    flushSync(() => type(`${start} ${after.trimStart()}`));
+    current.focus();
+    current.setSelectionRange(start.length + 1, start.length + 1);
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -458,39 +570,63 @@ function AddField({ label, value, problem, autoFocus, onChange, onAdd }: AddFiel
   return (
     <div>
       <div className="editor-row">
-        <input
-          ref={input}
-          aria-label={label}
-          placeholder={label}
-          value={value}
-          onChange={(e) => {
-            setRefused('');
-            onChange(e.target.value);
-          }}
-          onKeyDown={onKeyDown}
-          autoComplete="off"
-          autoFocus={autoFocus}
-          enterKeyHint="enter"
-          aria-invalid={problem !== undefined || refused !== ''}
-        />
+        {long ? (
+          <LongField
+            field={area}
+            label={label}
+            placeholder={label}
+            value={value}
+            onChange={type}
+            onKeyDown={onKeyDown}
+            autoFocus={autoFocus}
+            invalid={problem !== undefined || refused !== ''}
+          />
+        ) : (
+          <input
+            ref={input}
+            aria-label={label}
+            placeholder={label}
+            value={value}
+            onChange={(e) => type(e.target.value)}
+            onKeyDown={onKeyDown}
+            autoComplete="off"
+            autoFocus={autoFocus}
+            enterKeyHint="enter"
+            aria-invalid={problem !== undefined || refused !== ''}
+          />
+        )}
         <button type="button" aria-label={t.addWhat(label)} onClick={add}>
           {t.add}
         </button>
       </div>
       {refused ? <span className="problem">{refused}</span> : <Problem problem={problem} />}
+      {long && (
+        <>
+          <KindOf line={value} />
+          <div className="insert-signs" role="group" aria-label={t.questions.insert}>
+            {[GAP, '|', t.questions.hero].map((sign) => (
+              <button key={sign} type="button" aria-label={t.questions.insertSign(sign)} onClick={() => insert(sign)}>
+                {sign}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
 /** For those who have a ready list: many lines at once, in the pack text format. */
 function PasteList({ draft, change }: { draft: PackDraft; change: Change }) {
-  const t = usePackTexts().list;
+  const texts = usePackTexts();
+  const t = texts.list;
+  const isQuestions = draft.type === 'questions';
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [message, setMessage] = useState('');
 
   function add() {
-    const result = addList(draft, text);
+    const result = addList(draft, text, texts.editor.questions.hero);
     if (result.added === 0) {
       setMessage(result.skipped > 0 ? t.allRepeat : t.nothing);
       return;
@@ -516,13 +652,13 @@ function PasteList({ draft, change }: { draft: PackDraft; change: Change }) {
       </button>
       {open && (
         <>
-          <p className="muted small">{t.about}</p>
+          <p className="muted small">{isQuestions ? t.aboutQuestions : t.about}</p>
           <textarea
             className="pack-text"
             aria-label={t.label}
             rows={6}
             value={text}
-            placeholder={t.example}
+            placeholder={isQuestions ? texts.editor.questions.examples.join('\n') : t.example}
             spellCheck={false}
             onChange={(e) => setText(e.target.value)}
           />

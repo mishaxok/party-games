@@ -2,23 +2,23 @@ import { PACK_LIMITS } from '@party/shared';
 import { count } from '../../i18n/plural';
 import type { PackTexts } from './ru';
 
-const { titleMax, itemMax, itemsMin, itemsMax, rolesMin, rolesMax, optionsMin, optionsMax, packsPerOwner, changesWindowMinutes } = PACK_LIMITS;
+const { titleMax, itemMax, itemsMin, itemsMax, rolesMin, rolesMax, optionsMin, optionsMax, questionMax, optionMax, packsPerOwner, changesWindowMinutes } = PACK_LIMITS;
 const LOCATIONS = ['локація', 'локації', 'локацій'] as const;
 const WORDS = ['слово', 'слова', 'слів'] as const;
-const QUESTIONS = ['питання', 'питання', 'питань'] as const;
+const QUESTIONS = ['запитання', 'запитання', 'запитань'] as const;
 const ROLES = ['роль', 'ролі', 'ролей'] as const;
 
 export const uk: PackTexts = {
   title: 'Мої паки',
   allGames: '← Усі ігри',
   about:
-    'Власні набори локацій і слів для ігор. Вони прив’язані до цього браузера: якщо очистити дані сайту, доступ до них зникне. Важливому паку зроби код кнопкою «Поділитися» й запиши його: за ним пак можна додати знову.',
+    'Власні набори локацій, слів і запитань для ігор. Вони прив’язані до цього браузера: якщо очистити дані сайту, доступ до них зникне. Важливому паку зроби код кнопкою «Поділитися» й запиши його: за ним пак можна додати знову.',
   newPack: 'Новий пак',
   addByCode: 'Додати за кодом',
   limit: `Це максимум — ${count(packsPerOwner, ['пак', 'паки', 'паків'])}. Видали непотрібний, щоб додати новий.`,
   empty: 'Паків поки немає. Створи перший — або додай пак друга за кодом.',
   items: (type, n) => count(n, { locations: LOCATIONS, words: WORDS, questions: QUESTIONS }[type]),
-  types: { locations: 'Локації', words: 'Слова', questions: 'Питання' },
+  types: { locations: 'Локації', words: 'Слова', questions: 'Запитання' },
   code: (code) => `код ${code}`,
   edit: 'Змінити',
   share: 'Поділитися',
@@ -51,7 +51,15 @@ export const uk: PackTexts = {
     title: 'Назва пака',
     titlePlaceholder: 'Наприклад, Наш офіс',
     type: 'Що в паку',
-    typeAbout: { locations: 'Місця, і в кожного — ролі для гравців.', words: 'Просто слова, без ролей.', questions: 'Питання для «Хто з нас?».' },
+    typeAbout: { locations: 'Місця, і в кожного — ролі для гравців.', words: 'Просто слова, без ролей.', questions: 'Запитання для «Хто з нас?». Один рядок — одне запитання, і з нього видно, чим воно стане:' },
+    questions: {
+      one: 'Запитання',
+      hero: '{герой}',
+      examples: ['Хто з нас запізниться на власне весілля?', 'Кіт завів канал. Перший допис: ___', 'Що {герой} робить у заторі? | Співає | Спить'],
+      kinds: { vote: '«Хто з нас?»: усі називають гравця', quip: '«Найсмішніше»: усі пишуть жарт', hero: '«Що вибере герой?»: треба вгадати' },
+      insert: 'Вставити знак',
+      insertSign: (sign) => `Вставити ${sign}`,
+    },
     hiddenRoles: 'У паку слів ролей немає: якщо зберегти так, ролі зникнуть. Повернеш «Локації» — повернуться.',
     atLeast: `потрібно хоча б ${itemsMin}`,
     addCategory: '+ Категорія',
@@ -60,7 +68,7 @@ export const uk: PackTexts = {
     categoryName: 'Назва категорії',
     removeCategory: (name) => `Видалити категорію «${name}»`,
     confirmCategory: (name) => `Видалити категорію «${name}» і все, що в ній?`,
-    newItem: { locations: 'Нова локація', words: 'Нове слово', questions: 'Нове питання' },
+    newItem: { locations: 'Нова локація', words: 'Нове слово', questions: 'Нове запитання' },
     remove: (text) => `Видалити «${text}»`,
     unnamed: 'Без назви',
     noRoles: 'немає ролей',
@@ -85,6 +93,7 @@ export const uk: PackTexts = {
   list: {
     open: 'Вставити списком',
     about: 'Кожен рядок — слово або локація з ролями: «Пляж: рятувальник, турист». Категорія — рядок «## Транспорт».',
+    aboutQuestions: 'Кожен рядок — запитання. Пропуск для жарту — ___, варіанти для героя — через |.',
     label: 'Список',
     example: 'Пляж: рятувальник, турист\nЛітак: пілот, пасажир',
     add: 'Додати до пака',
@@ -95,11 +104,12 @@ export const uk: PackTexts = {
 
   problems: {
     NO_TITLE: 'Напиши назву',
-    NO_TYPE: 'Обери, що в паку: локації чи слова',
+    NO_TYPE: 'Обери, що в паку',
     REPEATED: 'Уже є',
     EMPTY: 'Порожньо: заповни або видали',
     TITLE_TOO_LONG: `Не довше ${titleMax} символів`,
     TOO_LONG: `Не довше ${itemMax} символів`,
+    QUESTION_TOO_LONG: `Запитання — до ${questionMax} символів, варіант — до ${optionMax}`,
     ONE_LINE: 'Без перенесення рядків',
     NO_COLON: 'Без двокрапки',
     NO_HASH: 'Не може починатися з #',
@@ -110,7 +120,7 @@ export const uk: PackTexts = {
     WORD_WITH_ROLES: 'У слів немає ролей',
     ONE_GAP: 'Пропуск ___ може бути лише один',
     GAP_WITH_OPTIONS: 'Або пропуск ___, або варіанти — не разом',
-    HERO_ALONE: '{герой} — лише в питанні з варіантами або з пропуском ___',
+    HERO_ALONE: '{герой} — лише в запитанні з варіантами або з пропуском ___',
     TOO_MANY_HEROES: '{герой} може бути лише один раз',
     OPTIONS_COUNT: `Варіантів — від ${optionsMin} до ${optionsMax}`,
     REPEATED_OPTIONS: 'Варіанти не мають повторюватися',

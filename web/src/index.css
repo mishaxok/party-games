@@ -1447,7 +1447,46 @@ button.danger {
   min-height: 48px;
 }
 
+.editor-row .long-field {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  overflow: hidden;
+  resize: none;
+}
+
+.insert-signs {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.insert-signs button {
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+.question-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.question-rules li {
+  display: flex;
+  flex-direction: column;
+}
+
+.question-rules code {
+  overflow-wrap: anywhere;
+}
+
 input[aria-invalid='true'],
+textarea[aria-invalid='true'],
 [role='radio'][aria-invalid='true'],
 .location-line.bad {
   border-color: var(--danger-text);

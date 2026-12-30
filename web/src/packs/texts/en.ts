@@ -2,13 +2,13 @@ import { PACK_LIMITS } from '@party/shared';
 import { countEn } from '../../i18n/plural';
 import type { PackTexts } from './ru';
 
-const { titleMax, itemMax, itemsMin, itemsMax, rolesMin, rolesMax, optionsMin, optionsMax, packsPerOwner, changesWindowMinutes } = PACK_LIMITS;
+const { titleMax, itemMax, itemsMin, itemsMax, rolesMin, rolesMax, optionsMin, optionsMax, questionMax, optionMax, packsPerOwner, changesWindowMinutes } = PACK_LIMITS;
 
 export const en: PackTexts = {
   title: 'My packs',
   allGames: '← All games',
   about:
-    'Your own sets of locations and words for the games. They belong to this browser: clear the site data and you lose access to them. Give an important pack a code with “Share” and write it down: the pack can be added again by it.',
+    'Your own sets of locations, words and questions for the games. They belong to this browser: clear the site data and you lose access to them. Give an important pack a code with “Share” and write it down: the pack can be added again by it.',
   newPack: 'New pack',
   addByCode: 'Add by code',
   limit: `That’s the limit: ${countEn(packsPerOwner, 'pack')}. Delete one you don’t need to add another.`,
@@ -47,7 +47,15 @@ export const en: PackTexts = {
     title: 'Pack name',
     titlePlaceholder: 'For example, Our Office',
     type: 'What’s in the pack',
-    typeAbout: { locations: 'Places, each with roles for the players.', words: 'Just words, no roles.', questions: 'Questions for “Who of us?”.' },
+    typeAbout: { locations: 'Places, each with roles for the players.', words: 'Just words, no roles.', questions: 'Questions for “Who of us?”. One line is one question, and it shows what the question becomes:' },
+    questions: {
+      one: 'Question',
+      hero: '{hero}',
+      examples: ['Who of us will be late for their own wedding?', 'The cat started a channel. The first post: ___', 'What does {hero} do in a traffic jam? | Sings | Sleeps'],
+      kinds: { vote: '“Who of us?”: everybody names a player', quip: '“The funniest”: everybody writes a joke', hero: '“What will the hero choose?”: guess it' },
+      insert: 'Insert a sign',
+      insertSign: (sign) => `Insert ${sign}`,
+    },
     hiddenRoles: 'A word pack has no roles: save it like this and they are lost. Switch back to “Locations” and they return.',
     atLeast: `at least ${itemsMin} needed`,
     addCategory: '+ Category',
@@ -81,6 +89,7 @@ export const en: PackTexts = {
   list: {
     open: 'Paste a list',
     about: 'Each line is a word, or a location with roles: “Beach: lifeguard, tourist”. A category is a line “## Transport”.',
+    aboutQuestions: 'Each line is a question. A gap for a joke is ___, options for the hero go after |.',
     label: 'List',
     example: 'Beach: lifeguard, tourist\nPlane: pilot, passenger',
     add: 'Add to the pack',
@@ -91,11 +100,12 @@ export const en: PackTexts = {
 
   problems: {
     NO_TITLE: 'Write a name',
-    NO_TYPE: 'Choose what’s in the pack: locations or words',
+    NO_TYPE: 'Choose what’s in the pack',
     REPEATED: 'Already there',
     EMPTY: 'Empty: fill it in or delete it',
     TITLE_TOO_LONG: `Up to ${titleMax} characters`,
     TOO_LONG: `Up to ${itemMax} characters`,
+    QUESTION_TOO_LONG: `A question is up to ${questionMax} characters, an option up to ${optionMax}`,
     ONE_LINE: 'One line only',
     NO_COLON: 'No colons',
     NO_HASH: 'Can’t start with #',

@@ -46,6 +46,15 @@ export interface ParsePackTextOptions {
   lang?: PackLang;
 }
 
+/** A line of a pack of questions: the question, then its options after "|". Unchecked. */
+export function parseQuestionLine(line: string): { text: string; options?: string[] } {
+  const [text = '', ...choices] = tidyQuestion(line).split('|').map(tidy);
+  return choices.length > 0 ? { text, options: choices.filter((choice) => choice !== '') } : { text };
+}
+
+export const questionLine = ({ text, options }: { text: string; options?: readonly string[] }): string =>
+  [text, ...(options ?? [])].join(' | ');
+
 /** Does it look like a question? A colon alone is no sign of a location: a question may have one. */
 const isQuestion = (line: string) => /\||_{2,}/.test(line) || (line.endsWith('?') && !line.includes(':'));
 
@@ -97,10 +106,9 @@ export function parsePackText(text: string, options: ParsePackTextOptions = {}):
     }
 
     if (withQuestions) {
-      const [question = '', ...choices] = tidyQuestion(content).split('|').map(tidy);
-      if (isRepeat(question, line)) return;
-      const given = choices.filter((choice) => choice !== '');
-      parsed.push({ line, text: question, roles: null, ...(choices.length > 0 ? { options: given } : {}), ...(category ? { category } : {}) });
+      const question = parseQuestionLine(content);
+      if (isRepeat(question.text, line)) return;
+      parsed.push({ line, ...question, roles: null, ...(category ? { category } : {}) });
       return;
     }
 
@@ -178,8 +186,7 @@ export function packToText(pack: Pick<PackInput, 'type' | 'title' | 'items'>): s
   groups.delete('');
   const itemLine = (item: PackItem) => {
     if (pack.type === 'locations' && 'roles' in item) return `${item.text}: ${item.roles.join(', ')}`;
-    if (pack.type === 'questions' && 'options' in item && item.options) return [item.text, ...item.options].join(' | ');
-    return item.text;
+    return pack.type === 'questions' ? questionLine(item) : item.text;
   };
 
   lines.push(...uncategorized.map(itemLine));

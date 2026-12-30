@@ -2,7 +2,10 @@
 // Groups are the pack's categories; every row has an id, so React and the mistakes can find it.
 import {
   checkPack,
+  HERO,
   parsePackText,
+  parseQuestionLine,
+  questionLine,
   textKey,
   type Pack,
   type PackInputDraft,
@@ -18,6 +21,7 @@ export interface DraftRole {
 
 export interface DraftItem {
   id: string;
+  /** Of a question the whole line, options included: "Tea or coffee? | Tea | Coffee". */
   text: string;
   /** Kept when the type is switched to words (and back); a words pack is saved without them. */
   roles: DraftRole[];
@@ -61,10 +65,11 @@ export function emptyDraft(): PackDraft {
   return { title: '', type: null, groups: [newGroup(null)] };
 }
 
-/** Adds items to the groups of their categories, making the groups that are missing. */
+/** Adds items to the groups of their categories, making the groups that are missing. `hero`: how the player writes {hero}. */
 function place(
   groups: readonly DraftGroup[],
-  items: readonly { text: string; category?: string; roles?: readonly string[] }[],
+  items: readonly { text: string; category?: string; roles?: readonly string[]; options?: readonly string[] }[],
+  hero: string,
 ): DraftGroup[] {
   const result = [...groups];
   for (const item of items) {
@@ -72,21 +77,24 @@ function place(
     let index = result.findIndex((g) => textKey(g.category ?? '') === key);
     if (index === -1) index = result.push(newGroup(item.category ?? null)) - 1;
     const group = result[index]!;
-    result[index] = { ...group, items: [...group.items, newItem(item.text, item.roles)] };
+    result[index] = { ...group, items: [...group.items, newItem(questionLine(item).replaceAll(HERO, hero), item.roles)] };
   }
   return result;
 }
 
-export function draftFromPack(pack: Pick<Pack, 'title' | 'type' | 'items'>): PackDraft {
+export function draftFromPack(pack: Pick<Pack, 'title' | 'type' | 'items'>, hero: string = HERO): PackDraft {
   // Items without a category come first, as in the text format.
   const items = [...pack.items].sort((a, b) => Number(a.category !== undefined) - Number(b.category !== undefined));
-  return { title: pack.title, type: pack.type, groups: place([], items) };
+  return { title: pack.title, type: pack.type, groups: place([], items, hero) };
 }
 
 export const allItems = (draft: PackDraft): DraftItem[] => draft.groups.flatMap((g) => g.items);
 
+/** What must not repeat: of a question only itself, not its options. */
+const itemKey = (type: PackType | null, text: string) => textKey(type === 'questions' ? parseQuestionLine(text).text : text);
+
 export const hasItem = (draft: PackDraft, text: string): boolean =>
-  allItems(draft).some((item) => textKey(item.text) === textKey(text));
+  allItems(draft).some((item) => itemKey(draft.type, item.text) === itemKey(draft.type, text));
 
 export function updateGroup(draft: PackDraft, id: string, change: (group: DraftGroup) => DraftGroup): PackDraft {
   return { ...draft, groups: draft.groups.map((g) => (g.id === id ? change(g) : g)) };
@@ -141,6 +149,9 @@ export function draftToInput(draft: PackDraft & { type: PackType }, lang?: Pack[
     return group.items.map((item) => ({ item, category: category ? { category } : {} }));
   });
   const common = { title: draft.title, ...(lang ? { lang } : {}) };
+  if (draft.type === 'questions') {
+    return { ...common, type: 'questions', items: items.map(({ item, category }) => ({ ...parseQuestionLine(item.text), ...category })) };
+  }
   return draft.type === 'locations'
     ? {
         ...common,
@@ -164,7 +175,7 @@ export function draftContent(draft: PackDraft): string {
 }
 
 /** What is wrong with a field; texts/ says it in words. */
-export type PackProblem = PackIssueCode | 'NO_TITLE' | 'NO_TYPE' | 'REPEATED' | 'TITLE_TOO_LONG';
+export type PackProblem = PackIssueCode | 'NO_TITLE' | 'NO_TYPE' | 'REPEATED' | 'TITLE_TOO_LONG' | 'QUESTION_TOO_LONG';
 
 /** Which field is wrong → what to say next to it. Keys: title, type, items, or `<kind>:<row id>`. */
 export type Problems = ReadonlyMap<string, PackProblem>;
@@ -184,7 +195,8 @@ export function locateIssues(draft: PackDraft, issues: readonly PackIssue[]): Pr
       else if (part === 'category') key = `category:${row.group.id}`;
       else key = `item:${row.item.id}`;
     }
-    if (!problems.has(key)) problems.set(key, key === 'title' ? titleProblem(code) : code);
+    const isLongQuestion = draft.type === 'questions' && code === 'TOO_LONG' && key.startsWith('item:');
+    if (!problems.has(key)) problems.set(key, key === 'title' ? titleProblem(code) : isLongQuestion ? 'QUESTION_TOO_LONG' : code);
   }
   return problems;
 }
@@ -213,7 +225,7 @@ export function checkDraft(draft: PackDraft): Problems {
       seen.add(key);
     }
   };
-  markRepeats(allItems(draft), 'item');
+  markRepeats(type === 'questions' ? allItems(draft).map(({ id, text }) => ({ id, text: parseQuestionLine(text).text })) : allItems(draft), 'item');
   if (type === 'locations') for (const item of allItems(draft)) markRepeats(item.roles, 'role');
   return problems;
 }
@@ -231,18 +243,17 @@ export function itemHasProblem(item: DraftItem, problems: Problems): boolean {
  * Adds a pasted list (the text format of packText.ts, "##" and roles included). What is wrong in it
  * is not refused: it lands in the form, where the mistakes are shown at their fields.
  */
-export function addList(draft: PackDraft, text: string): { draft: PackDraft; added: number; skipped: number } {
-  const guessed = parsePackText(text, { type: draft.type ?? undefined });
-  // The form has no fields for questions yet.
-  const parsed = guessed.type === 'questions' ? parsePackText(text, { type: 'words' }) : guessed;
-  const fresh = parsed.items.filter((item) => !hasItem(draft, item.text));
+export function addList(draft: PackDraft, text: string, hero: string = HERO): { draft: PackDraft; added: number; skipped: number } {
+  const parsed = parsePackText(text, { type: draft.type ?? undefined });
+  const typed = { ...draft, type: parsed.type };
+  const fresh = parsed.items.filter((item) => !hasItem(typed, item.text));
   // Repeats inside the text itself are in `notes` (so are repeated roles, those don't count).
   const repeats = parsed.notes.filter((note) => note.code === 'REPEATED_ITEM').length;
   return {
     draft: {
       title: tidy(draft.title) === '' ? (parsed.title ?? '') : draft.title,
       type: fresh.length > 0 ? parsed.type : draft.type,
-      groups: place(draft.groups, fresh),
+      groups: place(draft.groups, fresh, hero),
     },
     added: fresh.length,
     skipped: parsed.items.length - fresh.length + repeats,
