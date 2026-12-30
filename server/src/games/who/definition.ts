@@ -6,7 +6,7 @@ import type { Metrics } from '../../metrics.js';
 import { giveAvatar } from './avatars.js';
 import type { WhoContent } from './content.js';
 import { parseWhoMove, type WhoMove } from './moves.js';
-import { catalogOf, changeSettings, confirmAdult, defaultSettings } from './settings.js';
+import { catalogOf, changeSettings, confirmAdult, defaultSettings, restoreSettings } from './settings.js';
 import { newWhoSlot, tripOf, type WhoSlot } from './state.js';
 import { answer, backToLobby, canStart, deadlineOf, draft, lookAgain, next, playerLeft, sayIsSame, startTrip, swapCard } from './trip.js';
 import { whoLobbyView, whoView, type WhoLobbyView, type WhoPlayView } from './view.js';
@@ -18,8 +18,7 @@ export function whoGame(content: WhoContent, { metrics }: { metrics: Pick<Metric
   return {
     info: WHO,
     newSlot: () => newWhoSlot(defaultSettings()),
-    // Its rooms can't be pinned yet, so there is nothing to restore.
-    restoreSlot: () => newWhoSlot(defaultSettings()),
+    restoreSlot: (saved) => newWhoSlot(restoreSettings(saved)),
     changeSettings,
     catalog: () => catalog,
     canStart: (slot, ctx) => canStart(slot, ctx, content),

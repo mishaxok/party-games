@@ -309,7 +309,6 @@ export const en: Texts = {
     pin: {
       NOT_IN_ROOM,
       NOT_HOST: 'Only the host can pin the room',
-      NOT_IN_THIS_GAME: 'Rooms of this game can’t be pinned yet',
       ALREADY_PINNED: 'The room is already pinned',
       INVALID_COMPANY_NAME: `Enter a name (up to ${MAX_COMPANY_NAME_LENGTH} characters)`,
       TOO_MANY_TRIES: 'Too many pinned rooms today — try again tomorrow',
@@ -327,7 +326,6 @@ export const en: Texts = {
       NOT_HOST: 'Only the host changes the game',
       GAME_IN_PROGRESS: 'A game is already on — change it once it is over',
       UNKNOWN_GAME: 'The server doesn’t have this game — reload the page',
-      NOT_IN_THIS_GAME: 'A group’s room plays only one game for now',
       NO_RESPONSE,
     },
     settings: {

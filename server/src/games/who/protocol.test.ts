@@ -239,11 +239,16 @@ describe('the protocol of "Кто из нас?"', () => {
     expect(await send(0, { type: 'answer', step, answer: ids[1] })).toEqual({ ok: true });
   });
 
-  it('can not be pinned, whatever the phone says', async () => {
+  it('a company comes back to its settings, but everybody says "I am 18" again', async () => {
     const code = await gather();
-    expect(await phones[0]!.emitWithAck('room:pin', { name: 'Friends' })).toEqual({ ok: false, error: 'NOT_IN_THIS_GAME' });
-    await phones[0]!.emitWithAck('room:updateSettings', { pace: 'fast' });
-    expect(states[0]).toMatchObject({ code, company: null });
+    expect((await phones[0]!.emitWithAck('room:pin', { name: 'Friends' })).ok).toBe(true);
+    await phones[0]!.emitWithAck('room:updateSettings', { pace: 'fast', level: 2 });
+    for (const phone of phones) await phone.emitWithAck('game:action', { type: 'confirmAdult' });
+    await expect.poll(() => states[0]!.game.adults).toMatchObject({ confirmed: NAMES.length });
+    phones.forEach((phone) => phone.emit('room:leave'));
+    await expect.poll(() => app.rooms.rooms()).toBe(0);
+    const { room } = await phones[1]!.emitWithAck('room:join', { code, name: NAMES[1] });
+    expect(room).toMatchObject({ code, company: { name: 'Friends' }, game: { id: 'who', settings: { pace: 'fast', level: 2 }, adults: { confirmed: 0 } } });
   });
 
   it('writes no names, questions or answers to the logs', async () => {

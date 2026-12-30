@@ -164,4 +164,20 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE UNIQUE INDEX packs_by_share_code ON packs (share_code) WHERE share_code IS NOT NULL;
     `,
   },
+  {
+    version: 7,
+    name: 'games of companies',
+    // A company plays any game: its room opens with the last one, and every game has settings of its own.
+    // Those of "Spy" stay in companies.settings: an older image reads them there after a rollback.
+    // last_game NULL: not written yet (companies pinned before this migration), and that was "Spy".
+    sql: `
+      ALTER TABLE companies ADD COLUMN last_game TEXT;
+      CREATE TABLE company_games (
+        company_code TEXT NOT NULL REFERENCES companies (code) ON DELETE CASCADE,
+        game         TEXT NOT NULL, -- its id (GAMES in shared/src/games.ts)
+        settings     TEXT NOT NULL, -- JSON, read as untrusted input
+        PRIMARY KEY (company_code, game)
+      ) STRICT;
+    `,
+  },
 ];

@@ -118,17 +118,9 @@ export type PinErrorCode =
   | 'INVALID_COMPANY_NAME'
   /** Too many companies from this address today. */
   | 'TOO_MANY_TRIES'
-  | 'TOO_MANY_COMPANIES'
-  /** The rooms of this game can't be pinned yet. */
-  | 'NOT_IN_THIS_GAME';
+  | 'TOO_MANY_COMPANIES';
 
-export type SetGameErrorCode =
-  | 'NOT_IN_ROOM'
-  | 'NOT_HOST'
-  | 'GAME_IN_PROGRESS'
-  | 'UNKNOWN_GAME'
-  /** A company's room keeps its game: the database remembers the settings of one game only. */
-  | 'NOT_IN_THIS_GAME';
+export type SetGameErrorCode = 'NOT_IN_ROOM' | 'NOT_HOST' | 'GAME_IN_PROGRESS' | 'UNKNOWN_GAME';
 export type SetGameResult = { ok: true } | { ok: false; error: SetGameErrorCode };
 
 export type DeleteCompanyErrorCode = 'NOT_IN_ROOM' | 'NOT_PINNED' | 'NOT_OWNER';

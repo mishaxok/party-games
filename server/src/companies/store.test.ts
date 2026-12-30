@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_COMPANIES_PER_OWNER, type RoomSettings } from '@party/shared';
-import { openDatabase, type Database } from '../db/database.js';
+import { migrate, openDatabase, type Database } from '../db/database.js';
 import { MIGRATIONS } from '../db/migrations.js';
 import { hashOwnerToken, newOwnerToken } from '../owner.js';
 import { createCompanyStore } from './store.js';
@@ -26,7 +26,7 @@ describe('company store', () => {
         name: 'Пятничные',
         ownerTokenHash: hashOwnerToken(token),
         createdAt: NOW,
-        settings: null,
+        lastGame: null,
       },
     });
     expect(companies.get('ABCD')).toEqual(created.ok && created.company);
@@ -44,18 +44,49 @@ describe('company store', () => {
       locationSetIds: ['classic'],
       wordSetIds: ['food', 'animals'],
     };
-    companies.saveSettings('ABCD', settings);
-    expect(companies.get('ABCD')?.settings).toEqual(settings);
-    expect(companies.get('EFGH')?.settings).toBeNull();
+    companies.saveSettings('ABCD', 'spy', settings);
+    expect(companies.settingsOf('ABCD', 'spy')).toEqual(settings);
+    expect(companies.settingsOf('EFGH', 'spy')).toBeNull();
 
-    companies.saveSettings('ABCD', { ...settings, mode: 'locations' });
-    expect(companies.get('ABCD')?.settings).toEqual({ ...settings, mode: 'locations' });
+    companies.saveSettings('ABCD', 'spy', { ...settings, mode: 'locations' });
+    expect(companies.settingsOf('ABCD', 'spy')).toEqual({ ...settings, mode: 'locations' });
 
     // Broken JSON (written by hand, or by who knows what): read as nothing, not an error.
     db.prepare("UPDATE companies SET settings = '{oops' WHERE code = 'ABCD'").run();
-    expect(companies.get('ABCD')?.settings).toBeNull();
+    expect(companies.settingsOf('ABCD', 'spy')).toBeNull();
     // A company that is gone: nothing to update, nothing breaks.
-    expect(() => companies.saveSettings('ZZZZ', settings)).not.toThrow();
+    expect(() => companies.saveSettings('ZZZZ', 'spy', settings)).not.toThrow();
+    expect(() => companies.saveSettings('ZZZZ', 'who', settings)).not.toThrow();
+    expect(companies.settingsOf('ZZZZ', 'who')).toBeNull();
+  });
+
+  it('keeps the last game, and the settings of every game apart', () => {
+    const { db, companies } = store();
+    const owner = newOwnerToken();
+    companies.create(owner, 'ABCD', 'Пятничные');
+    companies.saveSettings('ABCD', 'spy', { roundMinutes: 6 });
+    expect(companies.get('ABCD')?.lastGame).toBe('spy');
+    companies.saveSettings('ABCD', 'who', { pace: 'fast' });
+    companies.saveSettings('ABCD', 'who', { pace: 'calm' });
+    expect(companies.get('ABCD')?.lastGame).toBe('who');
+    expect(companies.settingsOf('ABCD', 'spy')).toEqual({ roundMinutes: 6 });
+    expect(companies.settingsOf('ABCD', 'who')).toEqual({ pace: 'calm' });
+    expect(companies.settingsOf('ABCD', 'chess')).toBeNull();
+
+    expect(companies.remove('ABCD', hashOwnerToken(owner))).toBe(true);
+    expect(db.prepare('SELECT * FROM company_games').all()).toEqual([]);
+  });
+
+  it('a company from before version 7 keeps its settings, and an older image still finds them', () => {
+    const db = openDatabase(':memory:', MIGRATIONS.slice(0, 6));
+    db.prepare("INSERT INTO companies VALUES ('ABCD', 'Старые', 'hash', ?, ?)").run(NOW, '{"roundMinutes":6}');
+    migrate(db);
+    const companies = createCompanyStore(db, () => NOW);
+    expect(companies.get('ABCD')?.lastGame).toBeNull();
+    expect(companies.settingsOf('ABCD', 'spy')).toEqual({ roundMinutes: 6 });
+    companies.saveSettings('ABCD', 'spy', { roundMinutes: 8 });
+    companies.saveSettings('ABCD', 'who', { pace: 'fast' });
+    expect(db.prepare('SELECT settings FROM companies').get()).toEqual({ settings: '{"roundMinutes":8}' });
   });
 
   it('keeps only a hash of the owner token', () => {

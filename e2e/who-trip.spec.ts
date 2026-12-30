@@ -69,8 +69,9 @@ async function voteInBattle(phones: Phone[]) {
 test('a short trip of four, with a reload in the middle of a question', async ({ browser }) => {
   const phones = await gather(browser);
   const [host, guest] = phones;
-  // Rooms of this game can't be pinned yet.
-  await expect(host!.page.getByRole('button', { name: 'Закрепить комнату' })).toHaveCount(0);
+  // Rooms of this game can be pinned too (switch-game.spec.ts), by the host only.
+  await expect(host!.page.getByRole('button', { name: 'Закрепить комнату' })).toBeVisible();
+  await expect(guest!.page.getByRole('button', { name: 'Закрепить комнату' })).toHaveCount(0);
   await host!.page.getByRole('radio', { name: 'Короткая' }).click();
   await host!.page.getByRole('radiogroup', { name: 'Чей факт?' }).getByRole('radio', { name: 'Нет' }).click();
   await host!.page.getByRole('radiogroup', { name: 'Финал' }).getByRole('radio', { name: 'Нет' }).click();

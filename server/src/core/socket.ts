@@ -52,6 +52,7 @@ import {
   setConnected,
   setLang,
   unpinRoom,
+  type AnyGameSlot,
   type GameSlot,
   type Room,
 } from './rooms.js';
@@ -117,7 +118,7 @@ const LONGEST_WAIT_MS = 2 ** 31 - 1;
 export function registerRooms(
   io: Server,
   games: readonly AnyGame[],
-  /** The game of the companies' rooms: the database keeps the settings of one game (its id). */
+  /** The game (its id) of a company whose last one is not known: pinned before the database kept it. */
   companyGameId: string,
   /** Pinned rooms (room:pin); their codes are never given to new rooms. */
   companies: CompanyStore,
@@ -195,12 +196,14 @@ export function registerRooms(
     const from = gameIn(code).info.id;
     const aside = gamesAside.get(code) ?? new Map<string, GameAside>();
     aside.set(from, putAside(room));
-    const next = bringGame(game, room, aside.get(game.info.id), Date.now());
+    const fresh = () => (room.company ? savedSlot(game, code, room.company.ownerTokenHash) : game.newSlot());
+    const next = bringGame(game, room, aside.get(game.info.id), fresh, Date.now());
     aside.delete(game.info.id);
     gamesAside.set(code, aside);
     stopClock(code);
     roomGames.set(code, game);
     rooms.set(code, next);
+    if (next.company) saveSettings(code, game.info.id, next.game);
     logOf(code).info({ room: code, from }, 'game switched');
     for (const player of next.players) {
       const socket = activeSocket.get(player.id);
@@ -241,18 +244,28 @@ export function registerRooms(
 
   /**
    * A company's room: its settings go to the database whenever they change, and when the room
-   * is pinned or opens again, so that it opens with them next time (restoreSettings).
+   * is pinned or opens again, so that it opens with them next time (savedSlot).
    */
   function rememberSettings(before: GameRoom | undefined, after: GameRoom): void {
     if (!after.company) return;
     if (before?.company && before.game.settings === after.game.settings) return;
+    saveSettings(after.code, gameIn(after.code).info.id, after.game);
+  }
+
+  /** The company's room plays this game now, with these settings. */
+  function saveSettings(code: string, gameId: string, slot: AnyGameSlot): void {
     try {
-      companies.saveSettings(after.code, after.game.settings as object);
+      companies.saveSettings(code, gameId, slot.settings as object);
     } catch (error) {
       // The game goes on: the room just opens with older settings next time.
-      logOf(after.code).error({ err: error, room: after.code }, 'settings not saved');
+      logOf(code).error({ err: error, room: code }, 'settings not saved');
       options.metrics?.error('settings_not_saved');
     }
+  }
+
+  /** The game as the company has it: with its saved settings, and its owner's packs among them. */
+  function savedSlot(game: AnyGame, code: string, ownerTokenHash: string): AnyGameSlot {
+    return game.restoreSlot(companies.settingsOf(code, game.info.id), options.packs?.listOwnedByHash(ownerTokenHash) ?? []);
   }
 
   function cancelDrop(playerId: string): void {
@@ -333,8 +346,8 @@ export function registerRooms(
 
   /**
    * A new player comes into the room with this code: joins it, or, if nobody is in a company's
-   * room, opens it again with its saved settings (and its owner's packs among them); whoever comes
-   * first is the host until the owner comes. For room:join, and for room:resume when the place is gone.
+   * room, opens it again with the game it played last (savedSlot); whoever comes first is the host
+   * until the owner comes. For room:join, and for room:resume when the place is gone.
    * The name and code are already checked; the language and the owner token are whatever the client sent.
    */
   function enterRoom(
@@ -349,13 +362,13 @@ export function registerRooms(
     if (!room) {
       const company = companies.get(code);
       if (!company) return { ok: false, error: 'ROOM_NOT_FOUND' };
-      const ownerPacks = options.packs?.listOwnedByHash(company.ownerTokenHash) ?? [];
+      const game = byId.get(company.lastGame ?? '') ?? companyGame;
       const opened = welcome(
-        companyGame,
+        game,
         createRoom(
           code,
           player,
-          companyGame.restoreSlot(company.settings, ownerPacks),
+          savedSlot(game, code, company.ownerTokenHash),
           { name: company.name, ownerTokenHash: company.ownerTokenHash },
           isOwner(company, ownerToken),
         ),
@@ -363,7 +376,7 @@ export function registerRooms(
         Date.now(),
       );
       attach(socket, code, player.id);
-      open(companyGame, opened);
+      open(game, opened);
       return entered(opened, player.id);
     }
 
@@ -512,8 +525,6 @@ export function registerRooms(
       if (!game) return ack({ ok: false, error: 'UNKNOWN_GAME' });
       const current = gameIn(room.code);
       if (game === current) return ack({ ok: true });
-      // The database keeps the settings of one game: those of another would take their place.
-      if (room.company) return ack({ ok: false, error: 'NOT_IN_THIS_GAME' });
       if (phaseOf(current, room) === 'playing') return ack({ ok: false, error: 'GAME_IN_PROGRESS' });
       switchGame(room, game);
       ack({ ok: true });
@@ -524,7 +535,6 @@ export function registerRooms(
       const { roomCode, playerId } = socket.data;
       const room = roomCode ? rooms.get(roomCode) : undefined;
       if (!room || !playerId) return ack({ ok: false, error: 'NOT_IN_ROOM' });
-      if (gameIn(room.code) !== companyGame) return ack({ ok: false, error: 'NOT_IN_THIS_GAME' });
       // The browser's owner token, the same as for its packs; a new one if it has none yet.
       const ownerToken = isOwnerToken(payload?.ownerToken) ? payload.ownerToken : newOwnerToken();
       const pinned = pinRoom(room, playerId, asString(payload?.name), hashOwnerToken(ownerToken));
@@ -535,6 +545,8 @@ export function registerRooms(
       // CODE_TAKEN can't happen (new rooms never get a company's code), but don't pin twice.
       if (!stored.ok) return ack({ ok: false, error: stored.error === 'CODE_TAKEN' ? 'ALREADY_PINNED' : stored.error });
       logOf(room.code).info({ room: room.code }, 'room pinned as a company');
+      // The games the room has left are the company's too; the one it plays is saved after them, as the last.
+      for (const [id, { slot }] of gamesAside.get(room.code) ?? []) saveSettings(room.code, id, slot);
       save(pinned.room);
       ack({ ok: true, ownerToken });
     });

@@ -59,7 +59,7 @@ export interface GameDefinition<
   info: GameInfo;
   /** The game in a room that has just opened. */
   newSlot(): Slot;
-  /** A company's room opens again: its saved settings (not trusted) and the packs of its owner. */
+  /** The game in a company's room: its saved settings (not trusted; null: none) and the packs of the owner. */
   restoreSlot(saved: unknown, ownerPacks: readonly Pack[]): Slot;
   /** The host changes the settings; `patch` may be anything. */
   changeSettings(slot: Slot, patch: unknown, ctx: GameContext): SlotResult<Slot, SettingsErrorCode>;
@@ -220,14 +220,14 @@ export function putAside(room: Room): GameAside {
   return { slot: { ...room.game, state: null }, playerIds: room.players.map((p) => p.id) };
 }
 
-/** The room with another game in it: a new one, or as it was left (`aside`), told of who has gone and come since. */
-export function bringGame(game: AnyGame, room: Room, aside: GameAside | undefined, now: number): Room {
+/** The room with another game in it: as it was left (`aside`), told of who has gone and come since, or a new one (`fresh`). */
+export function bringGame(game: AnyGame, room: Room, aside: GameAside | undefined, fresh: () => AnyGameSlot, now: number): Room {
   const known = aside?.playerIds ?? [];
   const gone = known.filter((id) => !room.players.some((p) => p.id === id));
-  const fresh = room.players.filter((p) => !known.includes(p.id));
-  let next: Room = { ...room, game: aside?.slot ?? game.newSlot() };
+  const newcomers = room.players.filter((p) => !known.includes(p.id));
+  let next: Room = { ...room, game: aside?.slot ?? fresh() };
   for (const playerId of gone) next = tellGame(game, next, { type: 'playerLeft', playerId }, now);
-  for (const { id } of fresh) next = welcome(game, next, id, now);
+  for (const { id } of newcomers) next = welcome(game, next, id, now);
   return next;
 }
 

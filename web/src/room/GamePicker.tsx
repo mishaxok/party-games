@@ -7,7 +7,7 @@ interface Props {
   /** Every game of the site. */
   games: readonly SiteGame[];
   current: SiteGame;
-  /** The host of an ordinary room; the others only see what is played. */
+  /** The host; the others only see what is played. */
   canChoose: boolean;
   onChoose: (gameId: string) => Promise<SetGameOutcome>;
 }

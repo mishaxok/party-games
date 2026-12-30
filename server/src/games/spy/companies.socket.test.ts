@@ -186,12 +186,13 @@ describe('companies over Socket.IO', () => {
 
   it("a new room never gets a company's code", async () => {
     // Every code is a company's, except those starting with Z.
-    const taken = { code: '', name: 'Чужие', ownerTokenHash: '', createdAt: '', settings: null };
+    const taken = { code: '', name: 'Чужие', ownerTokenHash: '', createdAt: '', lastGame: null };
     await start({
       get: (code) => (code.startsWith('Z') ? undefined : { ...taken, code }),
       create: () => ({ ok: false, error: 'CODE_TAKEN' }),
       remove: () => false,
       saveSettings: () => {},
+      settingsOf: () => null,
     });
     for (let i = 0; i < 5; i++) {
       const { room } = entered(await newClient().emitWithAck('room:create', { name: 'Alice', game: 'spy' }));
