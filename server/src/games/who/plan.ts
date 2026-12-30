@@ -5,6 +5,7 @@ import type { AboutUsCard } from './cards/aboutUs.js';
 import type { Stop, StopCard, WhoContent, WorldFact } from './content.js';
 import { inCircle, pairUp } from './battles.js';
 import type { QuipCard } from './cards/quip.js';
+import type { RemixCard } from './cards/remix.js';
 import type { FinalCard } from './cards/twoTruths.js';
 import type { HeroTruthCard } from './cards/truthHero.js';
 import type { DealtFact, FactCard } from './cards/truthWorld.js';
@@ -16,11 +17,11 @@ import type { PlannedStop, WhoMemory } from './state.js';
 type Random = () => number;
 
 /** The cards this version can play. */
-export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync';
+export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'remix';
 /** As it is in the content, at the stops. */
 export type PlannedCard = Extract<StopCard, { type: TripCardType }>;
 /** As it is played: the jokes come several at once, each with its authors; the facts belong to no stop. */
-export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' | 'whose' }> | QuipCard | HeroTruthCard | FactCard | FinalCard | AboutUsCard | WhoseCard | SyncCard;
+export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' | 'whose' }> | QuipCard | HeroTruthCard | FactCard | FinalCard | AboutUsCard | WhoseCard | SyncCard | RemixCard;
 
 /** Before the special card. HEROES_PER_STOP in shared counts the heroes of this list. */
 const CARDS_OF_A_STOP: readonly TripCardType[] = ['vote', 'vote', 'hero', 'hero'];
@@ -114,6 +115,8 @@ export function buildPlan(
     const last = special[i];
     const types: readonly TripCardType[] = last ? [...CARDS_OF_A_STOP, last] : CARDS_OF_A_PLAIN_STOP;
     const cards: PlannedStop['cards'] = types.map((type) => {
+      // Its questions are chosen when it begins (`dealRemix`): only then it is known for how many.
+      if (type === 'remix') return { type, id: `${stop.id}.remix` };
       const cards: readonly Pickable[] = type === 'truthWorld' ? facts.filter(({ id }) => !factsOfTrip.has(id)) : cardsOf([stop], type, settings.level, used);
       const card = pickFresh(cards, seen.seenCards, settings.level, random) ?? pickOldest(cards, seen.seenCards);
       if (!card) throw new Error(`Stop "${stop.id}" has too few "${type}" cards`);
@@ -220,6 +223,42 @@ export function dealQuips(
   }
   const tasks = tasksFor(cards.map(({ text }) => text), groups, players, random);
   return { type: 'quip', format: 'single', id: first, ids: cards.map(({ id }) => id), tasks };
+}
+
+/** "In other people's words": a warm-up for everybody and a question for every battle. They belong to no stop. */
+export function dealRemix(
+  { remix }: Pick<WhoContent, 'remix'>,
+  id: string,
+  level: WhoLevel,
+  { except, seen }: { except: ReadonlySet<string>; seen: readonly string[] },
+  players: Players,
+  random: Random,
+): RemixCard {
+  const choose = (all: readonly Pickable[], count: number) => {
+    const chosen: Pickable[] = [];
+    while (chosen.length < count) {
+      const left = all.filter((prompt) => prompt.level <= level && !chosen.includes(prompt));
+      // A trip of these cards only may run out of questions: then the old ones come again.
+      const unused = left.filter((prompt) => !except.has(prompt.id));
+      const prompt = pickFresh(unused, seen, level, random) ?? pickOldest(unused, seen) ?? pickOldest(left, seen);
+      if (!prompt) throw new Error('Too few questions for "remix"');
+      chosen.push(prompt);
+    }
+    return chosen;
+  };
+  const groups = pairUp(players.map((player) => player.id), random);
+  const warmups = choose(remix.warmups, players.length);
+  const questions = choose(remix.questions, groups.length);
+  return {
+    type: 'remix',
+    id,
+    ids: [...warmups, ...questions].map((prompt) => prompt.id),
+    warmups: Object.fromEntries(players.map((player, i) => [player.id, warmups[i]!.text])),
+    tasks: groups.map((authors, i) => ({ text: questions[i]!.text, authors })),
+    common: remix.common,
+    spare: remix.spare,
+    seed: Math.floor(random() * 2 ** 32),
+  };
 }
 
 /** Which lies of the game's own come first and where each option will stand. */

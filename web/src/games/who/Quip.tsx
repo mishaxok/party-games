@@ -1,4 +1,4 @@
-import type { WhoQuipCard, WhoStep } from '@party/shared';
+import type { WhoBattle, WhoQuipCard, WhoStep } from '@party/shared';
 import { CardStep } from './CardStep';
 import { TextAnswer } from './TextAnswer';
 import { useWhoTexts } from './texts';
@@ -24,7 +24,7 @@ export function QuipStep({ card, step, connected, line }: Props) {
               <TextAnswer entry={entry} labels={card.ownTasks ?? undefined} step={step} busy={busy} connected={connected} onSend={send} />
             </>
           )}
-          {battle && <Jokes card={card} battle={battle} busy={busy} onVote={(i) => void send(i)} />}
+          {battle && <Jokes mine={card.mine} battle={battle} busy={busy} onVote={(i) => void send(i)} />}
         </>
       )}
     </CardStep>
@@ -53,14 +53,15 @@ function JokeNote({ parts }: { parts: (string | false | null)[] }) {
 }
 
 /** Without names. Those whose battle it is only watch, unless there is nobody else to vote. */
-function Jokes({
-  card,
+export function Jokes({
+  mine,
   battle,
   busy,
   onVote,
 }: {
-  card: WhoQuipCard;
-  battle: NonNullable<WhoQuipCard['battle']>;
+  /** Your vote. */
+  mine: number | null;
+  battle: WhoBattle;
   busy: boolean;
   onVote: (joke: number) => void;
 }) {
@@ -75,8 +76,8 @@ function Jokes({
           <li key={i}>
             <button
               type="button"
-              className={i === own ? 'own-joke' : card.mine === i ? 'selected' : ''}
-              aria-pressed={card.mine === i}
+              className={i === own ? 'own-joke' : mine === i ? 'selected' : ''}
+              aria-pressed={mine === i}
               disabled={busy || !canVote || i === own}
               onClick={() => onVote(i)}
             >

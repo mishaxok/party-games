@@ -873,6 +873,55 @@ button.quiet.leave {
   animation: appear 0.4s backwards;
 }
 
+/* The answer put together from words, and the words to take. */
+.word-line,
+.word-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.word-line {
+  align-content: flex-start;
+  min-height: 72px;
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+}
+
+.word-line button,
+.word-list button {
+  width: auto;
+  min-height: 44px;
+  padding: 6px 12px;
+  overflow-wrap: anywhere;
+}
+
+.word-list.common button {
+  min-width: 44px;
+  padding: 6px 10px;
+}
+
+.word-line button.selected {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.word-tools {
+  display: flex;
+  gap: 8px;
+}
+
+.word-tools button {
+  flex: 1 1 auto;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+
 .knockout {
   font-weight: 700;
 }

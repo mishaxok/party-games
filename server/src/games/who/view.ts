@@ -58,7 +58,8 @@ function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: str
         return { ...view, options: view.options.map(named) };
       case 'vote':
         return { ...view, votes: hidden ? null : view.votes };
-      case 'quip': {
+      case 'quip':
+      case 'remix': {
         const { battle } = view;
         if (!battle?.outcome || !trip.anonymous) return view;
         return { ...view, battle: { ...battle, outcome: { ...battle.outcome, votes: null } } };

@@ -226,7 +226,7 @@ describe('the jokes on a trip', () => {
   it('every task is remembered, and none comes twice an evening while there are new ones', () => {
     const table = new Table(10, { length: 'long' });
     const dealt: string[] = [];
-    for (let trip = 0; trip < 2; trip++) {
+    for (let trip = 0; trip < 4; trip++) {
       table.start();
       table.playUntil(({ current, step }) => {
         if (current?.card.type === 'quip' && !dealt.includes(current.card.id)) dealt.push(...current.card.ids);

@@ -1,7 +1,7 @@
 // Who answered what. What moves here is only CSS (index.css, "the reveal"): everything is on the
 // page at once, and a phone set to less motion shows it at once too.
 import type { ReactNode } from 'react';
-import type { WhoCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
+import type { WhoCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
 import { Avatar } from './Avatar';
 import { Chosen } from './Chosen';
 import { JokeText } from './Quip';
@@ -21,6 +21,7 @@ export function CardReveal({ card, ...props }: Props<WhoCard>) {
     case 'hero':
       return <HeroReveal card={card} {...props} />;
     case 'quip':
+    case 'remix':
       return <QuipReveal card={card} {...props} />;
     case 'truthHero':
     case 'truthWorld':
@@ -110,7 +111,7 @@ function HeroReveal({ card, names, playerId }: Props<WhoHeroCard>) {
 }
 
 /** The jokes with their authors. Only the authors have points here. */
-function QuipReveal({ card, names, playerId }: Props<WhoQuipCard>) {
+function QuipReveal({ card, names, playerId }: Props<WhoQuipCard | WhoRemixCard>) {
   const { quip: text, game } = useWhoTexts();
   const { battle } = card;
   if (!battle?.outcome) return <p className="muted hint">{text.nobodyWrote}</p>;

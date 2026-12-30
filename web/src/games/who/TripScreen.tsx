@@ -11,6 +11,7 @@ import { Narrator } from './Narrator';
 import { PointsTable } from './PointsTable';
 import { CardReveal } from './Reveal';
 import { QuipStep } from './Quip';
+import { RemixStep } from './Remix';
 import { revealSeconds, TruthStep } from './Truth';
 import { WhoseStep } from './Whose';
 import { StepTimer } from './StepTimer';
@@ -82,6 +83,8 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
         {few}
         {card.type === 'quip' ? (
           <QuipStep card={card} step={step} connected={connected} line={line} />
+        ) : card.type === 'remix' ? (
+          <RemixStep card={card} step={step} connected={connected} line={line} />
         ) : card.type === 'twoTruths' ? (
           <FinalStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />
         ) : card.type === 'sync' ? (
@@ -146,7 +149,7 @@ function Question({ card, step, now, program = 'trip', title }: QuestionProps) {
     if (card.type === 'twoTruths') return card.turn ? final.turn(card.turn.number, card.turn.total) : '';
     if (card.type === 'truthHero' && card.turn) return final.turn(card.turn.number, card.turn.total);
     if (card.type === 'whose' && card.turn) return text.fact(card.turn.number, card.turn.total);
-    const battle = card.type === 'quip' ? card.battle : null;
+    const battle = card.type === 'quip' || card.type === 'remix' ? card.battle : null;
     if (battle) return quip.battle(battle.number, battle.total);
     // An evening of jokes has one card in a round: nothing to count.
     if (total === 1) return '';

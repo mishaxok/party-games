@@ -1,6 +1,6 @@
 // What a card is for the trip. Time, "Next", other questions and the queue of heroes are the trip's
 // (trip.ts): a card knows only what is asked, what may be answered and what is shown.
-import type { WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
+import type { WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
 import type { Happening } from '../narrator.js';
 import type { Points } from '../scoring.js';
 import type { CardFacts } from '../tally.js';
@@ -17,7 +17,8 @@ export type CardView =
   /** Their texts are not the card's: they come later, or are not the same for everybody. */
   | (Omit<WhoHeroTruthCard, keyof CommonView> & Pick<WhoHeroTruthCard, 'text'>)
   | (Omit<WhoTruthCard, keyof CommonView> & Pick<WhoTruthCard, 'text'>)
-  | (Omit<WhoQuipCard, keyof CommonView> & Pick<WhoQuipCard, 'text'>);
+  | (Omit<WhoQuipCard, keyof CommonView> & Pick<WhoQuipCard, 'text'>)
+  | (Omit<WhoRemixCard, keyof CommonView> & Pick<WhoRemixCard, 'text'>);
 type CommonView = Pick<
   WhoVoteCard,
   'number' | 'total' | 'text' | 'swapped' | 'swapUntil' | 'answered' | 'cancelled' | 'joker' | 'points' | 'jokers' | 'isMatch'

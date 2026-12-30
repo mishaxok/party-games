@@ -36,16 +36,16 @@ export type WhoPace = (typeof WHO_PACES)[number];
 /** Cards of one stop about one player, the hero. */
 export const HEROES_PER_STOP = 2;
 
-/** With fewer players a trip has no "whose fact is it": there is hardly anybody to guess from. */
+/** With fewer players a trip has no "whose fact is it" and no "in other people's words": there is hardly anybody to guess from, or to take the words of. */
 export const MIN_WHOSE_PLAYERS = 4;
 
 /** The cards that end a stop, one each. */
-export type WhoSpecialCard = 'whose' | 'truthHero' | 'quip' | 'truthWorld';
+export type WhoSpecialCard = 'whose' | 'truthHero' | 'quip' | 'truthWorld' | 'remix';
 /** By stops, as many as WHO_STOPS has. */
 const SPECIAL_CARDS = {
   short: ['whose', 'quip'],
   normal: ['whose', 'truthHero', 'quip', 'truthWorld'],
-  long: ['whose', 'truthHero', 'quip', 'truthWorld', 'quip', 'truthHero'],
+  long: ['whose', 'truthHero', 'quip', 'truthWorld', 'remix', 'truthHero'],
 } as const satisfies Record<WhoLength, readonly WhoSpecialCard[]>;
 const SPECIAL_CARDS_OF_THREE = {
   short: ['truthHero', 'quip'],
@@ -56,7 +56,7 @@ const SPECIAL_CARDS_OF_THREE = {
 export const specialCards = (length: WhoLength, players: number): readonly WhoSpecialCard[] =>
   (players >= MIN_WHOSE_PLAYERS ? SPECIAL_CARDS : SPECIAL_CARDS_OF_THREE)[length];
 /** The setting that turns each of them off. */
-const SPECIAL_SETTING = { whose: 'whose', truthHero: 'heroTruth', quip: 'jokes', truthWorld: 'facts' } as const satisfies Record<WhoSpecialCard, keyof WhoSettings>;
+const SPECIAL_SETTING = { whose: 'whose', truthHero: 'heroTruth', quip: 'jokes', truthWorld: 'facts', remix: 'remix' } as const satisfies Record<WhoSpecialCard, keyof WhoSettings>;
 
 /** The special card of every stop: instead of one turned off comes the next allowed one of the same trip, round and round. null: all are off. */
 export function chosenSpecialCards(settings: Pick<WhoSettings, 'length' | (typeof SPECIAL_SETTING)[WhoSpecialCard]>, players: number): (WhoSpecialCard | null)[] {
@@ -91,7 +91,7 @@ export function stopsNeeded({ program, length }: Pick<WhoSettings, 'program' | '
 
 export interface WhoSettings {
   program: WhoProgram;
-  /** Battles of jokes on a trip. `length`, `themes`, `whose`, `facts`, `heroTruth`, `final` and this are only for the trip. */
+  /** Battles of jokes on a trip. `length`, `themes`, `whose`, `facts`, `heroTruth`, `remix`, `final` and this are only for the trip. */
   jokes: boolean;
   /** "Whose fact is it" on a trip, from MIN_WHOSE_PLAYERS on: see `specialCards`. */
   whose: boolean;
@@ -99,6 +99,8 @@ export interface WhoSettings {
   facts: boolean;
   /** "The truth about the hero" on a trip: see `specialCards`. */
   heroTruth: boolean;
+  /** "In other people's words" on a long trip: see `specialCards`. */
+  remix: boolean;
   /** "Two truths and a lie" after the last stop of a trip. Without it the last stop counts double. */
   final: boolean;
   length: WhoLength;
@@ -209,30 +211,67 @@ export interface WhoQuipCard extends WhoCardBase {
   /** While they write, if you have several: one for each field, and `text` is empty. */
   ownTasks: string[] | null;
   /** null: they still write, or (on the reveal) nobody has written anything. */
-  battle: {
-    number: number;
-    total: number;
-    jokes: string[];
-    /** Which of them is yours. */
-    own: number | null;
-    /** Are you one of those who vote? */
-    canVote: boolean;
-    /** Votes for each joke: on the reveal, and before it for the authors who only watch. */
-    counts: number[] | null;
-    /** On the reveal. `votes`: voter id -> the number of the joke; null on a trip with anonymous votes. */
-    outcome: {
-      authors: string[];
-      /** The same as another one here: no points. */
-      same: boolean[];
-      /** false: there was nothing to choose from, and nobody voted. */
-      voted: boolean;
-      /** Which joke has got every vote. */
-      knockout: number | null;
-      votes: Record<string, number> | null;
-    } | null;
-  } | null;
+  battle: WhoBattle | null;
   /** Your vote: the number of the joke. */
   mine: number | null;
+}
+
+/** A few jokes on one task, without names until the votes are over. */
+export interface WhoBattle {
+  number: number;
+  total: number;
+  jokes: string[];
+  /** Which of them is yours. */
+  own: number | null;
+  /** Are you one of those who vote? */
+  canVote: boolean;
+  /** Votes for each joke: on the reveal, and before it for the authors who only watch. */
+  counts: number[] | null;
+  /** On the reveal. `votes`: voter id -> the number of the joke; null on a trip with anonymous votes. */
+  outcome: {
+    authors: string[];
+    /** The same as another one here: no points. */
+    same: boolean[];
+    /** false: there was nothing to choose from, and nobody voted. */
+    voted: boolean;
+    /** Which joke has got every vote. */
+    knockout: number | null;
+    votes: Record<string, number> | null;
+  } | null;
+}
+
+/** The warm-up of "in other people's words" must have so many: the others will need them. */
+export const MIN_WARMUP_WORDS = 5;
+/** Words as people count them: something with a letter or a digit in it. */
+export const countWords = (text: string): number => text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+
+/**
+ * "In other people's words": everybody answers a harmless question (`entry`), the answers are cut into
+ * words and dealt to the others, and a new question is answered with those only (`words`). Then the
+ * battles, as in "the funniest of all". `text` is your question, then your task, then the battle's.
+ */
+export interface WhoRemixCard extends WhoCardBase {
+  type: 'remix';
+  /** While they write the warm-up. */
+  entry: WhoTextEntry | null;
+  /** While they put the answers together. */
+  words: WhoWordEntry | null;
+  battle: WhoBattle | null;
+  mine: number | null;
+}
+
+/** What you have to put an answer together from. A word is its number: the dealt ones come first, then the common ones. */
+export interface WhoWordEntry {
+  /** Each may be taken once. */
+  dealt: string[];
+  /** Everybody has these, and may take them again and again. */
+  common: string[];
+  /** The numbers of the words, in the order of the answer. */
+  picked: number[];
+  /** Sent, and not being changed. */
+  ready: boolean;
+  /** No more words than this. */
+  most: number;
 }
 
 /** Everybody writes something for the gap (`entry`), then the truth is looked for among the lies (`options`), which all look alike. */
@@ -338,7 +377,7 @@ export interface WhoSyncCard extends WhoCardBase {
   outcome: { answers: Record<string, string>; same: string[] } | null;
 }
 
-export type WhoCard = WhoSyncCard | WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
+export type WhoCard = WhoSyncCard | WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoRemixCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
 
 /** What you are writing on a card, for your phone only: it is there again after a reload. */
 export interface WhoTextEntry {
@@ -434,10 +473,10 @@ export type WhoEnterResult = EnterResult<WhoRoomView, WhoCatalogInfo>;
 
 /** What a player may do (the event game:action). `step` is the id of the step it is meant for. */
 export type WhoAction =
-  /** A player's id, the number of an option, or the texts; `joker`: with your joker on it. Can be changed until the step ends. */
-  | { type: 'answer'; step: string; answer: string | number | string[]; joker?: boolean }
+  /** A player's id, the number of an option, the texts, or the numbers of the words; `joker`: with your joker on it. Can be changed until the step ends. */
+  | { type: 'answer'; step: string; answer: string | number | string[] | number[]; joker?: boolean }
   /** What is typed so far: it counts if the time runs out. After an answer: you are changing it. */
-  | { type: 'draft'; step: string; texts: string[] }
+  | { type: 'draft'; step: string; texts: string[] | number[] }
   | { type: 'next'; step: string }
   /** Another question instead of this one: once a trip for each player. */
   | { type: 'swap'; step: string }

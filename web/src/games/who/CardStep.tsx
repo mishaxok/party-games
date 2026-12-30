@@ -4,7 +4,7 @@ import { act, useMoves } from './actions';
 import { useWhoTexts } from './texts';
 
 /** Sends an answer; false: the server hasn't taken it. */
-export type Send = (answer: string[] | string | number) => Promise<boolean>;
+export type Send = (answer: string[] | number[] | string | number) => Promise<boolean>;
 
 interface Props {
   card: WhoCard;
@@ -23,7 +23,7 @@ export function CardStep({ card, step, hint, counted = true, canSwap = false, ch
   const { game } = useWhoTexts();
   const { busy, error, run } = useMoves();
 
-  async function send(answer: string[] | string | number): Promise<boolean> {
+  async function send(answer: string[] | number[] | string | number): Promise<boolean> {
     let taken = false;
     await run(async () => {
       const outcome = await act({ type: 'answer', step: step.id, answer });

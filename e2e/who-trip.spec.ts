@@ -899,3 +899,69 @@ test('"in sync" for two: the lobby, a reload while writing, "the same thing", th
   await host!.page.getByRole('button', { name: 'Ещё один «Синхрон»' }).click();
   await onAll(phones, (page) => expect(page.getByText('Остановка 1 из 3')).toBeVisible());
 });
+
+test('in other people’s words: a warm-up, an answer of dealt words only, a reload, the battles', async ({ browser }) => {
+  const phones = await gather(browser);
+  const [host, guest] = phones;
+  const setting = (name: string) => host!.page.getByRole('radiogroup', { name });
+  await expect(setting('Чужими словами')).toHaveCount(0); // only on a long trip
+  await host!.page.getByRole('radio', { name: 'Длинная' }).click();
+  await expect(setting('Чужими словами').getByRole('radio', { name: 'Есть' })).toBeChecked();
+  // With everything else off every stop ends with this card.
+  for (const other of ['Чей факт?', 'Битвы шуток', 'Правда о герое', 'Правда или бред']) await setting(other).getByRole('radio', { name: 'Нет' }).click();
+  await expect(guest!.page.getByText('Чужими словами: Есть')).toBeVisible();
+  await start(host!.page).click();
+  await next(host!.page).click();
+  await playQuestions(phones);
+
+  const ready = (page: Page) => page.getByRole('button', { name: 'Готово' });
+  await guest!.page.getByLabel('Твой ответ').fill('слишком мало');
+  await expect(guest!.page.getByText('Нужно хотя бы пять слов, пока 2')).toBeVisible();
+  await expect(ready(guest!.page)).toBeDisabled();
+  const own = ['апельсин', 'барабан', 'верблюд', 'гитара'];
+  for (const [i, { page }] of phones.entries()) {
+    await page.getByLabel('Твой ответ').fill(`${own[i]} гуляет вечером около дома`);
+    await ready(page).click();
+  }
+
+  const words = (page: Page) => page.getByRole('list', { name: 'Чужие слова' }).getByRole('button');
+  const answer = (page: Page) => page.getByRole('list', { name: 'Твой ответ' }).getByRole('button');
+  await onAll(phones, (page) => expect(words(page)).toHaveCount(14));
+  for (const [i, { page }] of phones.entries()) expect(await words(page).allInnerTexts()).not.toContain(own[i]);
+
+  const { page } = guest!;
+  const [first, second] = await words(page).allInnerTexts();
+  await words(page).nth(0).click();
+  await expect(words(page).nth(0)).toBeDisabled();
+  await words(page).nth(1).click();
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'не', exact: true }).last().click();
+  await expect(answer(page)).toHaveText([first!, second!, 'не', 'не']);
+  await answer(page).nth(0).click();
+  await page.getByRole('button', { name: 'Правее' }).click();
+  await expect(answer(page)).toHaveText([second!, first!, 'не', 'не']);
+  await answer(page).nth(3).click();
+  await page.getByRole('button', { name: 'Убрать' }).click();
+  await expect(answer(page)).toHaveText([second!, first!, 'не']);
+  await page.waitForTimeout(1200); // the draft leaves once a second
+  await page.reload();
+  await expect(answer(page)).toHaveText([second!, first!, 'не']);
+  await ready(page).click();
+  await page.getByRole('button', { name: 'Изменить' }).click();
+  await expect(answer(page)).toHaveCount(3);
+  await ready(page).click();
+  for (const other of phones.filter((phone) => phone !== guest)) {
+    await words(other.page).nth(2).click();
+    await ready(other.page).click();
+  }
+
+  const jokes: string[] = [];
+  for (let battle = 1; battle <= 2; battle++) {
+    await onAll(phones, (p) => expect(p.getByText(`Битва ${battle} из 2`)).toBeVisible());
+    await voteInBattle(phones);
+    jokes.push(...(await host!.page.locator('.reveal .joke').allInnerTexts()));
+    await next(host!.page).click();
+  }
+  const phrase = `${second} ${first} не`;
+  expect(jokes).toContain(phrase.charAt(0).toUpperCase() + phrase.slice(1));
+  await expect(page.getByText('Остановка позади')).toBeVisible();
+});

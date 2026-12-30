@@ -126,6 +126,10 @@ export type WorldFact = z.infer<typeof factSchema>;
 const promptSchema = z.strictObject({ ...card, text: template(MAX_QUESTION_LENGTH, {}) });
 export type Prompt = z.infer<typeof promptSchema>;
 
+/** Every player is dealt this many words of the others; whoever gets fewer is given spare ones. */
+export const DEALT_WORDS = 14;
+const words = z.array(text(20)).refine(different, 'two of them are the same');
+
 const contentSchema = z
   .strictObject({
     version: z.literal(1),
@@ -136,18 +140,34 @@ const contentSchema = z
     triples: z.array(promptSchema),
     /** Telepathy, for two. */
     sync: z.array(promptSchema),
+    /** "In other people's words". */
+    remix: z.strictObject({
+      /** Harmless questions: the answers are cut into words. */
+      warmups: z.array(promptSchema),
+      /** What is answered with them. */
+      questions: z.array(promptSchema),
+      /** Everybody always has these. */
+      common: words,
+      /** For whoever is short of words. */
+      spare: words.refine((list) => list.length >= 2 * DEALT_WORDS, `needs at least ${2 * DEALT_WORDS}`),
+    }),
     topics: z.record(z.string(), text(MAX_OPTION_LENGTH)),
     facts: z.array(factSchema),
     /** Lines that would be out of place on an evening: those about the trip, about lies when everybody jokes, or about points when there are none. */
     silentOn: z.strictObject({ jokes: z.array(z.string()), lies: z.array(z.string()), aboutUs: z.array(z.string()), sync: z.array(z.string()) }),
     lines: z.record(z.enum(LINE_EVENTS), z.array(template(MAX_QUESTION_LENGTH, { name: [0, 1] })).min(1)),
   })
-  .superRefine(({ stops, triples, sync, topics, facts, lines, silentOn }, ctx) => {
+  .superRefine(({ stops, triples, sync, remix, topics, facts, lines, silentOn }, ctx) => {
     const problem = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
     const lists = { triples: 'triple', sync: 'sync', facts: 'fact' } as const;
     for (const [list, prefix] of Object.entries(lists)) {
       for (const [i, { id }] of { triples, sync, facts }[list as keyof typeof lists].entries()) {
         if (!isNumbered(id, prefix)) problem([list, i], `the id must be ${prefix}.<number>`);
+      }
+    }
+    for (const [list, prefix] of [['warmups', 'warmup'], ['questions', 'remix']] as const) {
+      for (const [i, { id }] of remix[list].entries()) {
+        if (!isNumbered(id, prefix)) problem(['remix', list, i], `the id must be ${prefix}.<number>`);
       }
     }
     for (const [i, { topic }] of facts.entries()) if (!Object.hasOwn(topics, topic)) problem(['facts', i], `no topic "${topic}"`);
@@ -166,6 +186,9 @@ const contentSchema = z
     }
     for (const [list, items] of Object.entries({ triples, sync, facts })) {
       for (const [i, { id }] of items.entries()) once(id, [list, i]);
+    }
+    for (const list of ['warmups', 'questions'] as const) {
+      for (const [i, { id }] of remix[list].entries()) once(id, ['remix', list, i]);
     }
   });
 export type WhoContent = z.infer<typeof contentSchema>;
