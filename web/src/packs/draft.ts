@@ -232,7 +232,9 @@ export function itemHasProblem(item: DraftItem, problems: Problems): boolean {
  * is not refused: it lands in the form, where the mistakes are shown at their fields.
  */
 export function addList(draft: PackDraft, text: string): { draft: PackDraft; added: number; skipped: number } {
-  const parsed = parsePackText(text, { type: draft.type ?? undefined });
+  const guessed = parsePackText(text, { type: draft.type ?? undefined });
+  // The form has no fields for questions yet.
+  const parsed = guessed.type === 'questions' ? parsePackText(text, { type: 'words' }) : guessed;
   const fresh = parsed.items.filter((item) => !hasItem(draft, item.text));
   // Repeats inside the text itself are in `notes` (so are repeated roles, those don't count).
   const repeats = parsed.notes.filter((note) => note.code === 'REPEATED_ITEM').length;

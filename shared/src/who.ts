@@ -107,6 +107,8 @@ export interface WhoSettings {
   remix: boolean;
   /** "Out of context" on a long trip, not with parents: see `specialCards`. */
   context: boolean;
+  /** The host's own packs of questions that are played, of those in the room (`ownPacks`). Their questions come first. */
+  packIds: string[];
   /** "Two truths and a lie" after the last stop of a trip. Without it the last stop counts double. */
   final: boolean;
   length: WhoLength;
@@ -123,6 +125,14 @@ export interface WhoSettings {
 export interface WhoCatalogInfo {
   /** How many stops the theme has on each level. */
   themes: { id: WhoTheme; stops: Record<WhoLevel, number> }[];
+}
+
+/** The most own packs in one room. */
+export const MAX_WHO_PACKS = 10;
+export interface WhoPackInfo {
+  id: string;
+  title: string;
+  questions: number;
 }
 
 /** 18+: how many have agreed. Who has not is nobody's business, so names are never sent. */
@@ -493,6 +503,8 @@ export interface WhoGameView {
   tripNumber: number;
   /** Stops of the chosen level and themes; a trip needs WHO_STOPS of them. */
   stopsAvailable: number;
+  /** The hosts' own packs that are in the room, chosen or not: names and sizes only. */
+  ownPacks: WhoPackInfo[];
   /** Player id -> their animal (an index in WHO_AVATARS); whoever has left the trip too. */
   avatars: Record<string, number>;
   /** What the narrator says now, in Russian like the questions; null: nothing. */

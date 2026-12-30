@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { checkPack, PACK_LIMITS, PACK_TYPES, type Pack, type PackType } from '@party/shared';
+import { checkPack, PACK_LIMITS, SPY_PACK_TYPES, type Pack, type PackType } from '@party/shared';
 import { useT } from '../i18n';
 import { createPack, PackRequestError, updatePack } from './api';
 import {
@@ -150,7 +150,7 @@ export function PackEditor({ pack, onSaved, onClose }: Props) {
       <div className="setting">
         <span>{t.type}</span>
         <div className="segmented" role="radiogroup" aria-label={t.type}>
-          {PACK_TYPES.map((option) => (
+          {SPY_PACK_TYPES.map((option) => (
             <button
               key={option}
               type="button"

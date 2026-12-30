@@ -7,10 +7,16 @@
 //   ## Отдых
 //   Пляж: спасатель, турист
 //
-// In a words pack every line is just a word (no colon). Pure functions, used by the editor
-// (preview while typing) and by import; the server checks the result with the schema again.
+// In a words pack every line is just a word (no colon). In a pack of questions a line is a question:
+//
+//   Кто из нас опоздает на свою свадьбу?      ← everybody names a player
+//   Кот завёл канал. Первый пост: ___         ← a gap: a task for a joke
+//   Что {hero} делает в пробке? | Поёт | Спит ← options: the hero chooses, the others guess
+//
+// Pure functions, used by the editor (preview while typing) and by import; the server checks the
+// result with the schema again.
 import type { PackLang, PackType } from './packLimits.js';
-import { checkPack, textKey, type PackInput, type PackIssueCode, type PackItem } from './packs.js';
+import { checkPack, textKey, tidyQuestion, type PackInput, type PackIssueCode, type PackItem } from './packs.js';
 
 /** What can be wrong with the text itself; the rest comes from the schema. */
 export type PackTextCode = PackIssueCode | 'NO_TITLE' | 'SECOND_TITLE' | 'EMPTY_CATEGORY' | 'REPEATED_ITEM';
@@ -22,7 +28,7 @@ export interface PackTextMessage {
 }
 
 export interface PackTextResult {
-  /** Detected (any roles → locations), or the one asked for. */
+  /** Detected (a gap, options or a question mark → questions, any roles → locations), or the one asked for. */
   type: PackType;
   title: string | null;
   /** What was understood, with its line: for the preview, even when there are errors. */
@@ -40,24 +46,38 @@ export interface ParsePackTextOptions {
   lang?: PackLang;
 }
 
+/** Does it look like a question? A colon alone is no sign of a location: a question may have one. */
+const isQuestion = (line: string) => /\||_{2,}/.test(line) || (line.endsWith('?') && !line.includes(':'));
+
 /** Trims and turns runs of spaces and tabs into one space. */
 function tidy(text: string): string {
   return text.trim().replace(/\s+/g, ' ');
 }
 
 export function parsePackText(text: string, options: ParsePackTextOptions = {}): PackTextResult {
+  const lines = text.split(/\r\n|\r|\n/).map(tidy);
+  const asked = options.type;
+  const withQuestions = asked ? asked === 'questions' : lines.some((line) => !line.startsWith('#') && isQuestion(line));
   const errors: PackTextMessage[] = [];
   const notes: PackTextMessage[] = [];
   let title: string | null = null;
   let titleLine: number | null = null;
   let category: string | undefined;
   /** Every item line as written; the type decides later what to keep. */
-  const parsed: { line: number; text: string; roles: string[] | null; category?: string }[] = [];
+  const parsed: { line: number; text: string; roles: string[] | null; options?: string[]; category?: string }[] = [];
   const seen = new Set<string>(); // textKey
+  const isRepeat = (itemText: string, line: number) => {
+    const key = textKey(itemText);
+    if (seen.has(key)) {
+      notes.push({ line, code: 'REPEATED_ITEM' });
+      return true;
+    }
+    seen.add(key);
+    return false;
+  };
 
-  text.split(/\r\n|\r|\n/).forEach((raw, index) => {
+  lines.forEach((content, index) => {
     const line = index + 1;
-    const content = tidy(raw);
     if (content === '') return;
 
     if (content.startsWith('##')) {
@@ -76,6 +96,14 @@ export function parsePackText(text: string, options: ParsePackTextOptions = {}):
       return;
     }
 
+    if (withQuestions) {
+      const [question = '', ...choices] = tidyQuestion(content).split('|').map(tidy);
+      if (isRepeat(question, line)) return;
+      const given = choices.filter((choice) => choice !== '');
+      parsed.push({ line, text: question, roles: null, ...(choices.length > 0 ? { options: given } : {}), ...(category ? { category } : {}) });
+      return;
+    }
+
     const colon = content.indexOf(':');
     const itemText = colon === -1 ? content : tidy(content.slice(0, colon));
     let roles: string[] | null = null;
@@ -89,18 +117,14 @@ export function parsePackText(text: string, options: ParsePackTextOptions = {}):
       if (roles.length < all.length) notes.push({ line, code: 'REPEATED_ROLES' });
     }
 
-    const key = textKey(itemText);
-    if (seen.has(key)) {
-      notes.push({ line, code: 'REPEATED_ITEM' });
-      return;
-    }
-    seen.add(key);
+    if (isRepeat(itemText, line)) return;
     parsed.push({ line, text: itemText, roles, ...(category ? { category } : {}) });
   });
 
-  const type: PackType = options.type ?? (parsed.some((p) => p.roles !== null) ? 'locations' : 'words');
-  const items = parsed.map(({ line, text: itemText, roles, category: itemCategory }) => {
+  const type: PackType = asked ?? (withQuestions ? 'questions' : parsed.some((p) => p.roles !== null) ? 'locations' : 'words');
+  const items = parsed.map(({ line, text: itemText, roles, options: choices, category: itemCategory }) => {
     const base = { text: itemText, ...(itemCategory ? { category: itemCategory } : {}) };
+    if (type === 'questions') return { ...base, ...(choices ? { options: choices } : {}), line };
     return type === 'locations' ? { ...base, roles: roles ?? [], line } : { ...base, line };
   });
 
@@ -152,8 +176,11 @@ export function packToText(pack: Pick<PackInput, 'type' | 'title' | 'items'>): s
   const lines = [`# ${pack.title}`];
   const uncategorized = groups.get('') ?? [];
   groups.delete('');
-  const itemLine = (item: PackItem) =>
-    pack.type === 'locations' && 'roles' in item ? `${item.text}: ${item.roles.join(', ')}` : item.text;
+  const itemLine = (item: PackItem) => {
+    if (pack.type === 'locations' && 'roles' in item) return `${item.text}: ${item.roles.join(', ')}`;
+    if (pack.type === 'questions' && 'options' in item && item.options) return [item.text, ...item.options].join(' | ');
+    return item.text;
+  };
 
   lines.push(...uncategorized.map(itemLine));
   for (const [name, items] of groups) {

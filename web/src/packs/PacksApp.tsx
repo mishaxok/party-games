@@ -134,7 +134,7 @@ export function PacksApp() {
                 <div>
                   <h2>{pack.title}</h2>
                   <p className="muted small">
-                    {common.settings.modes[pack.type]} · {t.items(pack.type, pack.items.length)}
+                    {t.types[pack.type]} · {t.items(pack.type, pack.items.length)}
                     {pack.shareCode && ` · ${t.code(pack.shareCode)}`}
                   </p>
                 </div>

@@ -24,7 +24,7 @@ import { endHappenings, jokerHappenings, lineFor, tableHappenings, type Happenin
 import {
   aboutUsPlan, allowedStops, anotherCard, buildPlan, cardById, dealAboutUs, dealContext, dealFact, dealFinal, dealHeroTruth, dealQuips,
   dealRemix, dealRound, dealTopics, dealWhose, FINAL_STOP,
-  jokesPlan, liesPlan, nextHero, questionAboutUs, syncCard, syncPlan, type TripCard,
+  jokesPlan, liesPlan, nextHero, questionAboutUs, syncCard, syncPlan, type Questions, type TripCard,
 } from './plan.js';
 import { add, JOKER, JOKERS, LAST_STOP, multiply, ranking, type Points } from './scoring.js';
 import { adultsOf } from './settings.js';
@@ -42,7 +42,7 @@ export const WAITING_LINE_MS = 10_000;
 const CLOCK_SLACK_MS = 500;
 
 type Result = SlotResult<WhoSlot, WhoErrorCode>;
-type Content = Pick<WhoContent, 'stops' | 'lines' | 'triples' | 'facts' | 'topics' | 'silentOn' | 'sync' | 'remix' | 'context'>;
+type Content = Pick<WhoContent, 'lines' | 'triples' | 'facts' | 'topics' | 'silentOn' | 'sync' | 'remix' | 'context'> & Questions;
 
 const refuse = (error: WhoErrorCode): Result => ({ ok: false, error });
 const withTrip = (slot: WhoSlot, trip: Trip): WhoSlot => ({ ...slot, state: { phase: 'playing', trip } });

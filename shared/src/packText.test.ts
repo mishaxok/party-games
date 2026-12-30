@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PackInput } from './packs.js';
+import { questionKind, type PackInput } from './packs.js';
 import { packToText, parsePackText } from './packText.js';
 
 const lines = (...rows: string[]) => rows.join('\n');
@@ -172,5 +172,58 @@ describe('parse → export → parse', () => {
       new Set(first.pack!.items.map((i) => JSON.stringify(i))),
     );
     expect(parsePackText(packToText(second.pack!)).pack).toEqual(second.pack);
+  });
+});
+
+describe('a pack of questions', () => {
+  const questions = [
+    'Кто из нас опоздает на свою свадьбу?',
+    'Кот завёл канал. Первый пост: ____',
+    'Что {герой} делает в пробке? | Поёт | Спит',
+    'Что лучше: чай или кофе? | Чай | Кофе | Вода | Сок',
+    '{hero} пишет в тумане: ___',
+  ];
+
+  it('is recognised by its lines; a colon is a part of a question', () => {
+    const result = parsePackText(lines('# Наши', ...questions));
+    expect(result.errors).toEqual([]);
+    expect(result.pack).toMatchObject({
+      type: 'questions',
+      items: [
+        { text: questions[0] },
+        { text: 'Кот завёл канал. Первый пост: ___' },
+        { text: 'Что {hero} делает в пробке?', options: ['Поёт', 'Спит'] },
+        { text: 'Что лучше: чай или кофе?', options: ['Чай', 'Кофе', 'Вода', 'Сок'] },
+        { text: '{hero} пишет в тумане: ___' },
+      ],
+    });
+    expect(result.pack!.items.map((item) => questionKind(item))).toEqual(['vote', 'quip', 'hero', 'hero', 'quip']);
+  });
+
+  it('comes back from its own text', () => {
+    const { pack } = parsePackText(lines('# Наши', ...questions, '## Дача', 'Кто забудет ключи?'));
+    expect(parsePackText(packToText(pack!)).pack).toEqual(pack);
+  });
+
+  it.each([
+    ['Кто ___ и ___?', 'ONE_GAP'],
+    ['Он ___ | Да | Нет', 'GAP_WITH_OPTIONS'],
+    ['Кто из нас {hero}?', 'HERO_ALONE'],
+    ['{hero} и {герой}? | Да | Нет', 'TOO_MANY_HEROES'],
+    ['Да? | Да', 'OPTIONS_COUNT'],
+    ['Да? | 1 | 2 | 3 | 4 | 5', 'OPTIONS_COUNT'],
+    ['Да? | Да | да', 'REPEATED_OPTIONS'],
+    [`Да? | Да | ${'а'.repeat(46)}`, 'TOO_LONG'],
+    [`${'а'.repeat(120)}?`, 'TOO_LONG'],
+  ])('refuses %s', (line, code) => {
+    const { errors, pack } = parsePackText(lines('# Наши', ...questions, line));
+    expect(pack).toBeNull();
+    expect(errors).toEqual([expect.objectContaining({ line: 7, code })]);
+  });
+
+  it('words and locations are still what they were', () => {
+    expect(parsePackText(lines('# Звери', ...five)).type).toBe('words');
+    expect(parsePackText('Бар: кто здесь?, бармен').type).toBe('locations');
+    expect(parsePackText('Кто здесь?', { type: 'words' }).type).toBe('words');
   });
 });

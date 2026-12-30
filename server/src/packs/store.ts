@@ -1,7 +1,8 @@
 // All packs behind one interface: built-in ones (content/packs, read-only) and players' own
-// (the "packs" table). A game asks for a pack by id and doesn't care where it lives.
+// (the tables "packs" and, for questions, "question_packs"). A game asks for a pack by id and doesn't
+// care where it lives.
 import { randomInt, randomUUID } from 'node:crypto';
-import { checkPack, PACK_CODE_LENGTH, PACK_LIMITS, type Pack, type PackInput, type PackIssue } from '@party/shared';
+import { checkPack, PACK_CODE_LENGTH, PACK_LIMITS, type Pack, type PackInput, type PackIssue, type PackType } from '@party/shared';
 import { generateCode, normalizeCode } from '../codes.js';
 import type { Database } from '../db/database.js';
 import { hashOwnerToken } from '../owner.js';
@@ -71,44 +72,60 @@ export function createPackStore(
 ): PackStore {
   const builtInById = new Map(builtIns.map((pack) => [pack.id, pack]));
 
-  const selectOne = db.prepare(`SELECT ${COLUMNS} FROM packs WHERE id = ?`);
-  const selectOwned = db.prepare(
-    `SELECT ${COLUMNS} FROM packs WHERE owner_token_hash = ? ORDER BY created_at, id`,
-  );
-  const countOwned = db.prepare('SELECT count(*) AS n FROM packs WHERE owner_token_hash = ?');
-  const insert = db.prepare(
-    `INSERT INTO packs (id, owner_token_hash, type, title, lang, items, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  );
-  const change = db.prepare(
-    `UPDATE packs SET type = ?, title = ?, lang = ?, items = ?, updated_at = ?
-     WHERE id = ? AND owner_token_hash = ?`,
-  );
-  const remove = db.prepare('DELETE FROM packs WHERE id = ? AND owner_token_hash = ?');
+  /** The statements of one table; both have the same columns. */
+  const tableOf = (TABLE: 'packs' | 'question_packs') => ({
+    selectOne: db.prepare(`SELECT ${COLUMNS} FROM ${TABLE} WHERE id = ?`),
+    selectOwned: db.prepare(`SELECT ${COLUMNS} FROM ${TABLE} WHERE owner_token_hash = ?`),
+    countOwned: db.prepare(`SELECT count(*) AS n FROM ${TABLE} WHERE owner_token_hash = ?`),
+    insert: db.prepare(
+      `INSERT INTO ${TABLE} (id, owner_token_hash, type, title, lang, items, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ),
+    change: db.prepare(
+      `UPDATE ${TABLE} SET type = ?, title = ?, lang = ?, items = ?, updated_at = ?
+       WHERE id = ? AND owner_token_hash = ?`,
+    ),
+    remove: db.prepare(`DELETE FROM ${TABLE} WHERE id = ? AND owner_token_hash = ?`),
+    selectShared: db.prepare(`SELECT ${COLUMNS} FROM ${TABLE} WHERE share_code = ?`),
+    setShareCode: db.prepare(`UPDATE ${TABLE} SET share_code = ? WHERE id = ? AND owner_token_hash = ?`),
+  });
+  const spyPacks = tableOf('packs');
+  const questionPacks = tableOf('question_packs');
+  const tables = [spyPacks, questionPacks];
+  const tableFor = (type: PackType) => (type === 'questions' ? questionPacks : spyPacks);
 
-  const selectShared = db.prepare(`SELECT ${COLUMNS} FROM packs WHERE share_code = ?`);
-  const setShareCode = db.prepare('UPDATE packs SET share_code = ? WHERE id = ? AND owner_token_hash = ?');
+  /** A pack is in one of the tables: the first answer there is. */
+  function firstOf(select: (table: (typeof tables)[number]) => unknown): Pack | undefined {
+    for (const table of tables) {
+      const row = select(table) as PackRow | undefined;
+      if (row) return toPack(row);
+    }
+    return undefined;
+  }
 
+  /** Oldest first, whatever table they are in. */
   const listOwnedByHash = (ownerTokenHash: string) =>
-    (selectOwned.all(ownerTokenHash) as unknown as PackRow[]).map(toPack);
+    tables
+      .flatMap((table) => table.selectOwned.all(ownerTokenHash) as unknown as PackRow[])
+      .sort((a, b) => (a.created_at + a.id < b.created_at + b.id ? -1 : 1))
+      .map(toPack);
 
   const values = (pack: PackInput) => [pack.type, pack.title, pack.lang, JSON.stringify(pack.items)] as const;
 
   function findShared(code: string): Pack | undefined {
-    const row = selectShared.get(normalizeCode(code)) as PackRow | undefined;
-    return row && toPack(row);
+    return firstOf((table) => table.selectShared.get(normalizeCode(code)));
   }
 
   function create(ownerToken: string, input: unknown): PackChangeResult {
     const checked = checkPack(input);
     if (!checked.ok) return { ok: false, error: 'INVALID', issues: checked.issues };
     const owner = hashOwnerToken(ownerToken);
-    const { n } = countOwned.get(owner) as { n: number };
+    const n = tables.reduce((sum, table) => sum + (table.countOwned.get(owner) as { n: number }).n, 0);
     if (n >= PACK_LIMITS.packsPerOwner) return { ok: false, error: 'TOO_MANY_PACKS' };
 
     const id = randomUUID();
     const time = now();
-    insert.run(id, owner, ...values(checked.pack), time, time);
+    tableFor(checked.pack.type).insert.run(id, owner, ...values(checked.pack), time, time);
     return { ok: true, pack: { ...checked.pack, id, builtIn: false, createdAt: time, updatedAt: time } };
   }
 
@@ -118,8 +135,7 @@ export function createPackStore(
     get(id) {
       const builtIn = builtInById.get(id);
       if (builtIn) return builtIn;
-      const row = selectOne.get(id) as PackRow | undefined;
-      return row && toPack(row);
+      return firstOf((table) => table.selectOne.get(id));
     },
 
     listOwned: (ownerToken) => listOwnedByHash(hashOwnerToken(ownerToken)),
@@ -130,13 +146,16 @@ export function createPackStore(
     update(ownerToken, id, input) {
       const checked = checkPack(input);
       if (!checked.ok) return { ok: false, error: 'INVALID', issues: checked.issues };
-      const { changes } = change.run(...values(checked.pack), now(), id, hashOwnerToken(ownerToken));
-      if (changes === 0) return { ok: false, error: 'NOT_FOUND' };
-      return { ok: true, pack: toPack(selectOne.get(id) as unknown as PackRow) };
+      const table = tableFor(checked.pack.type);
+      const { changes } = table.change.run(...values(checked.pack), now(), id, hashOwnerToken(ownerToken));
+      if (changes > 0) return { ok: true, pack: toPack(table.selectOne.get(id) as unknown as PackRow) };
+      // Locations may become words, but questions are for another game and live elsewhere.
+      const isOwned = listOwnedByHash(hashOwnerToken(ownerToken)).some((pack) => pack.id === id);
+      return isOwned ? { ok: false, error: 'INVALID', issues: [{ path: 'type', code: 'WRONG_SHAPE' }] } : { ok: false, error: 'NOT_FOUND' };
     },
 
     remove(ownerToken, id) {
-      return remove.run(id, hashOwnerToken(ownerToken)).changes > 0;
+      return tables.some((table) => table.remove.run(id, hashOwnerToken(ownerToken)).changes > 0);
     },
 
     share(ownerToken, id) {
@@ -146,12 +165,12 @@ export function createPackStore(
       // A code opens the pack to whoever knows it, so it must not be predictable (Math.random is).
       const random = () => randomInt(2 ** 32) / 2 ** 32;
       const code = generateCode(PACK_CODE_LENGTH, (c) => findShared(c) !== undefined, random);
-      setShareCode.run(code, id, hashOwnerToken(ownerToken));
+      tableFor(pack.type).setShareCode.run(code, id, hashOwnerToken(ownerToken));
       return code;
     },
 
     unshare(ownerToken, id) {
-      return setShareCode.run(null, id, hashOwnerToken(ownerToken)).changes > 0;
+      return tables.some((table) => table.setShareCode.run(null, id, hashOwnerToken(ownerToken)).changes > 0);
     },
 
     findShared,

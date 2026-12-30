@@ -11,13 +11,15 @@ import { adultsOf } from './settings.js';
 import { tripOf, type CurrentCard, type Finished, type Trip, type WhoSlot } from './state.js';
 import { isFinal, jokersLeft, nextForAllAt, swapUntil, tableOf, timesOf, WAIT_PLAYERS_MS } from './trip.js';
 
-export type WhoLobbyView = Pick<WhoGameView, 'settings' | 'tripNumber' | 'stopsAvailable' | 'adults' | 'avatars' | 'line'>;
+export type WhoLobbyView = Pick<WhoGameView, 'settings' | 'tripNumber' | 'stopsAvailable' | 'adults' | 'avatars' | 'line' | 'ownPacks'>;
 export type WhoPlayView = Pick<WhoGameView, 'trip' | 'results'>;
 
 export function whoLobbyView(slot: WhoSlot, { playerId }: Viewer, ctx: GameContext, content: WhoContent): WhoLobbyView {
   const adults = adultsOf(slot, ctx.players);
   return {
-    settings: { ...slot.settings, themes: [...slot.settings.themes] },
+    settings: { ...slot.settings, themes: [...slot.settings.themes], packIds: [...slot.settings.packIds] },
+    // The questions are a surprise for everybody but their author.
+    ownPacks: slot.memory.packs.map(({ id, title, cards }) => ({ id, title, questions: cards.length })),
     tripNumber: slot.memory.tripNumber,
     stopsAvailable: allowedStops(content, slot.settings).length,
     avatars: { ...slot.memory.avatars },

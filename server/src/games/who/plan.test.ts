@@ -118,7 +118,9 @@ describe('buildPlan', () => {
     const inOrder: string[] = [];
     for (let trip = 0; trip < 4; trip++) {
       expect(table.start()).toBe('ok');
-      inOrder.push(...table.trip.plan.flatMap((stop) => stop.cards.map((card) => card.id)));
+      // These two have no question yet: their id is the stop's.
+      const cards = table.trip.plan.flatMap((stop) => stop.cards).filter(({ type }) => type !== 'remix' && type !== 'context');
+      inOrder.push(...cards.map(({ id }) => id));
       table.finish();
     }
     // 13 stops, 6 a trip: two trips go to different places, and four repeat no question.

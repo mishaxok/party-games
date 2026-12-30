@@ -118,10 +118,16 @@ export function updateSettings(slot: SpySlot, patch: unknown, catalog: SpyCatalo
 /** A copy of one of the host's own packs, ready for the room. */
 export type CustomSet = { type: 'locations'; set: LocationSet } | { type: 'words'; set: WordSet };
 
-export function toCustomSet(pack: Pack): CustomSet {
-  return pack.type === 'locations'
-    ? { type: 'locations', set: toLocationSet(pack) }
-    : { type: 'words', set: toWordSet(pack) };
+/** null: a pack of another game. */
+export function toCustomSet(pack: Pack): CustomSet | null {
+  switch (pack.type) {
+    case 'locations':
+      return { type: 'locations', set: toLocationSet(pack) };
+    case 'words':
+      return { type: 'words', set: toWordSet(pack) };
+    case 'questions':
+      return null;
+  }
 }
 
 /** A fresh copy keeps its place; a new set goes last. */

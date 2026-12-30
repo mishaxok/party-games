@@ -5,8 +5,9 @@ import type { GameDefinition } from '../../core/game.js';
 import type { Metrics } from '../../metrics.js';
 import { giveAvatar } from './avatars.js';
 import type { WhoContent } from './content.js';
+import { addOwnPack, restoreSlot, withOwnCards } from './ownPacks.js';
 import { parseWhoMove, type WhoMove } from './moves.js';
-import { catalogOf, changeSettings, confirmAdult, defaultSettings, restoreSettings } from './settings.js';
+import { catalogOf, changeSettings, confirmAdult, defaultSettings } from './settings.js';
 import { newWhoSlot, tripOf, type WhoSlot } from './state.js';
 import { answer, backToLobby, canStart, deadlineOf, draft, lookAgain, next, playerLeft, sayIsSame, startTrip, swapCard } from './trip.js';
 import { whoLobbyView, whoView, type WhoLobbyView, type WhoPlayView } from './view.js';
@@ -18,28 +19,30 @@ export function whoGame(content: WhoContent, { metrics }: { metrics: Pick<Metric
   return {
     info: WHO,
     newSlot: () => newWhoSlot(defaultSettings()),
-    restoreSlot: (saved) => newWhoSlot(restoreSettings(saved)),
+    restoreSlot,
+    addPack: addOwnPack,
     changeSettings,
     catalog: () => catalog,
-    canStart: (slot, ctx) => canStart(slot, ctx, content),
-    start: (slot, ctx) => startTrip(slot, ctx, content),
+    canStart: (slot, ctx) => canStart(slot, ctx, withOwnCards(content, slot)),
+    start: (slot, ctx) => startTrip(slot, ctx, withOwnCards(content, slot)),
     playerJoined: giveAvatar,
     parseMove: parseWhoMove,
     reduce(slot, action, ctx) {
-      if (action.type === 'playerLeft') return { ok: true, slot: playerLeft(slot, ctx, action.playerId, content) };
-      if (action.type !== 'player') return { ok: true, slot: lookAgain(slot, ctx, content) };
+      const played = withOwnCards(content, slot);
+      if (action.type === 'playerLeft') return { ok: true, slot: playerLeft(slot, ctx, action.playerId, played) };
+      if (action.type !== 'player') return { ok: true, slot: lookAgain(slot, ctx, played) };
       const { playerId, move } = action;
       switch (move.type) {
         case 'answer':
-          return answer(slot, ctx, playerId, move.step, move.answer, move.joker, content);
+          return answer(slot, ctx, playerId, move.step, move.answer, move.joker, played);
         case 'draft':
-          return draft(slot, ctx, playerId, move.step, move.texts, content);
+          return draft(slot, ctx, playerId, move.step, move.texts, played);
         case 'next':
-          return next(slot, ctx, playerId, move.step, content);
+          return next(slot, ctx, playerId, move.step, played);
         case 'swap':
-          return swapCard(slot, ctx, playerId, move.step, content);
+          return swapCard(slot, ctx, playerId, move.step, played);
         case 'same':
-          return sayIsSame(slot, ctx, playerId, move.step, content);
+          return sayIsSame(slot, ctx, playerId, move.step, played);
         case 'confirmAdult':
           return confirmAdult(slot, playerId);
         case 'toLobby':

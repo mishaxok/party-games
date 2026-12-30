@@ -194,3 +194,62 @@ describe('sharing a pack by a code', () => {
     expect(packs.copyShared('token-b', code)).toEqual({ ok: false, error: 'TOO_MANY_PACKS' });
   });
 });
+
+describe('packs of questions', () => {
+  const questions = (title = 'Наши вопросы') => ({
+    type: 'questions',
+    title,
+    items: [
+      ...['Кто опоздает?', 'Кто уснёт?', 'Кто споёт?'].map((text) => ({ text })),
+      { text: 'Кот пишет: ___' },
+      { text: 'Что {hero} ест?', options: ['Суп', 'Торт'] },
+    ],
+  });
+  const made = (packs: ReturnType<typeof store>['packs'], input: unknown) => {
+    const created = packs.create('token-a', input);
+    if (!created.ok) throw new Error(created.error);
+    return created.pack;
+  };
+
+  it('live in a table of their own, next to the others in the list', () => {
+    const { db, packs } = store();
+    const all = [made(packs, words()), made(packs, questions()), made(packs, locations)];
+    expect(packs.listOwned('token-a')).toEqual(all);
+    expect(packs.get(all[1]!.id)).toEqual(all[1]);
+    expect(db.prepare('SELECT count(*) AS n FROM packs').get()).toEqual({ n: 2 });
+    expect(db.prepare('SELECT count(*) AS n FROM question_packs').get()).toEqual({ n: 1 });
+  });
+
+  it('are changed, shared, copied and deleted as the others, by the owner only', () => {
+    const { packs } = store();
+    const { id } = made(packs, questions());
+    expect(packs.update('token-b', id, questions('Чужие'))).toEqual({ ok: false, error: 'NOT_FOUND' });
+    expect(packs.update('token-a', id, questions('Новые'))).toMatchObject({ ok: true, pack: { id, title: 'Новые' } });
+    const code = packs.share('token-a', id)!;
+    expect(packs.findShared(code)).toMatchObject({ id });
+    expect(packs.copyShared('token-b', code)).toMatchObject({ ok: true, pack: { type: 'questions', title: 'Новые' } });
+    expect(packs.unshare('token-b', id)).toBe(false);
+    expect(packs.unshare('token-a', id)).toBe(true);
+    expect(packs.findShared(code)).toBeUndefined();
+    expect(packs.remove('token-b', id)).toBe(false);
+    expect(packs.remove('token-a', id)).toBe(true);
+    expect(packs.get(id)).toBeUndefined();
+  });
+
+  it('do not turn into words, nor words into questions', () => {
+    const { packs } = store();
+    const [ours, theirs] = [made(packs, questions()), made(packs, words())];
+    for (const [id, input] of [[ours.id, words()], [theirs.id, questions()]] as const) {
+      expect(packs.update('token-a', id, input)).toMatchObject({ ok: false, error: 'INVALID', issues: [{ path: 'type' }] });
+      expect(packs.update('token-b', id, input)).toEqual({ ok: false, error: 'NOT_FOUND' });
+    }
+    expect(packs.listOwned('token-a')).toEqual([ours, theirs]);
+  });
+
+  it('count towards the same limit', () => {
+    const { packs } = store();
+    for (let i = 0; i < PACK_LIMITS.packsPerOwner; i++) made(packs, i % 2 ? words() : questions());
+    expect(packs.create('token-a', questions())).toEqual({ ok: false, error: 'TOO_MANY_PACKS' });
+    expect(packs.create('token-a', words())).toEqual({ ok: false, error: 'TOO_MANY_PACKS' });
+  });
+});

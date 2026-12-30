@@ -32,6 +32,15 @@ export const PACK_ISSUE_CODES = [
   'TOO_MANY_ROLES',
   'REPEATED_ROLES',
   'WORD_WITH_ROLES',
+  /** A question: more than one gap, or a gap and options at once. */
+  'ONE_GAP',
+  'GAP_WITH_OPTIONS',
+  /** A question for everybody has no hero to name. */
+  'HERO_ALONE',
+  'TOO_MANY_HEROES',
+  'OPTIONS_COUNT',
+  'REPEATED_OPTIONS',
+  'NO_BAR',
   'TOO_FEW_ITEMS',
   'TOO_MANY_ITEMS',
   'REPEATED_ITEMS',
@@ -85,6 +94,46 @@ const wordItem = z.strictObject(
   },
 );
 
+/** Where a joke is written, and where the name of the hero stands. */
+export const GAP = '___';
+export const HERO = '{hero}';
+
+/** People write a gap of any length and the hero in their own language. */
+export function tidyQuestion(text: string): string {
+  return text.replace(/_{2,}/g, GAP).replace(/\{\s*(?:hero|герой|герою|героя)\s*\}/giu, HERO);
+}
+
+const countOf = (text: string, part: string) => text.split(part).length - 1;
+const tidied = (max: number) =>
+  z
+    .string(code('WRONG_SHAPE'))
+    .transform(tidyQuestion)
+    .pipe(line(max).refine((t) => !t.includes('|'), code('NO_BAR')));
+
+/** The kind of a question is seen from its text: options, a gap, or neither ("who of us…"). */
+const questionItem = z
+  .strictObject(
+    {
+      text: tidied(PACK_LIMITS.questionMax).refine((t) => !t.startsWith('#'), code('NO_HASH')),
+      options: z
+        .array(tidied(PACK_LIMITS.optionMax), code('OPTIONS_COUNT'))
+        .min(PACK_LIMITS.optionsMin, code('OPTIONS_COUNT'))
+        .max(PACK_LIMITS.optionsMax, code('OPTIONS_COUNT'))
+        .refine((options) => unique(options), code('REPEATED_OPTIONS'))
+        .optional(),
+      category: category.optional(),
+    },
+    code('WRONG_SHAPE'),
+  )
+  .superRefine(({ text, options }, ctx) => {
+    const problem = (message: PackIssueCode) => ctx.addIssue({ code: 'custom', path: ['text'], message });
+    const [gaps, heroes] = [countOf(text, GAP), countOf(text, HERO)];
+    if (gaps > 1) problem('ONE_GAP');
+    else if (gaps > 0 && options) problem('GAP_WITH_OPTIONS');
+    else if (heroes > 1) problem('TOO_MANY_HEROES');
+    else if (heroes > 0 && gaps === 0 && !options) problem('HERO_ALONE');
+  });
+
 const items = <T extends z.ZodType<{ text: string }>>(item: T) =>
   z
     .array(item, code('WRONG_SHAPE'))
@@ -97,13 +146,14 @@ const lang = z.enum(PACK_LANGS, code('WRONG_SHAPE')).default('ru');
 
 /**
  * What a client sends to create or change a pack. The type decides the items:
- * a location has 1–10 roles, a word has none.
+ * a location has 1–10 roles, a word has none, a question may have options.
  */
 export const packInputSchema = z.discriminatedUnion(
   'type',
   [
     z.strictObject({ type: z.literal('locations'), title, lang, items: items(locationItem) }, code('WRONG_SHAPE')),
     z.strictObject({ type: z.literal('words'), title, lang, items: items(wordItem) }, code('WRONG_SHAPE')),
+    z.strictObject({ type: z.literal('questions'), title, lang, items: items(questionItem) }, code('WRONG_SHAPE')),
   ],
   code('WRONG_SHAPE'),
 );
@@ -114,7 +164,15 @@ export type PackInputDraft = z.input<typeof packInputSchema>;
 export type PackInput = z.output<typeof packInputSchema>;
 export type LocationItem = z.output<typeof locationItem>;
 export type WordItem = z.output<typeof wordItem>;
-export type PackItem = LocationItem | WordItem;
+export type QuestionItem = z.output<typeof questionItem>;
+export type PackItem = LocationItem | WordItem | QuestionItem;
+
+/** What a question is played as in "Кто из нас?". */
+export type QuestionKind = 'vote' | 'hero' | 'quip';
+export function questionKind({ text, options }: { text: string; options?: readonly string[] }): QuestionKind {
+  if (options) return 'hero';
+  return text.includes(GAP) ? 'quip' : 'vote';
+}
 
 /**
  * A pack as the games and its owner see it: built-in (content/packs, read-only) or a player's own

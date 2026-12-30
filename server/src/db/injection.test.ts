@@ -10,7 +10,7 @@ import { openDatabase } from './database.js';
 const NASTY = ["'; DROP TABLE packs; --", "' OR '1'='1", '" OR ""="', "x') UNION SELECT 1 --", '%_\\'];
 
 describe('SQL injection', () => {
-  // The two exceptions are our own constants: the list of columns and a migration's number.
+  // The three exceptions are our own constants: the list of columns, which of the two tables of packs, and a migration's number.
   it('queries are fixed texts: values go in only through "?"', () => {
     const src = fileURLToPath(new URL('..', import.meta.url));
     const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !f.includes('.test.'));
@@ -21,7 +21,7 @@ describe('SQL injection', () => {
         if (!/['"`]/.test(argument!)) continue; // a regular expression's exec(text), or a migration's text
         queries++;
         const inserted = [...argument!.matchAll(/\$\{([^}]*)\}/g)].map((m) => m[1]);
-        expect(inserted.filter((name) => name !== 'COLUMNS' && name !== 'm.version'), file).toEqual([]);
+        expect(inserted.filter((name) => name !== 'COLUMNS' && name !== 'TABLE' && name !== 'm.version'), file).toEqual([]);
         expect(argument, file).not.toMatch(/['"`]\s*\+|\+\s*['"`]/);
       }
     }
@@ -40,6 +40,8 @@ describe('SQL injection', () => {
     });
     if (!mine.ok) throw new Error(mine.error);
     expect(mine.pack.items.map((item) => item.text)).toEqual(NASTY);
+    const questions = packs.create('asker', { type: 'questions', title: NASTY[0], items: NASTY.map((text) => ({ text })) });
+    expect(questions).toMatchObject({ ok: true, pack: { items: NASTY.map((text) => ({ text })) } });
     expect(companies.create('owner', 'ABCD', NASTY[0]!).ok).toBe(true);
 
     for (const text of NASTY) {
@@ -48,10 +50,12 @@ describe('SQL injection', () => {
       expect(packs.findShared(text)).toBeUndefined();
       expect(packs.remove(text, mine.pack.id)).toBe(false);
       expect(packs.remove('owner', text)).toBe(false);
+      expect(packs.unshare('asker', text)).toBe(false);
       expect(companies.get(text)).toBeUndefined();
       expect(createStatsQueries(db).companyStats(text).rounds).toBe(0);
     }
     expect(packs.listOwned('owner')).toHaveLength(1);
+    expect(packs.listOwned('asker')).toHaveLength(1);
     expect(companies.get('ABCD')?.name).toBe(NASTY[0]);
   });
 });
