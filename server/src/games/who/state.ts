@@ -2,6 +2,7 @@
 import type { WhoMatches, WhoProgram, WhoSettings, WhoStepKind, WhoTableRow, WhoTitle } from '@party/shared';
 import type { GameSlot } from '../../core/rooms.js';
 import type { Points } from './scoring.js';
+import type { OwnPack } from './ownPacks.js';
 import type { TripCard, TripCardType } from './plan.js';
 import type { Answering, Places, Tallies } from './tally.js';
 
@@ -104,6 +105,8 @@ export interface WhoMemory {
   /** Ids of what has been shown here, the most recent last: cards and stops. */
   seenCards: string[];
   seenStops: string[];
+  /** Copies of the hosts' own packs: a change of the pack doesn't touch the room. */
+  packs: readonly OwnPack[];
   /** 18+: who has agreed (player ids). Never sent, only how many. */
   adults: string[];
   /** Player id -> an index in WHO_AVATARS. */
@@ -113,8 +116,8 @@ export interface WhoMemory {
 export type WhoState = { phase: 'playing'; trip: Trip } | { phase: 'results'; finished: Finished };
 export type WhoSlot = GameSlot<WhoSettings, WhoMemory, WhoState>;
 
-export function newWhoSlot(settings: WhoSettings): WhoSlot {
-  return { settings, memory: { tripNumber: 0, seenCards: [], seenStops: [], adults: [], avatars: {} }, state: null };
+export function newWhoSlot(settings: WhoSettings, packs: readonly OwnPack[] = []): WhoSlot {
+  return { settings, memory: { tripNumber: 0, seenCards: [], seenStops: [], packs, adults: [], avatars: {} }, state: null };
 }
 
 /** The trip being played, or null. */

@@ -180,4 +180,26 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT;
     `,
   },
+  {
+    version: 8,
+    name: 'packs of questions',
+    // Packs for "Кто из нас?". Not in "packs": its CHECK allows only the packs of "Spy", and an older
+    // image, which reads whatever is there, must not meet packs it doesn't know after a rollback.
+    // The same columns, so that the same code reads and writes both (packs/store.ts).
+    sql: `
+      CREATE TABLE question_packs (
+        id               TEXT PRIMARY KEY,
+        owner_token_hash TEXT NOT NULL,
+        type             TEXT NOT NULL CHECK (type = 'questions'),
+        title            TEXT NOT NULL,
+        lang             TEXT NOT NULL,
+        items            TEXT NOT NULL CHECK (json_valid(items)),
+        created_at       TEXT NOT NULL,
+        updated_at       TEXT NOT NULL,
+        share_code       TEXT
+      ) STRICT;
+      CREATE INDEX question_packs_by_owner ON question_packs (owner_token_hash, created_at);
+      CREATE UNIQUE INDEX question_packs_by_share_code ON question_packs (share_code) WHERE share_code IS NOT NULL;
+    `,
+  },
 ];

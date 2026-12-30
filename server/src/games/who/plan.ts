@@ -24,6 +24,9 @@ export type PlannedCard = Extract<StopCard, { type: TripCardType }>;
 /** As it is played: the jokes come several at once, each with its authors; the facts belong to no stop. */
 export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' | 'whose' }> | QuipCard | HeroTruthCard | FactCard | FinalCard | AboutUsCard | WhoseCard | SyncCard | RemixCard | ContextCard;
 
+/** Where the questions of the stops come from; `own`: those of the hosts' packs, which come first. */
+export type Questions = Pick<WhoContent, 'stops'> & { own?: readonly PlannedCard[] };
+
 /** Before the special card. HEROES_PER_STOP in shared counts the heroes of this list. */
 const CARDS_OF_A_STOP: readonly TripCardType[] = ['vote', 'vote', 'hero', 'hero'];
 /** …and if the stop has none. */
@@ -46,7 +49,9 @@ export function allowedStops({ stops }: Pick<WhoContent, 'stops'>, { level, them
   return stops.filter((stop) => stop.level <= level && themes.includes(stop.theme));
 }
 
-export function cardById({ stops }: Pick<WhoContent, 'stops'>, id: string): PlannedCard {
+export function cardById({ stops, own = [] }: Questions, id: string): PlannedCard {
+  const ownCard = own.find((card) => card.id === id);
+  if (ownCard) return ownCard;
   for (const stop of stops) {
     const card = stop.cards.find((c) => c.id === id);
     if (card && isTripCard(card)) return card;
@@ -60,7 +65,7 @@ function cardsOf(stops: readonly Stop[], type: TripCardType, level: WhoLevel, ex
   return stops.flatMap((stop) => stop.cards.filter(isTripCard)).filter((c) => c.type === type && c.level <= level && !except.has(c.id));
 }
 
-const anyOf = <T>(items: readonly T[], random: Random): T | undefined => items[Math.floor(random() * items.length)];
+const anyOf = <T>(items: readonly T[], random: Random): T | undefined => (items.length > 0 ? items[Math.floor(random() * items.length)] : undefined);
 
 /** The level is not only a limit: 18+ made of questions for parents would be no 18+. */
 function levelsInOrder(level: WhoLevel, random: Random): WhoLevel[] {
@@ -85,6 +90,24 @@ function pickOldest<Card extends Pickable>(cards: readonly Card[], seen: readonl
   return cards.toSorted((a, b) => seen.indexOf(a.id) - seen.indexOf(b.id))[0];
 }
 
+interface Known {
+  except: ReadonlySet<string>;
+  seen: readonly string[];
+}
+
+/** An own question the room has not seen, then a new one of the game's, then the oldest of them all. Own ones have no level and no theme. */
+function pickQuestion(
+  { own = [] }: Questions,
+  cards: readonly PlannedCard[],
+  type: TripCardType,
+  { except, seen }: Known,
+  level: WhoLevel,
+  random: Random,
+): PlannedCard | undefined {
+  const mine = own.filter((card) => card.type === type && !except.has(card.id));
+  return anyOf(mine.filter((card) => !seen.includes(card.id)), random) ?? pickFresh(cards, seen, level, random) ?? pickOldest([...mine, ...cards], seen);
+}
+
 /** Random stops, those the room has not been to first, then the ones it was at the longest time ago. */
 function chooseStops(stops: readonly Stop[], settings: WhoSettings, seen: readonly string[], random: Random): Stop[] {
   const { level } = settings;
@@ -102,26 +125,27 @@ function chooseStops(stops: readonly Stop[], settings: WhoSettings, seen: readon
  * room has seen comes only when there is nothing new left. Only for settings with enough stops.
  */
 export function buildPlan(
-  content: Pick<WhoContent, 'stops' | 'facts'>,
+  content: Questions & Pick<WhoContent, 'facts'>,
   settings: WhoSettings,
   seen: Pick<WhoMemory, 'seenCards' | 'seenStops'>,
   random: Random,
   players: number,
 ): PlannedStop[] {
   const facts = content.facts.filter(({ level }) => level <= settings.level);
-  const factsOfTrip = new Set<string>();
+  const used = new Set<string>();
   const special = chosenSpecialCards(settings, players);
   return chooseStops(allowedStops(content, settings), settings, seen.seenStops, random).map((stop, i) => {
-    const used = new Set<string>();
     const last = special[i];
     const types: readonly TripCardType[] = last ? [...CARDS_OF_A_STOP, last] : CARDS_OF_A_PLAIN_STOP;
     const cards: PlannedStop['cards'] = types.map((type) => {
       // Its questions are chosen when it begins (`dealRemix`, `dealContext`): only then it is known for how many.
       if (type === 'remix' || type === 'context') return { type, id: `${stop.id}.${type}` };
-      const cards: readonly Pickable[] = type === 'truthWorld' ? facts.filter(({ id }) => !factsOfTrip.has(id)) : cardsOf([stop], type, settings.level, used);
-      const card = pickFresh(cards, seen.seenCards, settings.level, random) ?? pickOldest(cards, seen.seenCards);
+      const left = facts.filter(({ id }) => !used.has(id));
+      const card = type === 'truthWorld'
+        ? (pickFresh(left, seen.seenCards, settings.level, random) ?? pickOldest(left, seen.seenCards))
+        : pickQuestion(content, cardsOf([stop], type, settings.level, used), type, { except: used, seen: seen.seenCards }, settings.level, random);
       if (!card) throw new Error(`Stop "${stop.id}" has too few "${type}" cards`);
-      (type === 'truthWorld' ? factsOfTrip : used).add(card.id);
+      used.add(card.id);
       return { type, id: card.id };
     });
     return { id: stop.id, cards };
@@ -129,12 +153,10 @@ export function buildPlan(
 }
 
 /** A trip for two: the same questions, no special cards, and topics for telepathy, which belong to no stop. */
-export function syncPlan(content: Pick<WhoContent, 'stops' | 'sync'>, settings: WhoSettings, seen: Pick<WhoMemory, 'seenCards' | 'seenStops'>, random: Random): PlannedStop[] {
+export function syncPlan(content: Questions & Pick<WhoContent, 'sync'>, settings: WhoSettings, seen: Pick<WhoMemory, 'seenCards' | 'seenStops'>, random: Random): PlannedStop[] {
   const used = new Set<string>();
   const topics = content.sync.filter(({ level }) => level <= settings.level);
-  const pick = (type: TripCardType, cards: readonly Pickable[]) => {
-    const left = cards.filter(({ id }) => !used.has(id));
-    const card = pickFresh(left, seen.seenCards, settings.level, random) ?? pickOldest(left, seen.seenCards);
+  const take = (type: TripCardType, card: Pickable | undefined) => {
     if (!card) throw new Error(`Too few "${type}" cards`);
     used.add(card.id);
     return { type, id: card.id };
@@ -142,8 +164,13 @@ export function syncPlan(content: Pick<WhoContent, 'stops' | 'sync'>, settings: 
   return chooseStops(allowedStops(content, settings), settings, seen.seenStops, random).map((stop) => ({
     id: stop.id,
     cards: [
-      ...CARDS_OF_A_PLAIN_STOP.map((type) => pick(type, cardsOf([stop], type, settings.level, used))),
-      ...Array.from({ length: TOPICS_OF_A_SYNC_STOP }, () => pick('sync', topics)),
+      ...CARDS_OF_A_PLAIN_STOP.map((type) =>
+        take(type, pickQuestion(content, cardsOf([stop], type, settings.level, used), type, { except: used, seen: seen.seenCards }, settings.level, random)),
+      ),
+      ...Array.from({ length: TOPICS_OF_A_SYNC_STOP }, () => {
+        const left = topics.filter(({ id }) => !used.has(id));
+        return take('sync', pickFresh(left, seen.seenCards, settings.level, random) ?? pickOldest(left, seen.seenCards));
+      }),
     ],
   }));
 }
@@ -161,9 +188,9 @@ export const dealFinal = (length: WhoLength, order: readonly string[], random: R
   type: 'twoTruths', id: 'final', length, order, places: Object.fromEntries(order.map((id) => [id, shuffle([0, 1, 2], random)])),
 });
 
-/** Another card of the same type: of this stop if it has a new one, else new from another stop, else an old one. */
+/** Another card of the same type: an own one, else of this stop if it has a new one, else new from another stop, else an old one. */
 export function anotherCard(
-  content: Pick<WhoContent, 'stops'>,
+  content: Questions,
   settings: WhoSettings,
   { stopId, type, except, seen }: { stopId: string; type: TripCardType; except: ReadonlySet<string>; seen: readonly string[] },
   random: Random,
@@ -171,10 +198,12 @@ export function anotherCard(
   const allowed = allowedStops(content, settings);
   const here = cardsOf(allowed.filter((stop) => stop.id === stopId), type, settings.level, except);
   const anywhere = cardsOf(allowed, type, settings.level, except);
+  const own = (content.own ?? []).filter((card) => card.type === type && !except.has(card.id));
   return (
+    anyOf(own.filter((card) => !seen.includes(card.id)), random) ??
     pickFresh(here, seen, settings.level, random) ??
     pickFresh(anywhere, seen, settings.level, random) ??
-    pickOldest(anywhere, seen)
+    pickOldest([...own, ...anywhere], seen)
   );
 }
 
@@ -208,7 +237,7 @@ function tasksFor(texts: readonly string[], groups: readonly string[][], players
 
 /** On a trip: a task for every battle, the first one is the plan's: of this stop while it has new ones. */
 export function dealQuips(
-  content: Pick<WhoContent, 'stops'>,
+  content: Questions,
   settings: WhoSettings,
   { stopId, first, except, seen }: { stopId: string; first: string; except: ReadonlySet<string>; seen: readonly string[] },
   players: Players,
@@ -224,11 +253,6 @@ export function dealQuips(
   }
   const tasks = tasksFor(cards.map(({ text }) => text), groups, players, random);
   return { type: 'quip', format: 'single', id: first, ids: cards.map(({ id }) => id), tasks };
-}
-
-interface Known {
-  except: ReadonlySet<string>;
-  seen: readonly string[];
 }
 
 /** Questions that belong to no stop, no two the same. A trip of one kind of cards may run out of them: then the old ones come again. */
@@ -375,7 +399,7 @@ export const jokesPlan = (): PlannedStop[] =>
 
 /** A round (from 0) of the evening of jokes, or its final: tasks of all the themes. */
 export function dealRound(
-  { stops, triples }: Pick<WhoContent, 'stops' | 'triples'>,
+  content: Questions & Pick<WhoContent, 'triples'>,
   level: WhoLevel,
   { round, except, seen }: { round: number; except: ReadonlySet<string>; seen: readonly string[] },
   players: Players,
@@ -384,11 +408,13 @@ export function dealRound(
   const isFinal = round === EVENING_ROUNDS - 1;
   const ids = players.map(({ id }) => id);
   const groups = isFinal ? pairUp(ids, random) : inCircle(ids, random);
-  const all: readonly Pickable[] = isFinal ? triples : stops.flatMap((stop) => stop.cards.filter(({ type }) => type === 'quip'));
   const cards: Pickable[] = [];
   while (cards.length < groups.length) {
-    const left = all.filter((card) => card.level <= level && !except.has(card.id) && !cards.includes(card));
-    const card = pickFresh(left, seen, level, random) ?? pickOldest(left, seen);
+    const used = new Set([...except, ...cards.map(({ id }) => id)]);
+    const triples = content.triples.filter((card) => card.level <= level && !used.has(card.id));
+    const card = isFinal
+      ? (pickFresh(triples, seen, level, random) ?? pickOldest(triples, seen))
+      : pickQuestion(content, cardsOf(content.stops, 'quip', level, used), 'quip', { except: used, seen }, level, random);
     if (!card) throw new Error('Too few tasks for a round of jokes');
     cards.push(card);
   }

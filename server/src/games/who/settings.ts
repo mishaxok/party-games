@@ -15,7 +15,7 @@ import type { GameContext, SlotResult } from '../../core/game.js';
 import type { WhoContent } from './content.js';
 import type { WhoSlot } from './state.js';
 
-export const defaultSettings = (): WhoSettings => ({ program: 'trip', jokes: true, whose: true, facts: true, heroTruth: true, remix: true, context: true, final: true, length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', anonymous: false });
+export const defaultSettings = (): WhoSettings => ({ program: 'trip', jokes: true, whose: true, facts: true, heroTruth: true, remix: true, context: true, packIds: [], final: true, length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', anonymous: false });
 
 /** One of the options, or undefined if it is anything else. */
 const oneOf = <T>(options: readonly T[], value: unknown): T | undefined => options.find((option) => option === value);
@@ -33,6 +33,11 @@ function parsePatch(patch: unknown): Partial<WhoSettings> | null {
     if (value === undefined) continue;
     if (typeof value !== 'boolean') return null;
     result[name as 'anonymous' | 'jokes' | 'whose' | 'facts' | 'heroTruth' | 'remix' | 'context' | 'final'] = value;
+  }
+  const { packIds } = patch as Record<string, unknown>;
+  if (packIds !== undefined) {
+    if (!Array.isArray(packIds) || !packIds.every((id) => typeof id === 'string')) return null;
+    result.packIds = [...new Set(packIds)];
   }
   if (themes !== undefined) {
     if (!Array.isArray(themes) || !themes.every((theme) => oneOf(WHO_THEMES, theme))) return null;
@@ -53,6 +58,8 @@ export function changeSettings(slot: WhoSlot, patch: unknown): SlotResult<WhoSlo
   if (slot.state?.phase === 'playing') return { ok: false, error: 'GAME_IN_PROGRESS' };
   const changes = parsePatch(patch);
   if (!changes) return { ok: false, error: 'INVALID_SETTINGS' };
+  // A pack is chosen only after it was brought into the room (`addOwnPack`).
+  if (changes.packIds && !changes.packIds.every((id) => slot.memory.packs.some((pack) => pack.id === id))) return { ok: false, error: 'INVALID_SETTINGS' };
   const settings = { ...slot.settings, ...changes };
   // Another level is another question: whoever agreed to the old one is asked again.
   const memory = settings.level === slot.settings.level ? slot.memory : { ...slot.memory, adults: [] };

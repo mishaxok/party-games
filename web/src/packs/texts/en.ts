@@ -2,7 +2,7 @@ import { PACK_LIMITS } from '@party/shared';
 import { countEn } from '../../i18n/plural';
 import type { PackTexts } from './ru';
 
-const { titleMax, itemMax, itemsMin, itemsMax, rolesMin, rolesMax, packsPerOwner, changesWindowMinutes } = PACK_LIMITS;
+const { titleMax, itemMax, itemsMin, itemsMax, rolesMin, rolesMax, optionsMin, optionsMax, packsPerOwner, changesWindowMinutes } = PACK_LIMITS;
 
 export const en: PackTexts = {
   title: 'My packs',
@@ -13,7 +13,8 @@ export const en: PackTexts = {
   addByCode: 'Add by code',
   limit: `That’s the limit: ${countEn(packsPerOwner, 'pack')}. Delete one you don’t need to add another.`,
   empty: 'No packs yet. Create the first one, or add a friend’s pack by its code.',
-  items: (type, n) => countEn(n, type === 'locations' ? 'location' : 'word'),
+  items: (type, n) => countEn(n, { locations: 'location', words: 'word', questions: 'question' }[type]),
+  types: { locations: 'Locations', words: 'Words', questions: 'Questions' },
   code: (code) => `code ${code}`,
   edit: 'Edit',
   share: 'Share',
@@ -46,7 +47,7 @@ export const en: PackTexts = {
     title: 'Pack name',
     titlePlaceholder: 'For example, Our Office',
     type: 'What’s in the pack',
-    typeAbout: { locations: 'Places, each with roles for the players.', words: 'Just words, no roles.' },
+    typeAbout: { locations: 'Places, each with roles for the players.', words: 'Just words, no roles.', questions: 'Questions for “Who of us?”.' },
     hiddenRoles: 'A word pack has no roles: save it like this and they are lost. Switch back to “Locations” and they return.',
     atLeast: `at least ${itemsMin} needed`,
     addCategory: '+ Category',
@@ -55,7 +56,7 @@ export const en: PackTexts = {
     categoryName: 'Category name',
     removeCategory: (name) => `Delete the category “${name}”`,
     confirmCategory: (name) => `Delete the category “${name}” and everything in it?`,
-    newItem: { locations: 'New location', words: 'New word' },
+    newItem: { locations: 'New location', words: 'New word', questions: 'New question' },
     remove: (text) => `Delete “${text}”`,
     unnamed: 'Unnamed',
     noRoles: 'no roles',
@@ -103,6 +104,13 @@ export const en: PackTexts = {
     TOO_MANY_ROLES: `Up to ${countEn(rolesMax, 'role')}`,
     REPEATED_ROLES: 'Roles must be different',
     WORD_WITH_ROLES: 'Words have no roles',
+    ONE_GAP: 'Only one gap ___',
+    GAP_WITH_OPTIONS: 'Either a gap ___ or options, not both',
+    HERO_ALONE: '{hero} is only for a question with options or a gap ___',
+    TOO_MANY_HEROES: '{hero} can be there only once',
+    OPTIONS_COUNT: `From ${optionsMin} to ${optionsMax} options`,
+    REPEATED_OPTIONS: 'Options must be different',
+    NO_BAR: 'No bars |',
     TOO_FEW_ITEMS: `At least ${itemsMin} needed`,
     TOO_MANY_ITEMS: `Up to ${itemsMax}`,
     REPEATED_ITEMS: 'There are repeats',

@@ -571,6 +571,14 @@ describe('spy rooms over Socket.IO', () => {
       }
     });
 
+    it('refuses a pack of questions: they are for another game', async () => {
+      const items = ['Кто опоздает?', 'Кто уснёт?', 'Кто споёт?', 'Кто забудет?', 'Кто уйдёт?'].map((text) => ({ text }));
+      const questions = packs.create(OWNER, { type: 'questions', title: 'Наши', items });
+      if (!questions.ok) throw new Error(questions.error);
+      const { host } = await roomOfThree();
+      expect(await host.emitWithAck('room:addPack', { packId: questions.pack.id, ownerToken: OWNER })).toEqual({ ok: false, error: 'PACK_NOT_FOUND' });
+    });
+
     it('refuses a stranger and a guest', async () => {
       const pack = ownPack();
       const { host, guests } = await roomOfThree();

@@ -2,9 +2,10 @@ import { PACK_LIMITS } from '@party/shared';
 import { count } from '../../i18n/plural';
 import type { PackTexts } from './ru';
 
-const { titleMax, itemMax, itemsMin, itemsMax, rolesMin, rolesMax, packsPerOwner, changesWindowMinutes } = PACK_LIMITS;
+const { titleMax, itemMax, itemsMin, itemsMax, rolesMin, rolesMax, optionsMin, optionsMax, packsPerOwner, changesWindowMinutes } = PACK_LIMITS;
 const LOCATIONS = ['локація', 'локації', 'локацій'] as const;
 const WORDS = ['слово', 'слова', 'слів'] as const;
+const QUESTIONS = ['питання', 'питання', 'питань'] as const;
 const ROLES = ['роль', 'ролі', 'ролей'] as const;
 
 export const uk: PackTexts = {
@@ -16,7 +17,8 @@ export const uk: PackTexts = {
   addByCode: 'Додати за кодом',
   limit: `Це максимум — ${count(packsPerOwner, ['пак', 'паки', 'паків'])}. Видали непотрібний, щоб додати новий.`,
   empty: 'Паків поки немає. Створи перший — або додай пак друга за кодом.',
-  items: (type, n) => count(n, type === 'locations' ? LOCATIONS : WORDS),
+  items: (type, n) => count(n, { locations: LOCATIONS, words: WORDS, questions: QUESTIONS }[type]),
+  types: { locations: 'Локації', words: 'Слова', questions: 'Питання' },
   code: (code) => `код ${code}`,
   edit: 'Змінити',
   share: 'Поділитися',
@@ -49,7 +51,7 @@ export const uk: PackTexts = {
     title: 'Назва пака',
     titlePlaceholder: 'Наприклад, Наш офіс',
     type: 'Що в паку',
-    typeAbout: { locations: 'Місця, і в кожного — ролі для гравців.', words: 'Просто слова, без ролей.' },
+    typeAbout: { locations: 'Місця, і в кожного — ролі для гравців.', words: 'Просто слова, без ролей.', questions: 'Питання для «Хто з нас?».' },
     hiddenRoles: 'У паку слів ролей немає: якщо зберегти так, ролі зникнуть. Повернеш «Локації» — повернуться.',
     atLeast: `потрібно хоча б ${itemsMin}`,
     addCategory: '+ Категорія',
@@ -58,7 +60,7 @@ export const uk: PackTexts = {
     categoryName: 'Назва категорії',
     removeCategory: (name) => `Видалити категорію «${name}»`,
     confirmCategory: (name) => `Видалити категорію «${name}» і все, що в ній?`,
-    newItem: { locations: 'Нова локація', words: 'Нове слово' },
+    newItem: { locations: 'Нова локація', words: 'Нове слово', questions: 'Нове питання' },
     remove: (text) => `Видалити «${text}»`,
     unnamed: 'Без назви',
     noRoles: 'немає ролей',
@@ -106,6 +108,13 @@ export const uk: PackTexts = {
     TOO_MANY_ROLES: `Ролей — не більше ${rolesMax}`,
     REPEATED_ROLES: 'Ролі не мають повторюватися',
     WORD_WITH_ROLES: 'У слів немає ролей',
+    ONE_GAP: 'Пропуск ___ може бути лише один',
+    GAP_WITH_OPTIONS: 'Або пропуск ___, або варіанти — не разом',
+    HERO_ALONE: '{герой} — лише в питанні з варіантами або з пропуском ___',
+    TOO_MANY_HEROES: '{герой} може бути лише один раз',
+    OPTIONS_COUNT: `Варіантів — від ${optionsMin} до ${optionsMax}`,
+    REPEATED_OPTIONS: 'Варіанти не мають повторюватися',
+    NO_BAR: 'Без риски |',
     TOO_FEW_ITEMS: `Потрібно хоча б ${itemsMin}`,
     TOO_MANY_ITEMS: `Не більше ${itemsMax}`,
     REPEATED_ITEMS: 'Є повтори',

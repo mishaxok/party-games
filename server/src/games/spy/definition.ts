@@ -35,11 +35,14 @@ export function spyGame(catalog: SpyCatalog, services: SpyServices = {}): SpyDef
     info: SPY,
     newSlot: () => newSpySlot(defaultSettings(catalog)),
     restoreSlot(saved, ownerPacks) {
-      const { settings, customSets, customWordSets } = restoreSettings(saved, catalog, ownerPacks.map(toCustomSet));
+      const { settings, customSets, customWordSets } = restoreSettings(saved, catalog, ownerPacks.flatMap((pack) => toCustomSet(pack) ?? []));
       return newSpySlot(settings, customSets, customWordSets);
     },
     changeSettings: (slot, patch) => updateSettings(slot, patch, catalog),
-    addPack: (slot, pack) => addCustomSet(slot, toCustomSet(pack)),
+    addPack(slot, pack) {
+      const custom = toCustomSet(pack);
+      return custom ? addCustomSet(slot, custom) : { ok: false, error: 'PACK_NOT_FOUND' };
+    },
     catalog: (lang) => ({
       locationSets: toLocationSetInfo(catalog.sets, lang),
       wordSets: toWordSetInfo(catalog.wordSets, lang),

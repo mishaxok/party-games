@@ -61,7 +61,7 @@ export function AddByCode({ onAdded, onClose }: Props) {
         <div role="status">
           <b className="pack-found">{found.title}</b>
           <p className="muted small">
-            {common.settings.modes[found.type]} · {t.items(found.type, found.itemCount)}. {t.byCode.yourCopy}
+            {t.types[found.type]} · {t.items(found.type, found.itemCount)}. {t.byCode.yourCopy}
           </p>
         </div>
       )}

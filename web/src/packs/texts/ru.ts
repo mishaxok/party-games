@@ -2,9 +2,10 @@ import { PACK_LIMITS, type PackApiErrorCode, type PackType } from '@party/shared
 import { count, plural } from '../../i18n/plural';
 import type { PackProblem } from '../draft';
 
-const { titleMax, itemMax, itemsMin, itemsMax, rolesMin, rolesMax, packsPerOwner, changesWindowMinutes } = PACK_LIMITS;
+const { titleMax, itemMax, itemsMin, itemsMax, rolesMin, rolesMax, optionsMin, optionsMax, packsPerOwner, changesWindowMinutes } = PACK_LIMITS;
 const LOCATIONS = ['локация', 'локации', 'локаций'] as const;
 const WORDS = ['слово', 'слова', 'слов'] as const;
+const QUESTIONS = ['вопрос', 'вопроса', 'вопросов'] as const;
 const ROLES = ['роль', 'роли', 'ролей'] as const;
 const MINUTES = ['минуту', 'минуты', 'минут'] as const;
 
@@ -17,7 +18,8 @@ export const ru = {
   addByCode: 'Добавить по коду',
   limit: `Это максимум — ${count(packsPerOwner, ['пак', 'пака', 'паков'])}. Удали ненужный, чтобы добавить новый.`,
   empty: 'Паков пока нет. Создай первый — или добавь пак друга по коду.',
-  items: (type: PackType, n: number) => count(n, type === 'locations' ? LOCATIONS : WORDS),
+  items: (type: PackType, n: number) => count(n, { locations: LOCATIONS, words: WORDS, questions: QUESTIONS }[type]),
+  types: { locations: 'Локации', words: 'Слова', questions: 'Вопросы' },
   code: (code: string) => `код ${code}`,
   edit: 'Изменить',
   share: 'Поделиться',
@@ -50,7 +52,7 @@ export const ru = {
     title: 'Название пака',
     titlePlaceholder: 'Например, Наш офис',
     type: 'Что в паке',
-    typeAbout: { locations: 'Места, и у каждого — роли для игроков.', words: 'Просто слова, без ролей.' },
+    typeAbout: { locations: 'Места, и у каждого — роли для игроков.', words: 'Просто слова, без ролей.', questions: 'Вопросы для «Кто из нас?».' },
     hiddenRoles: 'В паке слов ролей нет: если сохранить так, роли пропадут. Вернёшь «Локации» — вернутся.',
     atLeast: `нужно хотя бы ${itemsMin}`,
     addCategory: '+ Категория',
@@ -59,7 +61,7 @@ export const ru = {
     categoryName: 'Название категории',
     removeCategory: (name: string) => `Удалить категорию «${name}»`,
     confirmCategory: (name: string) => `Удалить категорию «${name}» и всё, что в ней?`,
-    newItem: { locations: 'Новая локация', words: 'Новое слово' },
+    newItem: { locations: 'Новая локация', words: 'Новое слово', questions: 'Новый вопрос' },
     remove: (text: string) => `Удалить «${text}»`,
     unnamed: 'Без названия',
     noRoles: 'нет ролей',
@@ -108,6 +110,13 @@ export const ru = {
     TOO_MANY_ROLES: `Ролей — не больше ${rolesMax}`,
     REPEATED_ROLES: 'Роли не должны повторяться',
     WORD_WITH_ROLES: 'У слов нет ролей',
+    ONE_GAP: 'Пропуск ___ может быть только один',
+    GAP_WITH_OPTIONS: 'Или пропуск ___, или варианты — не вместе',
+    HERO_ALONE: '{герой} — только в вопросе с вариантами или с пропуском ___',
+    TOO_MANY_HEROES: '{герой} может быть только один раз',
+    OPTIONS_COUNT: `Вариантов — от ${optionsMin} до ${optionsMax}`,
+    REPEATED_OPTIONS: 'Варианты не должны повторяться',
+    NO_BAR: 'Без черты |',
     TOO_FEW_ITEMS: `Нужно хотя бы ${itemsMin}`,
     TOO_MANY_ITEMS: `Не больше ${itemsMax}`,
     REPEATED_ITEMS: 'Есть повторы',
