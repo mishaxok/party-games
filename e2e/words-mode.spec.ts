@@ -46,8 +46,12 @@ test('a round of words: the spy reads the category and types the word', async ({
   expect(civilians.every((c) => c.role === '')).toBe(true); // no roles with words
   expect(WORD_PACKS).toContain(spyCard.category);
 
-  // The word never reaches the spy's phone before the results.
-  for (const frame of spy.frames) expect(frame).not.toContain(word);
+  // The word never reaches the spy's phone before the results. The list of packs is public, and a
+  // few words are pack names too ("Counter-Strike" has its own pack): leave those names out.
+  const packName = `"name":${JSON.stringify(word)},"wordCount":`;
+  const traffic = spy.frames.join('\n');
+  expect(traffic).toContain('"isSpy":true'); // we do see this phone's traffic
+  expect(traffic.replaceAll(packName, '')).not.toContain(word);
 
   // The spy types it in lower case.
   await spy.page.getByRole('button', { name: /Я шпион — назвать слово/ }).click();
