@@ -5,26 +5,18 @@ import type { WhoAction, WhoErrorCode, WhoRoomView, WhoSettings } from '@party/s
 import { asHost, contextOf, leaveRoom, startGame, tellGame, viewOf, welcome } from '../../core/game.js';
 import { createRoom, newPlayer, setConnected, type Room } from '../../core/rooms.js';
 import { createMetrics } from '../../metrics.js';
+import { seeded } from '../../random.js';
 import { loadWhoContent } from './content.js';
 import { whoGame } from './definition.js';
 import { tripOf, type Trip, type WhoSlot } from './state.js';
+
+export { seeded };
 
 export const content = loadWhoContent(fileURLToPath(new URL('../../../../content', import.meta.url)));
 export const who = whoGame(content, { metrics: createMetrics() });
 
 /** No special cards: every stop is three votes and two heroes. */
-export const PLAIN = { jokes: false, whose: false, heroTruth: false, facts: false } as const satisfies Partial<WhoSettings>;
-
-/** The same "chance" every time (mulberry32). */
-export function seeded(seed = 1): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export const PLAIN = { jokes: false, whose: false, heroTruth: false, facts: false, remix: false } as const satisfies Partial<WhoSettings>;
 
 /** Players p1 (the host), p2, p3… called P1, P2, P3… */
 export class Table {
@@ -78,7 +70,7 @@ export class Table {
     const result = who.reduce(this.room.game, { type: 'player', playerId, move }, this.ctx);
     return this.take(result.ok ? { ok: true, room: { ...this.room, game: result.slot } } : result);
   }
-  answer(playerId: string, answer: string | number | string[], step = this.trip.step.id, joker?: boolean): string {
+  answer(playerId: string, answer: string | number | string[] | number[], step = this.trip.step.id, joker?: boolean): string {
     return this.send(playerId, { type: 'answer', step, answer, joker });
   }
   next(playerId = 'p1', step = this.trip.step.id): string {
@@ -122,7 +114,7 @@ export class Table {
   }
 
   /** Some right answer of this player to what is on the screens; null: they have nothing to answer. */
-  someAnswer(playerId: string): string | number | string[] | null {
+  someAnswer(playerId: string): string | number | string[] | number[] | null {
     const card = this.view(playerId).game.trip!.card!;
     if (card.type === 'truthWorld' && card.topic) return card.topic.chooserId === playerId ? 0 : null;
     if (card.type === 'truthWorld') return card.entry ? [`lie of ${playerId}`] : card.options!.findIndex((_, i) => i !== card.own);
@@ -136,14 +128,16 @@ export class Table {
       if (card.entry) return [`${card.heroId === playerId ? 'truth' : 'lie'} of ${playerId}`];
       return card.heroId === playerId ? null : card.options!.findIndex((_, i) => i !== card.own);
     }
-    if (card.type !== 'quip') return card.type === 'vote' ? 'p1' : 0;
-    if (card.entry) return card.entry.texts.map((_, i) => `joke of ${playerId}${i > 0 ? `, ${i + 1}` : ''}`);
+    if (card.type === 'remix' && card.entry) return [`${playerId} любит тёплые булочки по утрам`];
+    if (card.type === 'remix' && card.words) return [2, 0, 1];
+    if (card.type !== 'quip' && card.type !== 'remix') return card.type === 'vote' ? 'p1' : 0;
+    if (card.type === 'quip' && card.entry) return card.entry.texts.map((_, i) => `joke of ${playerId}${i > 0 ? `, ${i + 1}` : ''}`);
     return card.battle!.canVote ? card.battle!.jokes.findIndex((_, i) => i !== card.battle!.own) : null;
   }
   /** `answer`: the same for everybody; jokes and lies are never the same. */
   answerAll(answer?: string | number): void {
     const { id } = this.trip.step;
-    const isWritten = ['quip', 'truthHero', 'truthWorld', 'twoTruths', 'aboutUs', 'whose', 'sync'].includes(this.trip.current!.card.type);
+    const isWritten = ['quip', 'remix', 'truthHero', 'truthWorld', 'twoTruths', 'aboutUs', 'whose', 'sync'].includes(this.trip.current!.card.type);
     for (const player of this.ids) {
       if (this.trip.step.id !== id) return;
       const own = isWritten || answer === undefined ? this.someAnswer(player) : answer;
@@ -159,7 +153,7 @@ export class Table {
     }
   }
   /** To the next card of the type, with nobody having answered yet. */
-  toCard(type: 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync'): void {
+  toCard(type: 'vote' | 'hero' | 'quip' | 'remix' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync'): void {
     this.playUntil((trip) => trip.step.kind === 'choice' && trip.current!.card.type === type);
   }
   /** To the end of the trip. */

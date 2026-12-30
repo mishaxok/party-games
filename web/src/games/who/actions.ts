@@ -13,7 +13,7 @@ export const act = (action: WhoAction): Promise<Outcome> => sendMove<WhoErrorCod
 export const startTrip = (): Promise<Outcome> => startGame();
 
 /** What is typed so far. false: it never got there (no connection, or the phone isn't back in the room yet). */
-export async function sendDraft(step: string, texts: string[]): Promise<boolean> {
+export async function sendDraft(step: string, texts: string[] | number[]): Promise<boolean> {
   const outcome = await act({ type: 'draft', step, texts });
   return outcome.ok || (outcome.error !== 'NO_RESPONSE' && outcome.error !== 'NOT_IN_ROOM');
 }

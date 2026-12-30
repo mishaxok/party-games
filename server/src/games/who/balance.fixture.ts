@@ -20,10 +20,10 @@ const LONG_MS = 10 * 60_000;
 const anyOf = <T>(items: readonly T[], random: Random): T => items[Math.floor(random() * items.length)]!;
 
 /** An answer by chance to what is on the player's screen; null: nothing to answer. */
-function anyAnswer(table: Table, playerId: string, alike: number, random: Random): string | number | string[] | null {
+function anyAnswer(table: Table, playerId: string, alike: number, random: Random): string | number | string[] | number[] | null {
   const card = table.view(playerId).game.trip!.card!;
   const oneOf = (count: number, except: number | null = null) => anyOf(Array.from({ length: count }, (_, i) => i).filter((i) => i !== except), random);
-  if ('entry' in card && card.entry) return table.someAnswer(playerId);
+  if (('entry' in card && card.entry) || ('words' in card && card.words)) return table.someAnswer(playerId);
   switch (card.type) {
     case 'vote': {
       // The same favourite on every phone, another one on the next card.
@@ -35,6 +35,7 @@ function anyAnswer(table: Table, playerId: string, alike: number, random: Random
     case 'hero':
       return random() < alike ? 0 : oneOf(card.options.length);
     case 'quip':
+    case 'remix':
       return card.battle!.canVote ? oneOf(card.battle!.jokes.length, card.battle!.own) : null;
     case 'truthWorld':
       return oneOf(card.options!.length, card.own);

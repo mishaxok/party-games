@@ -22,13 +22,13 @@ describe('buildPlan', () => {
           expect(plan.map((stop) => stop.cards.at(-1)!.type)).toEqual({
             short: ['whose', 'quip'],
             normal: ['whose', 'truthHero', 'quip', 'truthWorld'],
-            long: ['whose', 'truthHero', 'quip', 'truthWorld', 'quip', 'truthHero'],
+            long: ['whose', 'truthHero', 'quip', 'truthWorld', 'remix', 'truthHero'],
           }[length]);
           for (const stop of plan) {
             expect(stopOf(stop.id).level).toBeLessThanOrEqual(level);
             expect(stop.cards.slice(0, -1).map((card) => card.type)).toEqual(['vote', 'vote', 'hero', 'hero']);
             // One comparison for all the cards: thousands of them are slow.
-            const wrong = stop.cards.filter(({ type }) => type !== 'truthWorld').filter(({ id, type }) => !id.startsWith(`${stop.id}.${type}.`) || cardById(content, id).level > level);
+            const wrong = stop.cards.filter(({ type }) => type !== 'truthWorld' && type !== 'remix').filter(({ id, type }) => !id.startsWith(`${stop.id}.${type}.`) || cardById(content, id).level > level);
             expect(wrong).toEqual([]);
           }
         }
@@ -41,8 +41,8 @@ describe('buildPlan', () => {
     const turned = [true, false];
     for (const length of WHO_LENGTHS) {
       for (let players = 3; players <= 10; players++) {
-        for (const jokes of turned) for (const whose of turned) for (const heroTruth of turned) for (const facts of turned) {
-          const settings = settingsOf({ length, jokes, whose, heroTruth, facts });
+        for (const jokes of turned) for (const whose of turned) for (const heroTruth of turned) for (const facts of turned) for (const remix of turned) {
+          const settings = settingsOf({ length, jokes, whose, heroTruth, facts, remix });
           const special = chosenSpecialCards(settings, players);
           const plan = buildPlan(content, settings, nothingSeen, random, players);
           expect(plan.map((stop) => stop.cards.map(({ type }) => type))).toEqual(

@@ -62,7 +62,7 @@ function cardRows(card: StopCard): string[] {
 }
 
 /** The whole file. Every block is followed by an empty line. */
-export function questionsText({ stops, facts, topics, triples, sync, lines }: WhoContent): string {
+export function questionsText({ stops, facts, topics, triples, sync, remix, lines }: WhoContent): string {
   const cardCount = stops.reduce((sum, stop) => sum + stop.cards.length, 0);
   const blocks: string[] = [
     '# Вопросы для «Кто из нас?»',
@@ -102,6 +102,9 @@ export function questionsText({ stops, facts, topics, triples, sync, lines }: Wh
     '## Телепатия: темы для двоих',
     sync.map(({ level, text }) => (level > 0 ? `${MARKS[level]} ${text}` : text)).join(' · '),
   );
+  blocks.push('## Чужими словами', '**Разминка:** ответы режутся на слова и достаются другим.', remix.warmups.map((prompt) => row(prompt)).join('\n'));
+  blocks.push('**Вопросы для битв:** отвечают только чужими словами.', remix.questions.map((prompt) => row(prompt)).join('\n'));
+  blocks.push(`**Есть у всех:** ${remix.common.join(' · ')}`, `**Запасные слова:** ${remix.spare.join(' · ')}`);
   blocks.push('## Реплики рассказчика', '`{name}` — имя игрока.');
   for (const [event, name] of Object.entries(EVENT_NAMES)) {
     blocks.push(`**${name}** \`${event}\``, lines[event as LineEvent].map((line) => `- ${line}`).join('\n'));

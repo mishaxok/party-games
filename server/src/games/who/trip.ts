@@ -22,7 +22,8 @@ import { CARD_MODULES } from './cards/index.js';
 import type { WhoContent } from './content.js';
 import { endHappenings, jokerHappenings, lineFor, tableHappenings, type Happening } from './narrator.js';
 import {
-  aboutUsPlan, allowedStops, anotherCard, buildPlan, cardById, dealAboutUs, dealFact, dealFinal, dealHeroTruth, dealQuips, dealRound, dealTopics, dealWhose, FINAL_STOP,
+  aboutUsPlan, allowedStops, anotherCard, buildPlan, cardById, dealAboutUs, dealFact, dealFinal, dealHeroTruth, dealQuips,
+  dealRemix, dealRound, dealTopics, dealWhose, FINAL_STOP,
   jokesPlan, liesPlan, nextHero, questionAboutUs, syncCard, syncPlan, type TripCard,
 } from './plan.js';
 import { add, JOKER, JOKERS, LAST_STOP, multiply, ranking, type Points } from './scoring.js';
@@ -41,7 +42,7 @@ export const WAITING_LINE_MS = 10_000;
 const CLOCK_SLACK_MS = 500;
 
 type Result = SlotResult<WhoSlot, WhoErrorCode>;
-type Content = Pick<WhoContent, 'stops' | 'lines' | 'triples' | 'facts' | 'topics' | 'silentOn' | 'sync'>;
+type Content = Pick<WhoContent, 'stops' | 'lines' | 'triples' | 'facts' | 'topics' | 'silentOn' | 'sync' | 'remix'>;
 
 const refuse = (error: WhoErrorCode): Result => ({ ok: false, error });
 const withTrip = (slot: WhoSlot, trip: Trip): WhoSlot => ({ ...slot, state: { phase: 'playing', trip } });
@@ -165,7 +166,7 @@ function showCard(
 /** What the room has seen comes again only when there is nothing new. */
 function remember(slot: WhoSlot, trip: Trip): [WhoSlot, Trip] {
   const { card, data } = trip.current!;
-  const ids = CARD_MODULES[card.type].shownIds?.(data) ?? (card.type === 'quip' ? card.ids : [card.id]);
+  const ids = CARD_MODULES[card.type].shownIds?.(data) ?? ('ids' in card ? card.ids : [card.id]);
   const seenCards = [...slot.memory.seenCards.filter((seen) => !ids.includes(seen)), ...ids];
   const shown = [...trip.shown, ...ids.filter((id) => !trip.shown.includes(id))];
   return [{ ...slot, memory: { ...slot.memory, seenCards } }, { ...trip, shown }];
@@ -198,6 +199,7 @@ function openCard(slot: WhoSlot, trip: Trip, index: number, ctx: GameContext, co
     return showCard(slot, opened, dealFinal(length, fromLast(trip, ctx), ctx.random), ctx);
   }
   if (type === 'truthWorld') return showCard(slot, opened, dealFact(content, id, ctx.players.length, ctx.random), ctx);
+  if (type === 'remix') return showCard(slot, opened, dealRemix(content, id, slot.settings.level, known, ctx.players, ctx.random), ctx);
   if (type === 'sync') return showCard(slot, opened, syncCard(content, id), ctx);
   const planned = cardById(content, id);
   if (planned.type === 'truthHero') return showCard(slot, opened, dealHeroTruth(planned, ctx.players.length, ctx.random), ctx);

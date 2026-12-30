@@ -6,25 +6,25 @@ export const DRAFT_EVERY_MS = 1000;
 export const LAST_DRAFT_MS = 500;
 const SOONEST_MS = 100;
 
-export interface Drafts {
-  changed: (texts: string[]) => void;
+export interface Drafts<Typed = string[]> {
+  changed: (texts: Typed) => void;
   /** Now: the player is leaving the page, maybe for good. */
   flush: () => void;
   /** The answer itself has gone, or the step is over: a late draft would take the answer back. */
   stop: () => void;
 }
 
-export function createDrafts(options: {
+export function createDrafts<Typed = string[]>(options: {
   /** false: it never got there, and is worth another try. */
-  send: (texts: string[]) => Promise<boolean>;
+  send: (texts: Typed) => Promise<boolean>;
   /** How long is left; null: as long as they like. */
   timeLeft: () => number | null;
-}): Drafts {
-  let waiting: string[] | null = null;
-  let lastSent: string[] | null = null;
+}): Drafts<Typed> {
+  let waiting: Typed | null = null;
+  let lastSent: Typed | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function schedule(texts: string[]): void {
+  function schedule(texts: Typed): void {
     waiting = texts;
     if (timer !== undefined) return;
     const left = options.timeLeft() ?? Infinity;

@@ -76,6 +76,8 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
   const whose = settings.whose ? 'on' : 'off';
   const hasWhose = isTrip && special.includes('whose');
   const heroTruth = settings.heroTruth ? 'on' : 'off';
+  const remix = settings.remix ? 'on' : 'off';
+  const hasRemix = isTrip && special.includes('remix');
   const final = settings.final ? 'on' : 'off';
   const hasHeroTruth = isTrip && special.includes('truthHero');
   const heroes = stops * HEROES_PER_STOP + chosenSpecialCards(settings, room.players.length).filter((card) => card === 'truthHero').length;
@@ -131,6 +133,11 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
               {hasFacts && (
                 <p>
                   {text.facts}: <b>{text.onOff[facts]}</b>
+                </p>
+              )}
+              {hasRemix && (
+                <p>
+                  {text.remix}: <b>{text.onOff[remix]}</b>
                 </p>
               )}
               <p>
@@ -259,6 +266,16 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
             chosen={facts}
             onChoose={(option) => void update({ facts: option === 'on' })}
             hint={text.factsHint}
+          />
+        )}
+        {hasRemix && (
+          <Choice
+            label={text.remix}
+            options={['on', 'off'] as const}
+            names={text.onOff}
+            chosen={remix}
+            onChoose={(option) => void update({ remix: option === 'on' })}
+            hint={text.remixHint}
           />
         )}
         {isTrip && (
