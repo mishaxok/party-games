@@ -3,19 +3,25 @@
 Party games for a group of friends. Everyone plays from their own phone: no app, no sign-up. Open a
 link or scan a QR code, type your name, and you're in.
 
-The first game is **Spy**, a social deduction game. Everyone gets the same secret location or word
-except one player, the spy. Players take turns asking each other questions. The others try to find the
-spy, and the spy tries to work out the secret without giving themselves away.
-
 **Play:** [play.peresypkin.dev](https://play.peresypkin.dev), in English, Ukrainian or Russian
+
+- **[Spy](https://play.peresypkin.dev/spy)**, a social deduction game for 3 to 10 players. Everyone gets
+  the same secret location or word except one player, the spy. Players take turns asking each other
+  questions. The others try to find the spy, and the spy tries to work out the secret without giving
+  themselves away.
+- **[Who of us?](https://play.peresypkin.dev/who)**, a party quiz about the players themselves, for 2 to
+  10. Vote on who in the group fits the question, fight joke duels, make up lies that everyone believes.
+  Five programs, from a quick evening of jokes to a long trip. The questions are in Russian so far.
 
 ![Three phones playing one round of Spy: create a room, join by code, look at the cards, ask, vote, see the results](docs/demo.gif)
 
 ## Features
 
-**The game**
+**Rooms.** A four-letter code, an invite link or a QR code lets friends in. The host can change the game, and
+everybody stays in the room.
 
-- **Rooms with a four-letter code**, an invite link and a QR code, for 3 to 10 players.
+**Spy**
+
 - **Two modes:** locations with roles, or single words. Three difficulty levels decide how much the spy
   gets to see.
 - **In one room or online.** Friends who aren't together can ask and answer in a feed inside the game.
@@ -102,7 +108,7 @@ npm install
 npm run dev          # server on :3000 + Vite on :5173
 ```
 
-Open <http://localhost:5173/spy>. To play alone, use several browsers or profiles: each one is a
+Open <http://localhost:5173>. To play alone, use several browsers or profiles: each one is a
 separate player.
 
 ```bash
@@ -125,21 +131,21 @@ docker build -t party-games .
 docker run --rm -p 3000:3000 --read-only -v party-data:/app/data party-games
 ```
 
-Then open <http://localhost:3000/spy>.
+Then open <http://localhost:3000>.
 
 ## Project layout
 
 ```
 shared/src/            events, types and the pack schema, used by the server and the site
 server/src/core/       rooms, connections and what a game is, the same for every game
-server/src/games/spy/  the rules of the game (pure functions)
-server/src/games/who/  the next game, in the making
+server/src/games/      the rules of each game (pure functions)
 server/src/            packs, companies, statistics, database, limits, metrics
+web/src/home/          the home page: the games, coming in by a code
 web/src/room/          coming in, the lobby, the connection: the same for every game
 web/src/games/         the screens of each game, a file of their own in the build
 web/src/               pack editor, statistics, settings, translations
 content/packs/         built-in packs (JSON), checked when the server starts
-content/who/           questions of the next game (in Russian), checked the same way
+content/who/           questions of "Who of us?" (in Russian), checked the same way
 e2e/                   Playwright: several phones play whole rounds
 scripts/, deploy/      deploy, rollback, backup, restore; systemd timers
 docs/                  reference, spec and SQL notes (in Russian)

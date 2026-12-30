@@ -64,6 +64,7 @@ export const ru = {
     join: 'Войти в комнату',
     create: 'Создать комнату',
     packs: 'Мои паки — свои локации и слова',
+    allGames: '← Все игры',
   },
 
   connection: {

@@ -55,6 +55,7 @@ export const en: Texts = {
     join: 'Join the room',
     create: 'Create a room',
     packs: 'My packs — your own locations and words',
+    allGames: '← All games',
   },
 
   connection: {
