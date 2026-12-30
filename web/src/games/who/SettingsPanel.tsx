@@ -67,7 +67,7 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
   const facts = settings.facts ? 'on' : 'off';
   // Its facts are for any table.
   const hasLevel = settings.program !== 'lies';
-  const special = specialCards(settings.length, room.players.length);
+  const special = specialCards(settings, room.players.length);
   const hasFacts = isTrip && special.includes('truthWorld');
   const stops = stopsNeeded(settings);
   const hasStops = stops > 0;
@@ -78,6 +78,8 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
   const heroTruth = settings.heroTruth ? 'on' : 'off';
   const remix = settings.remix ? 'on' : 'off';
   const hasRemix = isTrip && special.includes('remix');
+  const outOfContext = settings.context ? 'on' : 'off';
+  const hasContext = isTrip && special.includes('context');
   const final = settings.final ? 'on' : 'off';
   const hasHeroTruth = isTrip && special.includes('truthHero');
   const heroes = stops * HEROES_PER_STOP + chosenSpecialCards(settings, room.players.length).filter((card) => card === 'truthHero').length;
@@ -138,6 +140,11 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
               {hasRemix && (
                 <p>
                   {text.remix}: <b>{text.onOff[remix]}</b>
+                </p>
+              )}
+              {hasContext && (
+                <p>
+                  {text.context}: <b>{text.onOff[outOfContext]}</b>
                 </p>
               )}
               <p>
@@ -276,6 +283,16 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
             chosen={remix}
             onChoose={(option) => void update({ remix: option === 'on' })}
             hint={text.remixHint}
+          />
+        )}
+        {hasContext && (
+          <Choice
+            label={text.context}
+            options={['on', 'off'] as const}
+            names={text.onOff}
+            chosen={outOfContext}
+            onChoose={(option) => void update({ context: option === 'on' })}
+            hint={text.contextHint}
           />
         )}
         {isTrip && (

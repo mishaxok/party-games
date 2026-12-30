@@ -22,7 +22,7 @@ import { CARD_MODULES } from './cards/index.js';
 import type { WhoContent } from './content.js';
 import { endHappenings, jokerHappenings, lineFor, tableHappenings, type Happening } from './narrator.js';
 import {
-  aboutUsPlan, allowedStops, anotherCard, buildPlan, cardById, dealAboutUs, dealFact, dealFinal, dealHeroTruth, dealQuips,
+  aboutUsPlan, allowedStops, anotherCard, buildPlan, cardById, dealAboutUs, dealContext, dealFact, dealFinal, dealHeroTruth, dealQuips,
   dealRemix, dealRound, dealTopics, dealWhose, FINAL_STOP,
   jokesPlan, liesPlan, nextHero, questionAboutUs, syncCard, syncPlan, type TripCard,
 } from './plan.js';
@@ -42,7 +42,7 @@ export const WAITING_LINE_MS = 10_000;
 const CLOCK_SLACK_MS = 500;
 
 type Result = SlotResult<WhoSlot, WhoErrorCode>;
-type Content = Pick<WhoContent, 'stops' | 'lines' | 'triples' | 'facts' | 'topics' | 'silentOn' | 'sync' | 'remix'>;
+type Content = Pick<WhoContent, 'stops' | 'lines' | 'triples' | 'facts' | 'topics' | 'silentOn' | 'sync' | 'remix' | 'context'>;
 
 const refuse = (error: WhoErrorCode): Result => ({ ok: false, error });
 const withTrip = (slot: WhoSlot, trip: Trip): WhoSlot => ({ ...slot, state: { phase: 'playing', trip } });
@@ -200,6 +200,7 @@ function openCard(slot: WhoSlot, trip: Trip, index: number, ctx: GameContext, co
   }
   if (type === 'truthWorld') return showCard(slot, opened, dealFact(content, id, ctx.players.length, ctx.random), ctx);
   if (type === 'remix') return showCard(slot, opened, dealRemix(content, id, slot.settings.level, known, ctx.players, ctx.random), ctx);
+  if (type === 'context') return showCard(slot, opened, dealContext(content, id, slot.settings.level, known, ctx.players, ctx.random), ctx);
   if (type === 'sync') return showCard(slot, opened, syncCard(content, id), ctx);
   const planned = cardById(content, id);
   if (planned.type === 'truthHero') return showCard(slot, opened, dealHeroTruth(planned, ctx.players.length, ctx.random), ctx);

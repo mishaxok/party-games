@@ -2,7 +2,7 @@
 // a player sees a card when it is played. The rules of the texts are in docs/SPEC-who.md, section 10.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { textKey, WHO_LEVELS, WHO_THEMES } from '@party/shared';
+import { MIN_CONTEXT_LEVEL, textKey, WHO_LEVELS, WHO_THEMES } from '@party/shared';
 import { z } from 'zod';
 
 export const MAX_QUESTION_LENGTH = 120;
@@ -151,13 +151,15 @@ const contentSchema = z
       /** For whoever is short of words. */
       spare: words.refine((list) => list.length >= 2 * DEALT_WORDS, `needs at least ${2 * DEALT_WORDS}`),
     }),
+    /** "Out of context": ordinary questions, whose answers will be made fun of. */
+    context: z.array(promptSchema),
     topics: z.record(z.string(), text(MAX_OPTION_LENGTH)),
     facts: z.array(factSchema),
     /** Lines that would be out of place on an evening: those about the trip, about lies when everybody jokes, or about points when there are none. */
     silentOn: z.strictObject({ jokes: z.array(z.string()), lies: z.array(z.string()), aboutUs: z.array(z.string()), sync: z.array(z.string()) }),
     lines: z.record(z.enum(LINE_EVENTS), z.array(template(MAX_QUESTION_LENGTH, { name: [0, 1] })).min(1)),
   })
-  .superRefine(({ stops, triples, sync, remix, topics, facts, lines, silentOn }, ctx) => {
+  .superRefine(({ stops, triples, sync, remix, context, topics, facts, lines, silentOn }, ctx) => {
     const problem = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
     const lists = { triples: 'triple', sync: 'sync', facts: 'fact' } as const;
     for (const [list, prefix] of Object.entries(lists)) {
@@ -169,6 +171,10 @@ const contentSchema = z
       for (const [i, { id }] of remix[list].entries()) {
         if (!isNumbered(id, prefix)) problem(['remix', list, i], `the id must be ${prefix}.<number>`);
       }
+    }
+    for (const [i, { id, level: promptLevel }] of context.entries()) {
+      if (!isNumbered(id, 'context')) problem(['context', i], 'the id must be context.<number>');
+      if (promptLevel < MIN_CONTEXT_LEVEL) problem(['context', i], 'this card is not for parents');
     }
     for (const [i, { topic }] of facts.entries()) if (!Object.hasOwn(topics, topic)) problem(['facts', i], `no topic "${topic}"`);
 
@@ -184,7 +190,7 @@ const contentSchema = z
       once(stop.id, ['stops', s]);
       for (const [i, { id }] of stop.cards.entries()) once(id, ['stops', s, 'cards', i]);
     }
-    for (const [list, items] of Object.entries({ triples, sync, facts })) {
+    for (const [list, items] of Object.entries({ triples, sync, context, facts })) {
       for (const [i, { id }] of items.entries()) once(id, [list, i]);
     }
     for (const list of ['warmups', 'questions'] as const) {

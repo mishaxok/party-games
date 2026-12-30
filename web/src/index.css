@@ -857,6 +857,13 @@ button.quiet.leave {
   overflow-wrap: anywhere;
 }
 
+.pair-text {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 .joke-lines {
   display: grid;
   gap: 4px;

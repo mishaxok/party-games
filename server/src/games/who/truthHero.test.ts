@@ -35,13 +35,15 @@ describe('where it is on a trip', () => {
     buildPlan(content, { ...defaultSettings(), ...settings }, { seenCards: [], seenStops: [] }, seeded(seed), players);
 
   it.each([
-    ['short', 4, []], ['normal', 4, [2]], ['long', 10, [2, 6]], ['short', 3, [1]], ['normal', 3, [1, 4]], ['long', 3, [1, 4]],
+    ['short', 4, []], ['normal', 4, [2]], ['long', 10, [2]], ['short', 3, [1]], ['normal', 3, [1, 4]], ['long', 3, [1, 4]],
   ] as const)('%s, %i players: the last card of the stops %j', (length, players, stops) => {
     for (const level of [0, 1, 2] as const) {
       for (let seed = 1; seed <= 20; seed++) {
         const plan = planOf({ length, level }, players, seed);
-        expect(plan.flatMap(({ cards }, i) => (cards.at(-1)!.type === 'truthHero' ? [i + 1] : []))).toEqual(stops);
-        expect(plan.flatMap(({ cards }) => cards).filter(({ type }) => type === 'truthHero')).toHaveLength(stops.length);
+        // With parents it comes again instead of "out of context".
+        const expected = level === 0 && length === 'long' && players > 3 ? [...stops, 6] : stops;
+        expect(plan.flatMap(({ cards }, i) => (cards.at(-1)!.type === 'truthHero' ? [i + 1] : []))).toEqual(expected);
+        expect(plan.flatMap(({ cards }) => cards).filter(({ type }) => type === 'truthHero')).toHaveLength(expected.length);
       }
     }
     const without = planOf({ length, heroTruth: false }, players);

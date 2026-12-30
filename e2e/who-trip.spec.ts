@@ -908,7 +908,7 @@ test('in other people’s words: a warm-up, an answer of dealt words only, a rel
   await host!.page.getByRole('radio', { name: 'Длинная' }).click();
   await expect(setting('Чужими словами').getByRole('radio', { name: 'Есть' })).toBeChecked();
   // With everything else off every stop ends with this card.
-  for (const other of ['Чей факт?', 'Битвы шуток', 'Правда о герое', 'Правда или бред']) await setting(other).getByRole('radio', { name: 'Нет' }).click();
+  for (const other of ['Чей факт?', 'Битвы шуток', 'Правда о герое', 'Правда или бред', 'Вырвано из контекста']) await setting(other).getByRole('radio', { name: 'Нет' }).click();
   await expect(guest!.page.getByText('Чужими словами: Есть')).toBeVisible();
   await start(host!.page).click();
   await next(host!.page).click();
@@ -963,5 +963,63 @@ test('in other people’s words: a warm-up, an answer of dealt words only, a rel
   }
   const phrase = `${second} ${first} не`;
   expect(jokes).toContain(phrase.charAt(0).toUpperCase() + phrase.slice(1));
+  await expect(page.getByText('Остановка позади')).toBeVisible();
+});
+
+test('out of context: an answer, a headline for somebody else’s, a reload, one vote for all the pairs', async ({ browser }) => {
+  const phones = await gather(browser);
+  const [host, guest] = phones;
+  const setting = (name: string) => host!.page.getByRole('radiogroup', { name });
+  await host!.page.getByRole('radio', { name: 'Длинная' }).click();
+  await host!.page.getByRole('radio', { name: 'С родителями' }).click();
+  await expect(setting('Чужими словами')).toBeVisible();
+  await expect(setting('Вырвано из контекста')).toHaveCount(0); // not with parents
+  await host!.page.getByRole('radio', { name: 'С друзьями' }).click();
+  await expect(setting('Вырвано из контекста').getByRole('radio', { name: 'Есть' })).toBeChecked();
+  // With everything else off every stop ends with this card.
+  for (const other of ['Чей факт?', 'Битвы шуток', 'Правда о герое', 'Правда или бред', 'Чужими словами']) await setting(other).getByRole('radio', { name: 'Нет' }).click();
+  await expect(guest!.page.getByText('Вырвано из контекста: Есть')).toBeVisible();
+  await start(host!.page).click();
+  await next(host!.page).click();
+  await playQuestions(phones);
+
+  const ready = (page: Page) => page.getByRole('button', { name: 'Готово' });
+  const questions: string[] = [];
+  for (const { page, name } of phones) {
+    await expect(page.getByLabel('Твой ответ')).toBeVisible();
+    questions.push(await page.locator('.trip-question').innerText());
+    await page.getByLabel('Твой ответ').fill(`Лучше, чем ничего (${name})`);
+    await ready(page).click();
+  }
+  await onAll(phones, (page) => expect(page.getByLabel('Заголовок')).toBeVisible());
+  for (const { page, name } of phones) {
+    await expect(page.locator('.fact')).toContainText('Лучше, чем ничего');
+    await expect(page.locator('.fact')).not.toContainText(name); // not their own
+    // The question of the answer is a surprise.
+    for (const [i, question] of questions.entries()) if (phones[i]!.name !== name) await expect(page.getByText(question)).toHaveCount(0);
+  }
+  const { page } = guest!;
+  await page.getByLabel('Заголовок').fill(`Отзыв: ${guest!.name}`);
+  await page.waitForTimeout(1200); // the draft leaves once a second
+  await page.reload();
+  await expect(page.getByLabel('Заголовок')).toHaveValue(`Отзыв: ${guest!.name}`);
+  for (const phone of phones) {
+    await phone.page.getByLabel('Заголовок').fill(`Отзыв: ${phone.name}`);
+    await ready(phone.page).click();
+  }
+
+  await onAll(phones, async (p) => {
+    await expect(p.getByText('Что смешнее?')).toBeVisible();
+    await expect(choice(p)).toHaveCount(4);
+    await expect(p.locator('.own-joke')).toHaveCount(2); // one's headline and one's answer
+  });
+  await onAll(phones, (p) => choice(p).and(p.locator(':enabled')).first().click());
+  const rows = page.locator('.reveal li');
+  await expect(rows).toHaveCount(4);
+  for (const [i, { name }] of phones.entries()) {
+    await expect(rows.filter({ hasText: `Отзыв: ${name}` }).locator('.reveal-name')).toContainText(name);
+    await expect(page.getByText(`А вопрос был: ${questions[i]}`)).toBeVisible();
+  }
+  await next(host!.page).click();
   await expect(page.getByText('Остановка позади')).toBeVisible();
 });

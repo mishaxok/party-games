@@ -4,6 +4,7 @@ import { shuffle } from '../../random.js';
 import type { AboutUsCard } from './cards/aboutUs.js';
 import type { Stop, StopCard, WhoContent, WorldFact } from './content.js';
 import { inCircle, pairUp } from './battles.js';
+import type { ContextCard } from './cards/context.js';
 import type { QuipCard } from './cards/quip.js';
 import type { RemixCard } from './cards/remix.js';
 import type { FinalCard } from './cards/twoTruths.js';
@@ -17,11 +18,11 @@ import type { PlannedStop, WhoMemory } from './state.js';
 type Random = () => number;
 
 /** The cards this version can play. */
-export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'remix';
+export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'remix' | 'context';
 /** As it is in the content, at the stops. */
 export type PlannedCard = Extract<StopCard, { type: TripCardType }>;
 /** As it is played: the jokes come several at once, each with its authors; the facts belong to no stop. */
-export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' | 'whose' }> | QuipCard | HeroTruthCard | FactCard | FinalCard | AboutUsCard | WhoseCard | SyncCard | RemixCard;
+export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' | 'whose' }> | QuipCard | HeroTruthCard | FactCard | FinalCard | AboutUsCard | WhoseCard | SyncCard | RemixCard | ContextCard;
 
 /** Before the special card. HEROES_PER_STOP in shared counts the heroes of this list. */
 const CARDS_OF_A_STOP: readonly TripCardType[] = ['vote', 'vote', 'hero', 'hero'];
@@ -115,8 +116,8 @@ export function buildPlan(
     const last = special[i];
     const types: readonly TripCardType[] = last ? [...CARDS_OF_A_STOP, last] : CARDS_OF_A_PLAIN_STOP;
     const cards: PlannedStop['cards'] = types.map((type) => {
-      // Its questions are chosen when it begins (`dealRemix`): only then it is known for how many.
-      if (type === 'remix') return { type, id: `${stop.id}.remix` };
+      // Its questions are chosen when it begins (`dealRemix`, `dealContext`): only then it is known for how many.
+      if (type === 'remix' || type === 'context') return { type, id: `${stop.id}.${type}` };
       const cards: readonly Pickable[] = type === 'truthWorld' ? facts.filter(({ id }) => !factsOfTrip.has(id)) : cardsOf([stop], type, settings.level, used);
       const card = pickFresh(cards, seen.seenCards, settings.level, random) ?? pickOldest(cards, seen.seenCards);
       if (!card) throw new Error(`Stop "${stop.id}" has too few "${type}" cards`);
@@ -225,30 +226,50 @@ export function dealQuips(
   return { type: 'quip', format: 'single', id: first, ids: cards.map(({ id }) => id), tasks };
 }
 
+interface Known {
+  except: ReadonlySet<string>;
+  seen: readonly string[];
+}
+
+/** Questions that belong to no stop, no two the same. A trip of one kind of cards may run out of them: then the old ones come again. */
+function choosePrompts(all: readonly Pickable[], count: number, level: WhoLevel, { except, seen }: Known, random: Random): Pickable[] {
+  const chosen: Pickable[] = [];
+  while (chosen.length < count) {
+    const left = all.filter((prompt) => prompt.level <= level && !chosen.includes(prompt));
+    const unused = left.filter((prompt) => !except.has(prompt.id));
+    const prompt = pickFresh(unused, seen, level, random) ?? pickOldest(unused, seen) ?? pickOldest(left, seen);
+    if (!prompt) throw new Error('Too few questions');
+    chosen.push(prompt);
+  }
+  return chosen;
+}
+
+/** "Out of context": a question for everybody, and who gets whose answer. */
+export function dealContext({ context }: Pick<WhoContent, 'context'>, id: string, level: WhoLevel, known: Known, players: Players, random: Random): ContextCard {
+  const questions = choosePrompts(context, players.length, level, known, random);
+  const ids = players.map((player) => player.id);
+  return {
+    type: 'context',
+    id,
+    ids: questions.map((question) => question.id),
+    questions: Object.fromEntries(ids.map((playerId, i) => [playerId, questions[i]!.text])),
+    circle: shuffle(ids, random),
+    places: shuffle(ids, random),
+  };
+}
+
 /** "In other people's words": a warm-up for everybody and a question for every battle. They belong to no stop. */
 export function dealRemix(
   { remix }: Pick<WhoContent, 'remix'>,
   id: string,
   level: WhoLevel,
-  { except, seen }: { except: ReadonlySet<string>; seen: readonly string[] },
+  known: Known,
   players: Players,
   random: Random,
 ): RemixCard {
-  const choose = (all: readonly Pickable[], count: number) => {
-    const chosen: Pickable[] = [];
-    while (chosen.length < count) {
-      const left = all.filter((prompt) => prompt.level <= level && !chosen.includes(prompt));
-      // A trip of these cards only may run out of questions: then the old ones come again.
-      const unused = left.filter((prompt) => !except.has(prompt.id));
-      const prompt = pickFresh(unused, seen, level, random) ?? pickOldest(unused, seen) ?? pickOldest(left, seen);
-      if (!prompt) throw new Error('Too few questions for "remix"');
-      chosen.push(prompt);
-    }
-    return chosen;
-  };
   const groups = pairUp(players.map((player) => player.id), random);
-  const warmups = choose(remix.warmups, players.length);
-  const questions = choose(remix.questions, groups.length);
+  const warmups = choosePrompts(remix.warmups, players.length, level, known, random);
+  const questions = choosePrompts(remix.questions, groups.length, level, known, random);
   return {
     type: 'remix',
     id,

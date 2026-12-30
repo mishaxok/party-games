@@ -16,7 +16,7 @@ export const content = loadWhoContent(fileURLToPath(new URL('../../../../content
 export const who = whoGame(content, { metrics: createMetrics() });
 
 /** No special cards: every stop is three votes and two heroes. */
-export const PLAIN = { jokes: false, whose: false, heroTruth: false, facts: false, remix: false } as const satisfies Partial<WhoSettings>;
+export const PLAIN = { jokes: false, whose: false, heroTruth: false, facts: false, remix: false, context: false } as const satisfies Partial<WhoSettings>;
 
 /** Players p1 (the host), p2, p3… called P1, P2, P3… */
 export class Table {
@@ -130,6 +130,10 @@ export class Table {
     }
     if (card.type === 'remix' && card.entry) return [`${playerId} любит тёплые булочки по утрам`];
     if (card.type === 'remix' && card.words) return [2, 0, 1];
+    if (card.type === 'context') {
+      if (card.entry) return [`${card.quote ? 'headline' : 'answer'} of ${playerId}`];
+      return card.canVote ? card.pairs!.findIndex((_, i) => !card.own.includes(i)) : null;
+    }
     if (card.type !== 'quip' && card.type !== 'remix') return card.type === 'vote' ? 'p1' : 0;
     if (card.type === 'quip' && card.entry) return card.entry.texts.map((_, i) => `joke of ${playerId}${i > 0 ? `, ${i + 1}` : ''}`);
     return card.battle!.canVote ? card.battle!.jokes.findIndex((_, i) => i !== card.battle!.own) : null;
@@ -137,7 +141,7 @@ export class Table {
   /** `answer`: the same for everybody; jokes and lies are never the same. */
   answerAll(answer?: string | number): void {
     const { id } = this.trip.step;
-    const isWritten = ['quip', 'remix', 'truthHero', 'truthWorld', 'twoTruths', 'aboutUs', 'whose', 'sync'].includes(this.trip.current!.card.type);
+    const isWritten = ['quip', 'remix', 'context', 'truthHero', 'truthWorld', 'twoTruths', 'aboutUs', 'whose', 'sync'].includes(this.trip.current!.card.type);
     for (const player of this.ids) {
       if (this.trip.step.id !== id) return;
       const own = isWritten || answer === undefined ? this.someAnswer(player) : answer;
@@ -153,7 +157,7 @@ export class Table {
     }
   }
   /** To the next card of the type, with nobody having answered yet. */
-  toCard(type: 'vote' | 'hero' | 'quip' | 'remix' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync'): void {
+  toCard(type: 'vote' | 'hero' | 'quip' | 'remix' | 'context' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync'): void {
     this.playUntil((trip) => trip.step.kind === 'choice' && trip.current!.card.type === type);
   }
   /** To the end of the trip. */

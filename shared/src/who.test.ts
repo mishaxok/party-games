@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { chosenSpecialCards, specialCards, WHO_LENGTHS, WHO_STOPS } from './who.js';
 
-const all = { jokes: true, whose: true, heroTruth: true, facts: true, remix: true };
+const all = { jokes: true, whose: true, heroTruth: true, facts: true, remix: true, context: true, level: 1 } as const;
 
 describe('the special cards of a trip', () => {
   it('one for every stop, for three players without "whose fact is it"', () => {
     for (const length of WHO_LENGTHS) {
       for (const players of [3, 4, 10]) {
-        expect(specialCards(length, players)).toHaveLength(WHO_STOPS[length]);
-        expect(chosenSpecialCards({ ...all, length }, players)).toEqual(specialCards(length, players));
+        expect(specialCards({ length, level: 1 }, players)).toHaveLength(WHO_STOPS[length]);
+        expect(chosenSpecialCards({ ...all, length }, players)).toEqual(specialCards({ length, level: 1 }, players));
       }
-      for (const card of ['whose', 'remix']) expect(specialCards(length, 3)).not.toContain(card);
+      for (const card of ['whose', 'remix', 'context']) expect(specialCards({ length, level: 1 }, 3)).not.toContain(card);
     }
   });
 
@@ -22,9 +22,16 @@ describe('the special cards of a trip', () => {
   });
 
   it('"in other people\'s words": once, on a long trip', () => {
-    expect(WHO_LENGTHS.filter((length) => specialCards(length, 4).includes('remix'))).toEqual(['long']);
+    expect(WHO_LENGTHS.filter((length) => specialCards({ length, level: 1 }, 4).includes('remix'))).toEqual(['long']);
     expect(chosenSpecialCards({ ...all, length: 'long' }, 4)[4]).toBe('remix');
-    expect(chosenSpecialCards({ ...all, length: 'long', remix: false }, 4)[4]).toBe('truthHero');
+    expect(chosenSpecialCards({ ...all, length: 'long', remix: false }, 4)[4]).toBe('context');
+  });
+
+  it('"out of context": the last of a long trip, but not with parents', () => {
+    expect(WHO_LENGTHS.filter((length) => specialCards({ length, level: 1 }, 4).includes('context'))).toEqual(['long']);
+    expect(chosenSpecialCards({ ...all, length: 'long' }, 4)[5]).toBe('context');
+    expect(chosenSpecialCards({ ...all, length: 'long', level: 0 }, 4)[5]).toBe('truthHero');
+    expect(chosenSpecialCards({ ...all, length: 'long', context: false }, 4)[5]).toBe('whose');
   });
 
   it('none if all of this trip are off, whatever the others are', () => {

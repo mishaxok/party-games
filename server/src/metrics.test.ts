@@ -35,6 +35,7 @@ describe('metrics', () => {
       'party_cards_played_total{type="whose"} 0',
       'party_cards_played_total{type="sync"} 0',
       'party_cards_played_total{type="remix"} 0',
+      'party_cards_played_total{type="context"} 0',
       'party_errors_total{kind="round_not_saved"} 0',
       'party_errors_total{kind="settings_not_saved"} 0',
       'party_errors_total{kind="http_handler"} 0',
