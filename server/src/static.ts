@@ -1,8 +1,9 @@
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { GAMES } from '@party/shared';
+import { originOf, withPreview } from './linkPreview.js';
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -69,6 +70,17 @@ async function sendFile(
     .pipe(res);
 }
 
+/** The app itself: one file for every address, only its title and link preview differ. */
+async function sendPage(req: IncomingMessage, res: ServerResponse, indexPath: string, pathname: string): Promise<void> {
+  const page = Buffer.from(withPreview(await readFile(indexPath, 'utf8'), pathname, originOf(req)));
+  res.writeHead(200, {
+    'Content-Type': MIME_TYPES['.html'],
+    'Content-Length': page.length,
+    'Cache-Control': cacheControlFor('/index.html'),
+  });
+  res.end(req.method === 'HEAD' ? undefined : page);
+}
+
 /**
  * Serves the built frontend from `rootDir`.
  * Returns false when the request is not ours, so the caller can answer 404.
@@ -102,7 +114,7 @@ export async function serveStatic(
   // Client-side routes like /spy/ABCD have no file: hand out the app itself.
   const indexPath = path.join(root, 'index.html');
   if (isAppRoute(pathname) && (await isFile(indexPath))) {
-    await sendFile(req, res, indexPath, '/index.html');
+    await sendPage(req, res, indexPath, pathname);
     return true;
   }
 

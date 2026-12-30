@@ -3,19 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="«Шпион» — игра для компании: заходите с телефонов по ссылке или QR-коду." />
+    <!-- The server puts here the title and the link preview of the address (server/src/linkPreview.ts) -->
+    <!-- preview -->
+    <title>Игры для компании</title>
+    <meta name="description" content="Все заходят с телефонов по коду. Ничего скачивать не надо." />
+    <!-- /preview -->
     <meta name="theme-color" content="#6d4aff" />
     <!-- "Add to Home Screen": opens like an app, without the browser bar -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Шпион" />
+    <meta name="apple-mobile-web-app-title" content="Игры" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- Before anything is painted: the saved colour theme (not a module on purpose) -->
     <script src="/theme-boot.js"></script>
-    <title>Шпион</title>
   </head>
   <body>
     <div id="root"></div>

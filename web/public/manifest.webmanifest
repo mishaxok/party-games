@@ -1,8 +1,9 @@
 {
-  "name": "Шпион — игра для компании",
-  "short_name": "Шпион",
+  "id": "/spy",
+  "name": "Игры для компании",
+  "short_name": "Игры",
   "lang": "ru",
-  "start_url": "/spy",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
