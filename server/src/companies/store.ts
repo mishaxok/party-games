@@ -1,8 +1,8 @@
 // Companies: pinned rooms with a permanent code and a name (SPEC 4). The table says which codes
-// are taken and by whom, and keeps the room's last settings; the room itself lives in memory
-// while someone is in it.
-import { MAX_COMPANIES_PER_OWNER } from '@party/shared';
-import type { Database } from '../db/database.js';
+// are taken and by whom, and keeps the game played last and the settings of every game; the room
+// itself lives in memory while someone is in it.
+import { MAX_COMPANIES_PER_OWNER, SPY } from '@party/shared';
+import { transaction, type Database } from '../db/database.js';
 import { hashOwnerToken } from '../owner.js';
 
 export interface Company {
@@ -11,11 +11,8 @@ export interface Company {
   /** SHA-256 of the owner's token: to recognise the owner when they come in. */
   ownerTokenHash: string;
   createdAt: string;
-  /**
-   * The room's settings as last saved (saveSettings), or null if none or unreadable.
-   * Not trusted: an older version may have written them (see restoreSettings in games/spy/settings.ts).
-   */
-  settings: unknown;
+  /** The id of the game its room played last; null: not saved yet. */
+  lastGame: string | null;
 }
 
 export type CreateCompanyResult =
@@ -31,8 +28,13 @@ export interface CompanyStore {
    * Everything recorded about it goes too: its tables reference companies ON DELETE CASCADE.
    */
   remove(code: string, ownerTokenHash: string): boolean;
-  /** Remembers the room's settings, so that it opens with them again. */
-  saveSettings(code: string, settings: object): void;
+  /** Remembers that the room plays this game (its id) with these settings, so that it opens with them again. */
+  saveSettings(code: string, game: string, settings: object): void;
+  /**
+   * The settings of a game as last saved, or null if none or unreadable.
+   * Not trusted: an older version may have written them (see restoreSlot in core/game.ts).
+   */
+  settingsOf(code: string, game: string): unknown;
 }
 
 interface CompanyRow {
@@ -40,11 +42,11 @@ interface CompanyRow {
   name: string;
   owner_token_hash: string;
   created_at: string;
-  settings: string | null;
+  last_game: string | null;
 }
 
-function parseSettings(json: string | null): unknown {
-  if (json === null) return null;
+function parseSettings(json: string | null | undefined): unknown {
+  if (json == null) return null;
   try {
     return JSON.parse(json) as unknown;
   } catch {
@@ -58,11 +60,21 @@ export function createCompanyStore(
   now: () => string = () => new Date().toISOString(),
 ): CompanyStore {
   const selectOne = db.prepare(
-    'SELECT code, name, owner_token_hash, created_at, settings FROM companies WHERE code = ?',
+    'SELECT code, name, owner_token_hash, created_at, last_game FROM companies WHERE code = ?',
   );
   const countOwned = db.prepare('SELECT count(*) AS n FROM companies WHERE owner_token_hash = ?');
   const remove = db.prepare('DELETE FROM companies WHERE code = ? AND owner_token_hash = ?');
-  const updateSettings = db.prepare('UPDATE companies SET settings = ? WHERE code = ?');
+  const updateLastGame = db.prepare('UPDATE companies SET last_game = ? WHERE code = ?');
+  // "Spy" was the first game of companies: its settings are in the company's own row (migrations 5 and 7).
+  const selectSpySettings = db.prepare('SELECT settings FROM companies WHERE code = ?');
+  const updateSpySettings = db.prepare('UPDATE companies SET settings = ? WHERE code = ?');
+  const selectSettings = db.prepare('SELECT settings FROM company_games WHERE company_code = ? AND game = ?');
+  // SELECT instead of VALUES: a company that is gone gets no row, and it is not an error.
+  const upsertSettings = db.prepare(`
+    INSERT INTO company_games (company_code, game, settings)
+    SELECT code, ?, ? FROM companies WHERE code = ?
+    ON CONFLICT (company_code, game) DO UPDATE SET settings = excluded.settings
+  `);
   const insert = db.prepare(
     'INSERT INTO companies (code, name, owner_token_hash, created_at) VALUES (?, ?, ?, ?)',
   );
@@ -75,7 +87,7 @@ export function createCompanyStore(
         name: row.name,
         ownerTokenHash: row.owner_token_hash,
         createdAt: row.created_at,
-        settings: parseSettings(row.settings),
+        lastGame: row.last_game,
       }
     );
   }
@@ -88,7 +100,7 @@ export function createCompanyStore(
       if (get(code)) return { ok: false, error: 'CODE_TAKEN' };
       const { n } = countOwned.get(owner) as { n: number };
       if (n >= MAX_COMPANIES_PER_OWNER) return { ok: false, error: 'TOO_MANY_COMPANIES' };
-      const company: Company = { code, name, ownerTokenHash: owner, createdAt: now(), settings: null };
+      const company: Company = { code, name, ownerTokenHash: owner, createdAt: now(), lastGame: null };
       insert.run(code, name, owner, company.createdAt);
       return { ok: true, company };
     },
@@ -97,8 +109,18 @@ export function createCompanyStore(
       return remove.run(code, ownerTokenHash).changes > 0;
     },
 
-    saveSettings(code, settings) {
-      updateSettings.run(JSON.stringify(settings), code);
+    saveSettings(code, game, settings) {
+      const json = JSON.stringify(settings);
+      transaction(db, () => {
+        if (game === SPY.id) updateSpySettings.run(json, code);
+        else upsertSettings.run(game, json, code);
+        updateLastGame.run(game, code);
+      });
+    },
+
+    settingsOf(code, game) {
+      const row = game === SPY.id ? selectSpySettings.get(code) : selectSettings.get(code, game);
+      return parseSettings((row as { settings: string | null } | undefined)?.settings);
     },
   };
 }

@@ -41,6 +41,14 @@ function parsePatch(patch: unknown): Partial<WhoSettings> | null {
   return result;
 }
 
+/** The settings a company has saved. An older version may have written them: a field that is wrong now is the default one. */
+export function restoreSettings(saved: unknown): WhoSettings {
+  const settings = defaultSettings();
+  if (typeof saved !== 'object' || saved === null) return settings;
+  for (const [field, value] of Object.entries(saved)) Object.assign(settings, parsePatch({ [field]: value }));
+  return settings;
+}
+
 export function changeSettings(slot: WhoSlot, patch: unknown): SlotResult<WhoSlot, SettingsErrorCode> {
   if (slot.state?.phase === 'playing') return { ok: false, error: 'GAME_IN_PROGRESS' };
   const changes = parsePatch(patch);

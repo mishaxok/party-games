@@ -314,7 +314,6 @@ export const ru = {
     pin: {
       NOT_IN_ROOM,
       NOT_HOST: 'Закрепить комнату может только хост',
-      NOT_IN_THIS_GAME: 'Комнату этой игры закрепить пока нельзя',
       ALREADY_PINNED: 'Комната уже закреплена',
       INVALID_COMPANY_NAME: `Введи название (до ${MAX_COMPANY_NAME_LENGTH} символов)`,
       TOO_MANY_TRIES: 'Слишком много закреплённых комнат за день — попробуй завтра',
@@ -332,7 +331,6 @@ export const ru = {
       NOT_HOST: 'Игру меняет только хост',
       GAME_IN_PROGRESS: 'Партия уже идёт — игру можно сменить после неё',
       UNKNOWN_GAME: 'Такой игры на сервере нет — обнови страницу',
-      NOT_IN_THIS_GAME: 'Комната компании пока играет только в одну игру',
       NO_RESPONSE,
     } satisfies Record<SetGameErrorCode | 'NO_RESPONSE', string>,
     settings: {

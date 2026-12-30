@@ -140,8 +140,7 @@ export function LobbyScreen({
         ))}
       </ul>
 
-      {/* A company's room keeps its game: the server remembers the settings of one game only. */}
-      <GamePicker games={games} current={game} canChoose={isHost && !room.company} onChoose={setGame} />
+      <GamePicker games={games} current={game} canChoose={isHost} onChoose={setGame} />
 
       <screens.LobbySettings
         room={room}
@@ -151,15 +150,7 @@ export function LobbyScreen({
         onAddPack={onAddPack}
       />
 
-      {game.info.companies && (
-        <CompanyPanel
-          code={room.code}
-          company={room.company}
-          isHost={isHost}
-          onPin={onPin}
-          onDelete={onDeleteCompany}
-        />
-      )}
+      <CompanyPanel code={room.code} company={room.company} isHost={isHost} onPin={onPin} onDelete={onDeleteCompany} />
 
       {/* Always within thumb reach: the host doesn't have to scroll past the QR and settings. */}
       <div className="action-bar">

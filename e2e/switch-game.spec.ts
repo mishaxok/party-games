@@ -78,18 +78,35 @@ test('"Spy", then "Кто из нас?", then "Spy" again: the same room, the se
   expect((await peekCards([...phones, late])).size).toBe(4);
 });
 
-test('a company plays one game: no choice in its room; once it is deleted, there is', async ({ browser }) => {
-  const host = await openPhone(browser, 'Миша');
-  const { page } = host;
-  await gatherInRoom([host]);
-  await expect(picker(page)).toBeVisible();
+test('a company comes back to its last game, and each game to its settings', async ({ browser }) => {
+  const [host, guest] = await Promise.all(['Миша', 'Аня'].map((name) => openPhone(browser, name)));
+  const { page } = host!;
+  await gatherInRoom([host!]);
+  const code = page.url().slice(-4);
+  await page.getByRole('radio', { name: '6 мин' }).click();
   await page.getByRole('button', { name: 'Закрепить комнату' }).click();
   await page.getByLabel('Название компании').fill('Пятничные');
   await page.getByRole('button', { name: /^Закрепить/ }).click();
   await expect(page.locator('.company-name')).toContainText('Пятничные');
-  await expect(picker(page)).toHaveCount(0);
-  await expect(page.getByText('Во что играем: Шпион')).toBeVisible();
-  await page.getByRole('button', { name: 'Удалить компанию' }).click();
-  await page.getByRole('button', { name: 'Да, удалить' }).click();
-  await expect(picker(page)).toBeVisible();
+
+  await picker(page).getByRole('radio', { name: 'Кто из нас?' }).click();
+  await expect(page).toHaveURL(new RegExp(`/who/${code}$`));
+  await expect(page.locator('.company-name')).toContainText('Пятничные');
+  await page.getByRole('radio', { name: 'Короткая' }).click();
+  await expect(page.getByRole('radio', { name: 'Короткая' })).toBeChecked();
+  await page.getByRole('button', { name: 'Выйти из комнаты' }).click();
+
+  // The room is closed. A friend opens it by the first link there was, the one of "Spy".
+  const friend = guest!.page;
+  await friend.goto(`/spy/${code}`);
+  await typeName(friend, 'Аня');
+  await friend.getByRole('button', { name: 'Войти в комнату' }).click();
+  await expect(friend).toHaveURL(new RegExp(`/who/${code}$`));
+  await expect(friend.locator('.company-name')).toContainText('Пятничные');
+  await expect(picker(friend).getByRole('radio', { name: 'Кто из нас?' })).toBeChecked();
+  await expect(friend.getByRole('radio', { name: 'Короткая' })).toBeChecked();
+
+  await picker(friend).getByRole('radio', { name: 'Шпион' }).click();
+  await expect(friend).toHaveURL(new RegExp(`/spy/${code}$`));
+  await expect(friend.getByRole('radio', { name: '6 мин' })).toBeChecked();
 });

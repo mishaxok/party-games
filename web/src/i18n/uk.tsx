@@ -305,7 +305,6 @@ export const uk: Texts = {
     pin: {
       NOT_IN_ROOM,
       NOT_HOST: 'Закріпити кімнату може лише хост',
-      NOT_IN_THIS_GAME: 'Кімнату цієї гри закріпити поки не можна',
       ALREADY_PINNED: 'Кімнату вже закріплено',
       INVALID_COMPANY_NAME: `Введи назву (до ${MAX_COMPANY_NAME_LENGTH} символів)`,
       TOO_MANY_TRIES: 'Забагато закріплених кімнат за день — спробуй завтра',
@@ -323,7 +322,6 @@ export const uk: Texts = {
       NOT_HOST: 'Гру змінює лише хост',
       GAME_IN_PROGRESS: 'Партія вже триває — гру можна змінити після неї',
       UNKNOWN_GAME: 'Такої гри на сервері немає — онови сторінку',
-      NOT_IN_THIS_GAME: 'Кімната компанії поки грає лише в одну гру',
       NO_RESPONSE,
     },
     settings: {

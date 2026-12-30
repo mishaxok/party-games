@@ -4,8 +4,9 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Server } from 'socket.io';
 import { io as connect, type Socket } from 'socket.io-client';
-import { createCompanyStore } from '../companies/store.js';
+import { createCompanyStore, type CompanyStore } from '../companies/store.js';
 import { openDatabase } from '../db/database.js';
+import { newOwnerToken } from '../owner.js';
 import type { GameAction, GameContext, GameDefinition, Moment } from './game.js';
 import type { GameSlot } from './rooms.js';
 import { registerRooms, type RoomServer } from './socket.js';
@@ -22,7 +23,7 @@ function clockGame(told: string[], options: { keepsPlaces: boolean; stuck?: bool
   return {
     info: { id, path: `/${id}`, minPlayers: 1, maxPlayers: 5 },
     newSlot: () => ({ settings: {}, memory: {}, state: null }),
-    restoreSlot: () => ({ settings: {}, memory: {}, state: null }),
+    restoreSlot: (saved) => ({ settings: (saved ?? {}) as object, memory: {}, state: null }),
     changeSettings: (slot, patch) => ({ ok: true, slot: { ...slot, settings: patch as object } }),
     catalog: (lang) => ({ of: id, lang }),
     canStart: () => ({ ok: true }),
@@ -57,6 +58,7 @@ describe('the core over Socket.IO', () => {
   let io: Server;
   let http: HttpServer;
   let server: RoomServer;
+  let companies: CompanyStore;
   let told: string[];
   /** The same of the second game, and who came into it. */
   let toldOther: string[];
@@ -78,7 +80,8 @@ describe('the core over Socket.IO', () => {
       onChange: (before: Moment<Slot>, after: Moment<Slot>) =>
         void heard.push(`changed: ${before.game.state?.phase ?? 'lobby'} -> ${after.game.state?.phase ?? 'lobby'}`),
     };
-    server = registerRooms(io, [game, other], 'clock', createCompanyStore(openDatabase(':memory:')), {
+    companies = createCompanyStore(openDatabase(':memory:'));
+    server = registerRooms(io, [game, other], 'clock', companies, {
       reconnectGraceMs: GRACE_MS,
     });
     await new Promise<void>((resolve) => http.listen(0, resolve));
@@ -387,16 +390,61 @@ describe('the core over Socket.IO', () => {
       expect(told).toEqual([]);
     });
 
-    it('a company keeps its game; once it is deleted, the room may play another', async () => {
-      await start();
-      const ann = await enter('Ann');
-      expect(await setGame(ann, 'other')).toEqual({ ok: true });
-      expect(await ann.socket.emitWithAck('room:pin', { name: 'Friends' })).toEqual({ ok: false, error: 'NOT_IN_THIS_GAME' });
-      expect(await setGame(ann, 'clock')).toEqual({ ok: true });
-      expect((await ann.socket.emitWithAck('room:pin', { name: 'Friends' })).ok).toBe(true);
-      expect(await setGame(ann, 'other')).toEqual({ ok: false, error: 'NOT_IN_THIS_GAME' });
-      expect(await ann.socket.emitWithAck('company:delete')).toEqual({ ok: true });
-      expect(await setGame(ann, 'other')).toEqual({ ok: true });
+    describe('in the room of a company', () => {
+      /** Everybody leaves, and Bob is the first to come back. */
+      async function reopened(ann: Phone) {
+        ann.socket.emit('room:leave');
+        await expect.poll(() => server.rooms()).toBe(0);
+        const socket = plug();
+        const entered = await socket.emitWithAck('room:join', { name: 'Bob', code: ann.session.code });
+        return { socket, game: entered.room.game, catalog: entered.catalog };
+      }
+
+      it('it opens with the last game, and every game has its settings', async () => {
+        await start();
+        const ann = await enter('Ann');
+        expect((await ann.socket.emitWithAck('room:pin', { name: 'Friends' })).ok).toBe(true);
+        await ann.socket.emitWithAck('room:updateSettings', { loud: true });
+        expect(await setGame(ann, 'other')).toEqual({ ok: true });
+        await ann.socket.emitWithAck('room:updateSettings', { loud: false });
+
+        const bob = await reopened(ann);
+        expect(bob.game).toEqual({ id: 'other', from: 'other', settings: { loud: false } });
+        expect(bob.catalog).toMatchObject({ of: 'other' });
+        const heard: any[] = [];
+        bob.socket.on('room:game', (data) => heard.push(data.room.game));
+        expect(await bob.socket.emitWithAck('room:setGame', { game: 'clock' })).toEqual({ ok: true });
+        await expect.poll(() => heard).toEqual([{ id: 'clock', from: 'clock', settings: { loud: true } }]);
+      });
+
+      it('changing the game is enough to remember it', async () => {
+        await start();
+        const ann = await enter('Ann');
+        await ann.socket.emitWithAck('room:pin', { name: 'Friends' });
+        await setGame(ann, 'other');
+        expect((await reopened(ann)).game).toEqual({ id: 'other', from: 'other', settings: {} });
+      });
+
+      it('pinned after a change of the game: the settings of the one before are kept too', async () => {
+        await start();
+        const ann = await enter('Ann');
+        await ann.socket.emitWithAck('room:updateSettings', { loud: true });
+        await setGame(ann, 'other');
+        expect((await ann.socket.emitWithAck('room:pin', { name: 'Friends' })).ok).toBe(true);
+        expect(companies.get(ann.session.code)?.lastGame).toBe('other');
+        expect(companies.settingsOf(ann.session.code, 'clock')).toEqual({ loud: true });
+      });
+
+      it('pinned before the last game was kept, or it is gone from the site: the first game', async () => {
+        await start();
+        companies.create(newOwnerToken(), 'QQQQ', 'Old');
+        companies.create(newOwnerToken(), 'WWWW', 'Odd');
+        companies.saveSettings('WWWW', 'chess', {});
+        for (const code of ['QQQQ', 'WWWW']) {
+          const entered = await plug().emitWithAck('room:join', { name: 'Ann', code });
+          expect(entered.room.game.id).toBe('clock');
+        }
+      });
     });
   });
 
