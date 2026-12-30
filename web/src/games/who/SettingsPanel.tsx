@@ -17,8 +17,10 @@ import {
 } from '@party/shared';
 import { useLang, useT } from '../../i18n';
 import type { LobbySettingsProps } from '../../room/game';
+import type { SettingsOutcome } from '../../room/outcomes';
 import { AdultPanel } from './AdultPanel';
 import { Narrator } from './Narrator';
+import { OwnPacks, PROGRAMS_WITH_OWN } from './OwnPacks';
 import { useWhoTexts } from './texts';
 
 interface ChoiceProps<Option extends string | number> {
@@ -53,7 +55,7 @@ function Choice<Option extends string | number>({ label, options, names, chosen,
   );
 }
 
-export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettingsProps<WhoRoomView, WhoCatalogInfo>) {
+export function SettingsPanel({ room, catalog, isHost, onUpdate, onAddPack }: LobbySettingsProps<WhoRoomView, WhoCatalogInfo>) {
   const t = useT();
   const lang = useLang();
   const texts = useWhoTexts();
@@ -87,9 +89,14 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
   const themes = catalog.themes.filter((theme) => theme.stops[settings.level] > 0);
   const chosenThemes = themes.filter((theme) => settings.themes.includes(theme.id));
 
-  async function update(patch: Partial<WhoSettings>) {
+  const ownProgram = PROGRAMS_WITH_OWN.find((program) => program === settings.program);
+  const ownChosen = room.game.ownPacks.filter(({ id }) => settings.packIds.includes(id));
+
+  const update = (patch: Partial<WhoSettings>) => run(() => onUpdate(patch));
+
+  async function run(change: () => Promise<SettingsOutcome>) {
     setError('');
-    const result = await onUpdate(patch);
+    const result = await change();
     if (!result.ok) setError(result.error === 'INVALID_SETTINGS' ? texts.errors.INVALID_ANSWER : t.errors.settings[result.error]);
   }
 
@@ -172,6 +179,11 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
           {hasStops && (
             <p>
               {text.themes}: <b>{chosenThemes.map((theme) => text.themeNames[theme.id]).join(', ') || '—'}</b>
+            </p>
+          )}
+          {ownProgram && ownChosen.length > 0 && (
+            <p>
+              {text.ownPacks}: <b>{ownChosen.map(({ title, questions }) => `${title} (${questions})`).join(', ')}</b>
             </p>
           )}
           <p className="muted hint-left">{t.settings.hostOnly}</p>
@@ -323,6 +335,15 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate }: LobbySettings
             </ul>
             {stopsAvailable < stops && <p className="problem">{text.fewStops(stopsAvailable, stops)}</p>}
           </div>
+        )}
+        {ownProgram && (
+          <OwnPacks
+            program={ownProgram}
+            inRoom={room.game.ownPacks}
+            chosenIds={settings.packIds}
+            onChoose={(packIds) => update({ packIds })}
+            onAdd={(packId, token) => run(() => onAddPack(packId, token))}
+          />
         )}
         {language}
         {error && <p className="error">{error}</p>}

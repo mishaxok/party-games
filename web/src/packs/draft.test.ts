@@ -166,3 +166,39 @@ describe('a pasted list', () => {
     expect(addList(emptyDraft(), ' \n ')).toMatchObject({ added: 0, skipped: 0, draft: { type: null } });
   });
 });
+
+describe('questions', () => {
+  const QUESTIONS: PackInput = {
+    type: 'questions',
+    title: 'Наши',
+    lang: 'ru',
+    items: [
+      { text: 'Кто опоздает?' },
+      { text: 'Кот пишет: ___' },
+      { text: 'Что {hero} ест?', options: ['Суп', 'Торт'] },
+      { text: 'Кто уснёт?' },
+      { text: 'Чай или кофе?', options: ['Чай', 'Кофе'] },
+    ],
+  };
+  const of = (...lines: string[]): PackDraft => ({ ...words(...lines), type: 'questions' });
+
+  it('are edited as lines, with the hero in the language of the player', () => {
+    const draft = draftFromPack(QUESTIONS, '{герой}');
+    expect(allItems(draft)[2]!.text).toBe('Что {герой} ест? | Суп | Торт');
+    expect(checkPack(input(draft))).toEqual({ ok: true, pack: QUESTIONS });
+  });
+
+  it('every mistake is at its line, and a long one has a limit of its own', () => {
+    const draft = of('Он ___ и ___', 'Да? | Да', `${'а'.repeat(121)}`, `Да или нет? | ${'а'.repeat(46)} | Нет`, 'Хорошо?', 'хорошо? | Да | Нет');
+    const problems = checkDraft(draft);
+    expect(allItems(draft).map(({ id }) => problems.get(`item:${id}`))).toEqual([
+      'ONE_GAP', 'OPTIONS_COUNT', 'QUESTION_TOO_LONG', 'QUESTION_TOO_LONG', undefined, 'REPEATED',
+    ]);
+  });
+
+  it('a pasted list is recognised, the same question with other options is a repeat', () => {
+    const { draft, added } = addList(emptyDraft(), 'Кто опоздает?\nКот: ___\nЧай? | Да | Нет', '{герой}');
+    expect([draft.type, added]).toEqual(['questions', 3]);
+    expect(addList(draft, 'чай? | Нет | Да\nЧто {hero} ест? | Суп | Торт', '{герой}')).toMatchObject({ added: 1, skipped: 1 });
+  });
+});

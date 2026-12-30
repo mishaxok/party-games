@@ -63,6 +63,13 @@ export const en: WhoTexts = {
       health: 'Sport',
       party: 'Party',
     },
+    ownPacks: 'Your own questions',
+    ownHint: {
+      trip: 'They come first until they run out. The level and the themes don’t apply to them.',
+      jokes: 'They come first until they run out. Only tasks with a gap ___ are of use here.',
+      sync: 'They come first until they run out. Tasks with a gap ___ are not used here.',
+    },
+    noOwn: 'No questions of your own yet.',
     forTwo: 'There are two of you: try “In sync” or “Lies about the world”.',
     fewStops: (have, need) => `Too few themes: they have ${countEn(have, 'stop')}, the trip needs ${need}`,
     fewHeroes: (heroes) => `Such a trip has ${heroes} heroes: not everybody gets to be one. Choose a longer trip for that.`,
