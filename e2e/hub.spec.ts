@@ -113,6 +113,19 @@ test('the games are side by side on a computer, one under another on a phone', a
   expect(right!.x).toBeGreaterThan(left!.x + left!.width);
 });
 
+test('every game and the packs lead back to the home page, a room does not', async ({ browser }) => {
+  const { page } = await openPhone(browser, 'Миша');
+  const back = page.getByRole('link', { name: 'Все игры' });
+  for (const path of ['/spy', '/who', '/packs']) {
+    await page.goto(path);
+    await back.click();
+    await expect(page).toHaveURL('/');
+  }
+  await createRoom(page, 'Миша', 'Шпион', '/spy');
+  await expect(page.locator('.players')).toBeVisible();
+  await expect(back).toBeHidden(); // nobody leaves by accident
+});
+
 test('an address the site does not know leads to the home page', async ({ page }) => {
   await page.goto('/who/ABCD/what');
   await expect(page).toHaveURL('/');

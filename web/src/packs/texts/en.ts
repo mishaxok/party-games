@@ -6,7 +6,7 @@ const { titleMax, itemMax, itemsMin, itemsMax, rolesMin, rolesMax, packsPerOwner
 
 export const en: PackTexts = {
   title: 'My packs',
-  toGame: '← To the game',
+  allGames: '← All games',
   about:
     'Your own sets of locations and words for the games. They belong to this browser: clear the site data and you lose access to them. Give an important pack a code with “Share” and write it down: the pack can be added again by it.',
   newPack: 'New pack',

@@ -32,6 +32,9 @@ export function HomeScreen({ title, initialCode, busy, error, onCreate, onJoin }
 
   return (
     <>
+      <a className="back-link" href="/">
+        {t.home.allGames}
+      </a>
       <h1>{title}</h1>
 
       <label className="field">

@@ -57,6 +57,7 @@ export const uk: Texts = {
     join: 'Увійти до кімнати',
     create: 'Створити кімнату',
     packs: 'Мої паки — власні локації та слова',
+    allGames: '← Усі ігри',
   },
 
   connection: {
