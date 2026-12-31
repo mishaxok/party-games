@@ -45,6 +45,7 @@ function anyAnswer(table: Table, playerId: string, alike: number, random: Random
       return oneOf(card.options!.length, card.own);
     case 'truthHero':
       return card.heroId === playerId ? null : oneOf(card.options!.length, card.own);
+    case 'mimic': // no trip has it yet
     case 'sync':
       return null; // not on a trip
     case 'twoTruths':

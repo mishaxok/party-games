@@ -434,7 +434,34 @@ export interface WhoSyncCard extends WhoCardBase {
   outcome: { answers: Record<string, string>; same: string[] } | null;
 }
 
-export type WhoCard = WhoSyncCard | WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoRemixCard | WhoContextCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
+/** Instead of a photo: this player goes on without one. */
+export const WHO_NO_PHOTO = 'no-photo';
+
+/**
+ * "Make this face": `text` is a situation, everybody takes a selfie with the face for it (`entry`; the photo
+ * itself goes to /api/photos), then the best of them (`pictures`) is chosen.
+ */
+export interface WhoMimicCard extends WhoCardBase {
+  type: 'mimic';
+  emoji: string;
+  /** While the photos are taken. `photo`: the id of yours; `skipped`: you play without one. */
+  entry: { photo: string | null; skipped: boolean } | null;
+  /** null: they are still being taken. On the reveal there may be less than two, then nobody has voted. `photo`: null if its author has left. */
+  pictures: { authorId: string; photo: string | null }[] | null;
+  canVote: boolean;
+  /** Your vote: whose photo. */
+  mine: string | null;
+  /** On the reveal. */
+  outcome: {
+    /** Player id -> votes for their photo. */
+    counts: Record<string, number>;
+    voted: boolean;
+    /** Voter id -> whose photo; null on a trip with anonymous votes. */
+    votes: Record<string, string> | null;
+  } | null;
+}
+
+export type WhoCard = WhoMimicCard | WhoSyncCard | WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoRemixCard | WhoContextCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
 
 /** What you are writing on a card, for your phone only: it is there again after a reload. */
 export interface WhoTextEntry {
@@ -532,7 +559,7 @@ export type WhoEnterResult = EnterResult<WhoRoomView, WhoCatalogInfo>;
 
 /** What a player may do (the event game:action). `step` is the id of the step it is meant for. */
 export type WhoAction =
-  /** A player's id, the number of an option, the texts, or the numbers of the words; `joker`: with your joker on it. Can be changed until the step ends. */
+  /** A player's id, WHO_NO_PHOTO, the number of an option, the texts, or the numbers of the words; `joker`: with your joker on it. Can be changed until the step ends. */
   | { type: 'answer'; step: string; answer: string | number | string[] | number[]; joker?: boolean }
   /** What is typed so far: it counts if the time runs out. After an answer: you are changing it. */
   | { type: 'draft'; step: string; texts: string[] | number[] }

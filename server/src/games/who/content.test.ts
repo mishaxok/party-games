@@ -68,6 +68,7 @@ describe('a mistake in the content is named, with its card', () => {
     ['no source', (d) => delete d.facts[0].source, /^fact\.1 source: /],
     ['a misspelt field', (d) => (cardOf(d, HERO).optionKind = 'emoji'), /^night-train\.hero\.1: .*optionKind/],
     ['an unknown theme', (d) => (d.stops[0].theme = 'space'), /^night-train theme: /],
+    ['a word for a face', (d) => (d.mimic[0].emoji = 'smile'), /^mimic\.1 emoji: must be a picture/],
     ['an event without lines', (d) => delete d.lines.game_end, /^lines\.game_end: /],
     ['an unknown event', (d) => (d.lines.game_over = ['Всё.']), /^lines: .*game_over/],
   ])('%s', (_, spoil, problem) => {
@@ -89,6 +90,7 @@ describe('a mistake in the content is named, with its card', () => {
     ['other pictures', (d) => (cardOf(d, 'night-train.hero.3').options[0] = '🐸'), 'night-train.hero.3'],
     ['another source', (d) => (d.facts[0].source = 'https://example.com'), 'fact.1'],
     ['a question less', (d) => d.sync.pop(), 'sync'],
+    ['another face', (d) => (d.mimic[0].emoji = '🐸'), 'mimic'],
     ['a line less', (d) => d.lines.lobby.pop(), 'lines.lobby'],
     ['another silent line', (d) => (d.silentOn.sync = [d.lines.lobby[0]]), 'silentOn.sync'],
   ])('a translation is the same but for the texts: %s', (_, spoil, id) => {

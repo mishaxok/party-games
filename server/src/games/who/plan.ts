@@ -5,6 +5,7 @@ import type { AboutUsCard } from './cards/aboutUs.js';
 import type { Stop, StopCard, WhoContent, WorldFact } from './content.js';
 import { inCircle, pairUp } from './battles.js';
 import type { ContextCard } from './cards/context.js';
+import type { MimicCard } from './cards/mimic.js';
 import type { QuipCard } from './cards/quip.js';
 import type { RemixCard } from './cards/remix.js';
 import type { FinalCard } from './cards/twoTruths.js';
@@ -18,11 +19,11 @@ import type { PlannedStop, WhoMemory } from './state.js';
 type Random = () => number;
 
 /** The cards this version can play. */
-export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'remix' | 'context';
+export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'remix' | 'context' | 'mimic';
 /** As it is in the content, at the stops. */
 export type PlannedCard = Extract<StopCard, { type: TripCardType }>;
 /** As it is played: the jokes come several at once, each with its authors; the facts belong to no stop. */
-export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' | 'whose' }> | QuipCard | HeroTruthCard | FactCard | FinalCard | AboutUsCard | WhoseCard | SyncCard | RemixCard | ContextCard;
+export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' | 'whose' }> | QuipCard | HeroTruthCard | FactCard | FinalCard | AboutUsCard | WhoseCard | SyncCard | RemixCard | ContextCard | MimicCard;
 
 /** Where the questions of the stops come from; `own`: those of the hosts' packs, which come first. */
 export type Questions = Pick<WhoContent, 'stops'> & { own?: readonly PlannedCard[] };
@@ -256,8 +257,8 @@ export function dealQuips(
 }
 
 /** Questions that belong to no stop, no two the same. A trip of one kind of cards may run out of them: then the old ones come again. */
-function choosePrompts(all: readonly Pickable[], count: number, level: WhoLevel, { except, seen }: Known, random: Random): Pickable[] {
-  const chosen: Pickable[] = [];
+function choosePrompts<Prompt extends Pickable>(all: readonly Prompt[], count: number, level: WhoLevel, { except, seen }: Known, random: Random): Prompt[] {
+  const chosen: Prompt[] = [];
   while (chosen.length < count) {
     const left = all.filter((prompt) => prompt.level <= level && !chosen.includes(prompt));
     const unused = left.filter((prompt) => !except.has(prompt.id));
@@ -280,6 +281,12 @@ export function dealContext({ context }: Pick<WhoContent, 'context'>, id: string
     circle: shuffle(ids, random),
     places: shuffle(ids, random),
   };
+}
+
+/** "Make this face": one situation for everybody. No trip has this card yet. */
+export function dealMimic({ mimic }: Pick<WhoContent, 'mimic'>, id: string, level: WhoLevel, known: Known, random: Random): MimicCard {
+  const [situation] = choosePrompts(mimic, 1, level, known, random);
+  return { type: 'mimic', id, ids: [situation!.id], emoji: situation!.emoji, text: situation!.text };
 }
 
 /** "In other people's words": a warm-up for everybody and a question for every battle. They belong to no stop. */

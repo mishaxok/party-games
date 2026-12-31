@@ -126,6 +126,9 @@ export type WorldFact = z.infer<typeof factSchema>;
 const promptSchema = z.strictObject({ ...card, text: template(MAX_QUESTION_LENGTH, {}) });
 export type Prompt = z.infer<typeof promptSchema>;
 
+/** A face to make: the emoji shows it, the text says when. */
+const situationSchema = promptSchema.extend({ emoji: text(8).refine((value) => !/[\p{L}\p{N}]/u.test(value), 'must be a picture') });
+
 /** Every player is dealt this many words of the others; whoever gets fewer is given spare ones. */
 export const DEALT_WORDS = 14;
 const words = z.array(text(20)).refine(different, 'two of them are the same');
@@ -153,17 +156,19 @@ const contentSchema = z
     }),
     /** "Out of context": ordinary questions, whose answers will be made fun of. */
     context: z.array(promptSchema),
+    /** "Make this face". */
+    mimic: z.array(situationSchema),
     topics: z.record(z.string(), text(MAX_OPTION_LENGTH)),
     facts: z.array(factSchema),
     /** Lines that would be out of place on an evening: those about the trip, about lies when everybody jokes, or about points when there are none. */
     silentOn: z.strictObject({ jokes: z.array(z.string()), lies: z.array(z.string()), aboutUs: z.array(z.string()), sync: z.array(z.string()) }),
     lines: z.record(z.enum(LINE_EVENTS), z.array(template(MAX_QUESTION_LENGTH, { name: [0, 1] })).min(1)),
   })
-  .superRefine(({ stops, triples, sync, remix, context, topics, facts, lines, silentOn }, ctx) => {
+  .superRefine(({ stops, triples, sync, remix, context, mimic, topics, facts, lines, silentOn }, ctx) => {
     const problem = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
-    const lists = { triples: 'triple', sync: 'sync', facts: 'fact' } as const;
+    const lists = { triples: 'triple', sync: 'sync', mimic: 'mimic', facts: 'fact' } as const;
     for (const [list, prefix] of Object.entries(lists)) {
-      for (const [i, { id }] of { triples, sync, facts }[list as keyof typeof lists].entries()) {
+      for (const [i, { id }] of { triples, sync, mimic, facts }[list as keyof typeof lists].entries()) {
         if (!isNumbered(id, prefix)) problem([list, i], `the id must be ${prefix}.<number>`);
       }
     }
@@ -190,7 +195,7 @@ const contentSchema = z
       once(stop.id, ['stops', s]);
       for (const [i, { id }] of stop.cards.entries()) once(id, ['stops', s, 'cards', i]);
     }
-    for (const [list, items] of Object.entries({ triples, sync, context, facts })) {
+    for (const [list, items] of Object.entries({ triples, sync, context, mimic, facts })) {
       for (const [i, { id }] of items.entries()) once(id, [list, i]);
     }
     for (const list of ['warmups', 'questions'] as const) {
@@ -233,7 +238,7 @@ export type WhoContents = Readonly<Record<WhoLang, WhoContent>>;
 const FOREIGN: Record<WhoLang, RegExp> = { ru: /[іїєґ]/iu, uk: /[ыэъё]/iu, en: /\p{Script=Cyrillic}/u };
 
 /** Everything but the texts, by the id it belongs to: this must be the same in every language. */
-function skeletonOf({ levels, stops, triples, sync, remix, context, topics, facts, silentOn, lines }: WhoContent): Map<string, string> {
+function skeletonOf({ levels, stops, triples, sync, remix, context, mimic, topics, facts, silentOn, lines }: WhoContent): Map<string, string> {
   const bones = new Map<string, unknown>([
     ['levels', Object.keys(levels)],
     ['stops', stops.map(({ id }) => id)],
@@ -251,6 +256,7 @@ function skeletonOf({ levels, stops, triples, sync, remix, context, topics, fact
   for (const [name, prompts] of Object.entries({ triples, sync, context, warmups: remix.warmups, questions: remix.questions })) {
     bones.set(name, prompts.map((prompt) => [prompt.id, prompt.level]));
   }
+  bones.set('mimic', mimic.map(({ id, level: situationLevel, emoji }) => [id, situationLevel, emoji]));
   // By number: `lobby` chooses by it, and a silent line must be the same line.
   for (const event of LINE_EVENTS) bones.set(`lines.${event}`, lines[event].map((line) => line.includes('{name}')));
   const said = LINE_EVENTS.flatMap((event) => lines[event]);

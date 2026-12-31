@@ -4219,6 +4219,128 @@
    "text": "What do you think of tequila?"
   }
  ],
+ "mimic": [
+  {
+   "id": "mimic.1",
+   "level": 0,
+   "emoji": "😱",
+   "text": "The bill arrives with one more zero than you had in mind"
+  },
+  {
+   "id": "mimic.2",
+   "level": 0,
+   "emoji": "😬",
+   "text": "You wave happily to a friend. It is not your friend"
+  },
+  {
+   "id": "mimic.3",
+   "level": 0,
+   "emoji": "😌",
+   "text": "The first second at home with your shoes off"
+  },
+  {
+   "id": "mimic.4",
+   "level": 0,
+   "emoji": "🥶",
+   "text": "The hot water runs out in the middle of a shower"
+  },
+  {
+   "id": "mimic.5",
+   "level": 0,
+   "emoji": "😋",
+   "text": "The last piece of cake, and nobody is looking"
+  },
+  {
+   "id": "mimic.6",
+   "level": 0,
+   "emoji": "🤥",
+   "text": "Saying “I’m on my way” from under a blanket"
+  },
+  {
+   "id": "mimic.7",
+   "level": 0,
+   "emoji": "🙃",
+   "text": "You are given the same blanket for the third time. Look happy"
+  },
+  {
+   "id": "mimic.8",
+   "level": 0,
+   "emoji": "🤔",
+   "text": "The mechanic explains the problem. The only word you get is “expensive”"
+  },
+  {
+   "id": "mimic.9",
+   "level": 0,
+   "emoji": "😤",
+   "text": "Somebody ate your food from the fridge. And they are in this room"
+  },
+  {
+   "id": "mimic.10",
+   "level": 0,
+   "emoji": "🤩",
+   "text": "There is a forgotten banknote in your old jacket"
+  },
+  {
+   "id": "mimic.11",
+   "level": 0,
+   "emoji": "🫣",
+   "text": "The voice message is sent. To the wrong chat"
+  },
+  {
+   "id": "mimic.12",
+   "level": 0,
+   "emoji": "🥹",
+   "text": "The cat comes to sit on you for the first time in a year"
+  },
+  {
+   "id": "mimic.13",
+   "level": 1,
+   "emoji": "😇",
+   "text": "The boss asks who did this"
+  },
+  {
+   "id": "mimic.14",
+   "level": 1,
+   "emoji": "🥴",
+   "text": "The morning after “just one drink”"
+  },
+  {
+   "id": "mimic.15",
+   "level": 1,
+   "emoji": "😳",
+   "text": "Your ex is at the same party. And is coming over"
+  },
+  {
+   "id": "mimic.16",
+   "level": 1,
+   "emoji": "🤐",
+   "text": "A friend shows you a new tattoo and wants an honest opinion"
+  },
+  {
+   "id": "mimic.17",
+   "level": 1,
+   "emoji": "🫠",
+   "text": "An hour into the meeting you notice that your camera has been on"
+  },
+  {
+   "id": "mimic.18",
+   "level": 2,
+   "emoji": "🥵",
+   "text": "The date is going great. And then your mother calls"
+  },
+  {
+   "id": "mimic.19",
+   "level": 2,
+   "emoji": "😶",
+   "text": "Your mother helps you move and opens that very box"
+  },
+  {
+   "id": "mimic.20",
+   "level": 2,
+   "emoji": "😮",
+   "text": "In the morning the neighbour from behind the wall says hello and winks"
+  }
+ ],
  "topics": {
   "animals": "Animals",
   "science": "Scientists have fun",
