@@ -34,6 +34,13 @@ describe('server app', () => {
     expect(await res.json()).toEqual({ packs: [] });
   });
 
+  it('serves the photos at /api/photos, only to players', async () => {
+    const res = await fetch(`${baseUrl}/api/photos/some-id`);
+    expect(res.status).toBe(401);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({ error: 'UNAUTHORIZED' });
+  });
+
   it('GET /health returns ok and the database state', async () => {
     const res = await fetch(`${baseUrl}/health`);
     expect(res.status).toBe(200);
