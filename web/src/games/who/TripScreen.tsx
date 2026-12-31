@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { WhoAction, WhoCard, WhoProgram, WhoRoomView, WhoStep, WhoTrip } from '@party/shared';
 import { useT } from '../../i18n';
+import { PhotoAlbum } from '../../photos/PhotoAlbum';
 import { formatRemaining } from '../../room/clock';
 import type { GameScreenProps } from '../../room/game';
 import { act, useMoves } from './actions';
@@ -8,6 +9,7 @@ import { Avatars } from './Avatar';
 import { ContextStep } from './Context';
 import { FinalStep } from './Final';
 import { CardChoice, type ChoiceCard } from './Choice';
+import { MimicStep } from './Mimic';
 import { Narrator } from './Narrator';
 import { PointsTable } from './PointsTable';
 import { CardReveal } from './Reveal';
@@ -22,15 +24,18 @@ import { useWhoTexts } from './texts';
 import { useNow } from './useNow';
 import { isWritten } from './written';
 
-export function TripScreen({ room, playerId, connected, onLeave }: GameScreenProps<WhoRoomView>) {
+export function TripScreen({ room, playerId, sessionToken, connected, onLeave }: GameScreenProps<WhoRoomView>) {
   const t = useT();
   const { trip, avatars, line } = room.game;
   if (!trip) return null;
   const isHost = room.players.some((p) => p.id === playerId && p.isHost);
   return (
     <Avatars value={avatars}>
-      {/* key: a new step begins without the errors of the last one. */}
-      <Step key={trip.step.id} trip={trip} line={line} playerId={playerId} isHost={isHost} connected={connected} />
+      {/* key: the photos of a card are forgotten with the card. */}
+      <PhotoAlbum key={`${trip.stop.number}.${trip.card?.number ?? 0}`} session={{ code: room.code, playerId, sessionToken }}>
+        {/* key: a new step begins without the errors of the last one. */}
+        <Step key={trip.step.id} trip={trip} line={line} playerId={playerId} isHost={isHost} connected={connected} />
+      </PhotoAlbum>
       <button type="button" className="quiet leave" disabled={!connected} onClick={onLeave}>
         {t.leaveRoom}
       </button>
@@ -94,7 +99,9 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
           <SyncStep card={card} step={step} connected={connected} line={line} />
         ) : card.type === 'whose' ? (
           <WhoseStep card={card} names={names} step={step} now={now} playerId={playerId} connected={connected} line={line} />
-        ) : card.type === 'mimic' ? null : ( // no trip has this card yet
+        ) : card.type === 'mimic' ? (
+          <MimicStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />
+        ) : (
           <TruthStep card={card} names={names} step={step} now={now} playerId={playerId} connected={connected} line={line} />
         )}
       </>
@@ -161,6 +168,7 @@ function Question({ card, step, now, program = 'trip', title }: QuestionProps) {
   return (
     <div className="trip-text">
       <StepTimer label={labelOf(card)} step={step} now={now} />
+      {card.type === 'mimic' && <p className="mimic-face">{card.emoji}</p>}
       <p className="trip-question">{card.type === 'twoTruths' ? (card.entry ? final.write : card.turn ? final.find : '') : card.text || title || (card.type === 'context' ? (card.quote ? context.headline : card.pairs ? context.which : '') : card.type === 'quip' ? quip.writeTwo : '')}</p>
     </div>
   );

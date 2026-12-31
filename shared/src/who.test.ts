@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chosenSpecialCards, specialCards, WHO_LENGTHS, WHO_STOPS } from './who.js';
+import { chosenSpecialCards, mimicStop, specialCards, WHO_LENGTHS, WHO_STOPS } from './who.js';
 
 const all = { jokes: true, whose: true, heroTruth: true, facts: true, remix: true, context: true, level: 1 } as const;
 
@@ -32,6 +32,11 @@ describe('the special cards of a trip', () => {
     expect(chosenSpecialCards({ ...all, length: 'long' }, 4)[5]).toBe('context');
     expect(chosenSpecialCards({ ...all, length: 'long', level: 0 }, 4)[5]).toBe('truthHero');
     expect(chosenSpecialCards({ ...all, length: 'long', context: false }, 4)[5]).toBe('whose');
+  });
+
+  it('"make this face" is at the second stop, unless the trip is short or the camera is off', () => {
+    expect(WHO_LENGTHS.map((length) => mimicStop({ length, camera: true }))).toEqual([null, 1, 1]);
+    expect(WHO_LENGTHS.map((length) => mimicStop({ length, camera: false }))).toEqual([null, null, null]);
   });
 
   it('none if all of this trip are off, whatever the others are', () => {

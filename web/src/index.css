@@ -1717,3 +1717,91 @@ a.button.primary {
   min-height: 200px;
   border: 1px dashed var(--border);
 }
+
+/* ---- "make this face": tiles with a photo and a name ---- */
+
+.mimic-face {
+  margin: 0;
+  font-size: 3.5rem;
+  line-height: 1.1;
+}
+
+/* There is a minute for it: "send" has to be in sight. */
+.message-box .photo {
+  max-height: 34vh;
+}
+
+.photo-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo-list li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.photo-list .photo {
+  max-height: 40vh;
+}
+
+.photo-list .photo-empty {
+  min-height: 120px;
+}
+
+.photo-list .leader {
+  grid-column: 1 / -1;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.photo-list .leader .photo {
+  max-height: 50vh;
+}
+
+.photo-list li > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding: 6px 10px;
+  text-align: left;
+}
+
+/* A tap on the photo is a tap on the name under it… */
+.photo-list li > button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* A transform would shrink that area to the button before the finger is up, and the tap would be lost. */
+.photo-list li > button:active:not(:disabled) {
+  transform: none;
+}
+
+/* …but "again" on a photo that hasn't come stays a button of its own. */
+.photo-empty button {
+  position: relative;
+  z-index: 1;
+}
+
+.photo-list .selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.photo-list .selected > button {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}

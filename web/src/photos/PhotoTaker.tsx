@@ -1,12 +1,11 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import type { SavedSession } from '@party/shared';
 import { sendPhoto } from './api';
+import { useAlbum } from './PhotoAlbum';
 import { Picture, RoomPhoto } from './Picture';
 import { shrinkPhoto } from './shrink';
 import { problemText, usePhotoTexts } from './texts';
 
 interface Props {
-  session: SavedSession;
   /** The photo the game already has from this player: after a reload it is still there. */
   sent: string | null;
   /** Without a connection one can take a photo, but not send it. */
@@ -17,8 +16,9 @@ interface Props {
  * Takes a selfie with the phone's own camera app: no permission is asked, and the site never sees the
  * camera itself. What is sent comes back through the game, as `sent`.
  */
-export function PhotoTaker({ session, sent, connected }: Props) {
+export function PhotoTaker({ sent, connected }: Props) {
   const text = usePhotoTexts();
+  const { session, photos } = useAlbum();
   const input = useRef<HTMLInputElement>(null);
   /** Taken, but not sent yet. */
   const [photo, setPhoto] = useState<Blob | null>(null);
@@ -46,6 +46,7 @@ export function PhotoTaker({ session, sent, connected }: Props) {
     setProblem('');
     const outcome = await sendPhoto(session, photo);
     if (outcome.ok) {
+      photos.set(outcome.value, photo);
       rememberNote();
       setPhoto(null);
     } else setProblem(problemText(text, outcome.problem));
@@ -56,7 +57,7 @@ export function PhotoTaker({ session, sent, connected }: Props) {
     <div className="message-box">
       {/* "user": the front camera at once. On a computer it is a choice of a file. */}
       <input ref={input} type="file" accept="image/*" capture="user" hidden aria-label={text.take} onChange={(e) => void onTaken(e)} />
-      {photo ? <Picture photo={photo} label={text.yours} /> : sent && <RoomPhoto session={session} id={sent} label={text.yours} />}
+      {photo ? <Picture photo={photo} label={text.yours} /> : sent && <RoomPhoto id={sent} label={text.yours} />}
       {!photo && sent && <p className="muted hint">{text.sent}</p>}
       {problem && (
         <p className="error" role="alert">

@@ -95,7 +95,11 @@ function playAtRandom(players: number, length: WhoLength, seed: number, anonymou
       if (table.trip.step.id !== id) break;
       table.wait(Math.floor(random() * 3000));
       if (table.trip.step.id !== id || random() < 0.05) continue;
-      if (card.type === 'quip' || card.type === 'remix' || card.type === 'context' || card.type === 'truthHero' || card.type === 'twoTruths' || card.type === 'truthWorld' || card.type === 'whose') {
+      if (card.type === 'quip' || card.type === 'remix' || card.type === 'context' || card.type === 'mimic' || card.type === 'truthHero' || card.type === 'twoTruths' || card.type === 'truthWorld' || card.type === 'whose') {
+        if (card.type === 'mimic' && card.entry) {
+          expect(table.photo(player, `photo of ${player}`)).toBe('ok');
+          continue;
+        }
         const own = table.someAnswer(player);
         if (own !== null) expect(table.answer(player, own, id)).toBe('ok');
         continue;

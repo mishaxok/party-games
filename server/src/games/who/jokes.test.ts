@@ -166,7 +166,7 @@ describe('a trip without jokes', () => {
     table.start();
     expect(table.trip.plan.flatMap((stop) => stop.cards.map(({ type }) => type))).not.toContain('quip');
     table.finish();
-    expect(table.view().game.results).toMatchObject({ program: 'trip', stops: 6, cards: 30 });
+    expect(table.view().game.results).toMatchObject({ program: 'trip', stops: 6, cards: 31 });
   });
   it('the settings refuse anything else', () => {
     const table = new Table();

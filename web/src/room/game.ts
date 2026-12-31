@@ -31,6 +31,8 @@ export interface LobbySettingsProps<Room, Catalog> {
 export interface GameScreenProps<Room> {
   room: Room;
   playerId: string;
+  /** The player's key to the room, for what doesn't go through the socket (photos/). */
+  sessionToken: string;
   /** false: moves would be lost, so the buttons are disabled. */
   connected: boolean;
   onLeave: () => void;

@@ -73,6 +73,12 @@ export function chosenSpecialCards(settings: Pick<WhoSettings, 'length' | 'level
   return all.map((_, stop) => [...all.slice(stop), ...all.slice(0, stop)].find((card) => settings[SPECIAL_SETTING[card]]) ?? null);
 }
 
+/**
+ * "Make this face" is one more card, not instead of a special one: at the second stop (from 0), before
+ * the special card. A short trip stays short. null: this trip has none.
+ */
+export const mimicStop = ({ length, camera }: Pick<WhoSettings, 'length' | 'camera'>): number | null => (camera && length !== 'short' ? 1 : null);
+
 /** "Next" is the host's at once, everybody's after this. */
 export const NEXT_FOR_ALL_MS = 15_000;
 /** "Another question" can be asked for this long after the card has appeared. */
@@ -100,7 +106,7 @@ export function stopsNeeded({ program, length }: Pick<WhoSettings, 'program' | '
 
 export interface WhoSettings {
   program: WhoProgram;
-  /** Battles of jokes on a trip. `length`, `themes`, `whose`, `facts`, `heroTruth`, `remix`, `context`, `final` and this are only for the trip. */
+  /** Battles of jokes on a trip. `length`, `themes`, `whose`, `facts`, `heroTruth`, `remix`, `context`, `camera`, `final` and this are only for the trip. */
   jokes: boolean;
   /** "Whose fact is it" on a trip, from MIN_WHOSE_PLAYERS on: see `specialCards`. */
   whose: boolean;
@@ -112,6 +118,8 @@ export interface WhoSettings {
   remix: boolean;
   /** "Out of context" on a long trip, not with parents: see `specialCards`. */
   context: boolean;
+  /** Cards that ask for photos: "make this face" on a trip, see `mimicStop`. */
+  camera: boolean;
   /** The host's own packs of questions that are played, of those in the room (`ownPacks`). Their questions come first. */
   packIds: string[];
   /** "Two truths and a lie" after the last stop of a trip. Without it the last stop counts double. */

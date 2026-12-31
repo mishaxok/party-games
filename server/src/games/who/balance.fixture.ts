@@ -45,7 +45,10 @@ function anyAnswer(table: Table, playerId: string, alike: number, random: Random
       return oneOf(card.options!.length, card.own);
     case 'truthHero':
       return card.heroId === playerId ? null : oneOf(card.options!.length, card.own);
-    case 'mimic': // no trip has it yet
+    case 'mimic': {
+      const others = card.pictures!.flatMap(({ authorId }) => (authorId === playerId ? [] : [authorId]));
+      return card.canVote ? anyOf(others, random) : null;
+    }
     case 'sync':
       return null; // not on a trip
     case 'twoTruths':
@@ -77,6 +80,11 @@ export function playTrip(players: number, length: WhoLength, alike: number, seed
     }
     for (const id of table.ids) {
       if (table.trip.step.id !== step.id) break;
+      const { card } = table.view(id).game.trip!;
+      if (card?.type === 'mimic' && card.entry) {
+        if (table.photo(id, `photo of ${id}`) !== 'ok') throw new Error('a photo is refused');
+        continue;
+      }
       const answer = anyAnswer(table, id, alike, random);
       if (answer === null) continue;
       const joker = Boolean(table.view(id).game.trip!.card!.joker?.left) && random() < JOKER_CHANCE;

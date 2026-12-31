@@ -30,6 +30,8 @@ export const en: WhoTexts = {
     remixHint: 'Everybody answers a simple question, and the answers are cut into words. Put a new answer together from the words of others.',
     context: 'Out of context',
     contextHint: 'Everybody answers an ordinary question, and somebody else gives the answer a ridiculous headline.',
+    camera: 'Camera',
+    cameraHint: 'One card with selfies: “Make this face”. Nobody has to be in a photo.',
     final: 'The final',
     finalHint: { on: 'After the last stop everybody writes two truths and a lie about themselves, and the others look for the lie.', off: 'Without the final the last stop counts double and has no jokers.' },
     length: 'Length',
@@ -238,6 +240,17 @@ export const en: WhoTexts = {
     draftCounts: 'When the time is up, what you have put together counts.',
   },
 
+  mimic: {
+    take: 'Make this face and take a selfie.',
+    skip: 'No photo',
+    skipped: 'You play without a photo, but you still vote. Changed your mind? Take one while there is time.',
+    choose: 'Whose face is the best? You can’t vote for yourself.',
+    yours: 'yours',
+    noRival: 'There is only one photo: nothing to choose from',
+    nothing: 'Nobody took a photo. The faces remain a secret.',
+    gone: 'The photo is gone',
+  },
+
   context: {
     answer: 'Answer as it is. Then somebody will give your answer a ridiculous headline.',
     headline: 'Write a headline that makes this answer ridiculous',
@@ -348,6 +361,7 @@ export const en: WhoTexts = {
     { icon: '😂', title: 'The funniest', text: 'Finish a joke. A secret rival has the same task. The others choose which is funnier.' },
     { icon: '✂️', title: 'In other people’s words', text: 'Answers to a simple question are cut into words and dealt to the others. Put a funny answer together from them. Only on a long trip.' },
     { icon: '📰', title: 'Out of context', text: 'Answer an ordinary question. Somebody else gets your answer and gives it a ridiculous headline. Vote for the funniest pair: both get points. Only on a long trip, and not with parents.' },
+    { icon: '📸', title: 'Make this face', text: 'Everybody takes a selfie with the face for a situation, then the best one is chosen. Don’t want to be in a photo? Press “No photo”. Only this room sees the photos. Not on a short trip.' },
     { icon: '🤥', title: 'Truth or nonsense', text: 'The fact is real but has a gap. Make up a lie, then find the truth. Sometimes the fact is about one of you, and the hero writes the truth. Points for the truth and for everybody who believed you.' },
     { icon: '🏁', title: 'The final', text: 'Everybody writes two truths and a lie about themselves. The others look for the lie.' },
     { icon: '🃏', title: 'Points and jokers', text: 'Agree with the others or guess the hero to get points. A joker doubles them for one question.' },
