@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import type { WhoStep, WhoTextEntry } from '@party/shared';
-import { serverNow } from '../../room/clock';
 import { sendDraft } from './actions';
-import { createDrafts, type Drafts } from './drafts';
 import { useWhoTexts } from './texts';
+import { useDrafts } from './useDrafts';
 
 interface Props {
   /** What the server has: after a reload the texts begin with it, then this phone knows better. */
@@ -25,26 +24,9 @@ export function TextAnswer({ entry, step, busy, connected, labels, problem, onSe
   const { writing: text } = useWhoTexts();
   const [texts, setTexts] = useState(entry.texts);
   const [withNote] = useState(() => !isNoteRead());
-  const drafts = useRef<Drafts>(null);
-  const { id, endsAt } = step;
+  const { id } = step;
   // Another question may be on its way: what is typed now must not become the answer to it.
-  const isBusy = useRef(busy);
-  isBusy.current = busy;
-
-  useEffect(() => {
-    const current = createDrafts({
-      send: async (typed) => !isBusy.current && (await sendDraft(id, typed)),
-      timeLeft: () => (endsAt === null ? null : endsAt - serverNow()),
-    });
-    drafts.current = current;
-    // A locked phone or another app: the page may never come back. (On a reload nothing gets out any more.)
-    const onHide = () => document.hidden && current.flush();
-    document.addEventListener('visibilitychange', onHide);
-    return () => {
-      document.removeEventListener('visibilitychange', onHide);
-      current.stop();
-    };
-  }, [id, endsAt]);
+  const drafts = useDrafts<string[]>(step, async (about, typed) => !busy && (await sendDraft(about, typed)));
 
   const isFull = texts.every((typed) => typed.trim() !== '');
   const wrong = problem?.(texts) ?? '';
