@@ -33,9 +33,11 @@ const writingCard: CardModule<any, Writing> = {
   },
 };
 
-/** Until the returned function is called. */
-export function playWriting(): () => void {
+/** A made-up card comes instead of the votes, until the returned function is called. */
+export function playInstead(card: CardModule<any, any>): () => void {
   const { vote } = CARD_MODULES;
-  CARD_MODULES.vote = writingCard;
+  CARD_MODULES.vote = card;
   return () => void (CARD_MODULES.vote = vote);
 }
+
+export const playWriting = (): (() => void) => playInstead(writingCard);

@@ -106,7 +106,7 @@ export function createApp(options: AppOptions) {
 
   // One Socket.IO server for the whole platform; all games play in one namespace.
   const io = new Server(httpServer, {
-    // The longest real message is a room's settings, about 2 KB; the default would be 1 MB.
+    // The longest real message is a room's settings, about 2 KB, or a drawing, up to 12 KB; the default would be 1 MB.
     maxHttpBufferSize: 32 * 1024,
     // Asked once per connection, before anything is kept for it.
     allowRequest: (req, answer) => answer(null, guard.mayConnect(addressOf(req.headers, req.socket.remoteAddress))),
