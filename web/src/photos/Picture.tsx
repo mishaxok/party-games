@@ -1,0 +1,71 @@
+import { useEffect, useRef, useState } from 'react';
+import type { SavedSession } from '@party/shared';
+import { loadPhoto, type PhotoOutcome } from './api';
+import { usePhotoTexts } from './texts';
+
+/** A picture on a canvas: the site's Content-Security-Policy lets no <img> show what is only in memory. */
+export function Picture({ photo, label }: { photo: Blob; label: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let gone = false;
+    createImageBitmap(photo).then(
+      (picture) => {
+        const target = canvas.current;
+        if (!gone && target) {
+          target.width = picture.width;
+          target.height = picture.height;
+          target.getContext('2d')?.drawImage(picture, 0, 0);
+        }
+        picture.close();
+      },
+      () => undefined, // our own JPEG: nothing to say if a browser can't read it
+    );
+    return () => {
+      gone = true;
+    };
+  }, [photo]);
+  return <canvas ref={canvas} className="photo" role="img" aria-label={label} />;
+}
+
+/** A photo of the room by its id. */
+export function RoomPhoto({ session, id, label }: { session: SavedSession; id: string; label: string }) {
+  const text = usePhotoTexts();
+  const [loaded, setLoaded] = useState<{ id: string; outcome: PhotoOutcome<Blob> } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const { code, playerId, sessionToken } = session;
+
+  useEffect(() => {
+    let gone = false;
+    void loadPhoto({ code, playerId, sessionToken }, id).then((outcome) => {
+      if (!gone) setLoaded({ id, outcome });
+    });
+    return () => {
+      gone = true;
+    };
+  }, [code, playerId, sessionToken, id, attempt]);
+
+  // The one before may still be here while the next is on its way.
+  const outcome = loaded?.id === id ? loaded.outcome : null;
+  if (!outcome) {
+    return (
+      <p className="photo photo-empty muted" role="status">
+        {text.loading}
+      </p>
+    );
+  }
+  if (outcome.ok) return <Picture photo={outcome.value} label={label} />;
+  return (
+    <div className="photo photo-empty">
+      <p className="muted">{text.notLoaded}</p>
+      <button
+        type="button"
+        onClick={() => {
+          setLoaded(null);
+          setAttempt(attempt + 1);
+        }}
+      >
+        {text.again}
+      </button>
+    </div>
+  );
+}
