@@ -1,7 +1,8 @@
 // Who answered what. What moves here is only CSS (index.css, "the reveal"): everything is on the
 // page at once, and a phone set to less motion shows it at once too.
 import type { ReactNode } from 'react';
-import type { WhoCard, WhoContextCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
+import type { WhoCard, WhoContextCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoMimicCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
+import { RoomPhoto } from '../../photos/Picture';
 import { Avatar } from './Avatar';
 import { Chosen } from './Chosen';
 import { PairText } from './Context';
@@ -29,6 +30,8 @@ export function CardReveal({ card, ...props }: Props<WhoCard>) {
       return <TruthReveal card={card} {...props} />;
     case 'context':
       return <ContextReveal card={card} {...props} />;
+    case 'mimic':
+      return <MimicReveal card={card} {...props} />;
     case 'twoTruths':
       return <FinalReveal card={card} {...props} />;
     case 'sync':
@@ -183,6 +186,36 @@ function ContextReveal({ card, names, playerId }: Props<WhoContextCard>) {
       <div className="later">
         <MyPoints card={card} playerId={playerId} />
       </div>
+    </>
+  );
+}
+
+/** The best face is big, the others are under it by their votes. */
+function MimicReveal({ card, names, playerId }: Props<WhoMimicCard>) {
+  const { mimic: text, game } = useWhoTexts();
+  const { pictures, outcome } = card;
+  if (!pictures?.length || !outcome) return <p className="muted hint">{text.nothing}</p>;
+  const { counts, voted, votes } = outcome;
+  const countOf = (id: string) => counts[id] ?? 0;
+  const most = Math.max(...pictures.map(({ authorId }) => countOf(authorId)));
+  const isBest = (id: string) => most > 0 && countOf(id) === most;
+  return (
+    <>
+      {!voted && <p className="turn">{text.noRival}</p>}
+      <ul className="photo-list">
+        {pictures.toSorted((a, b) => countOf(b.authorId) - countOf(a.authorId)).map(({ authorId, photo }) => (
+          <li key={authorId} className={isBest(authorId) || !voted ? 'leader' : ''}>
+            {photo ? <RoomPhoto id={photo} label={names[authorId] ?? ''} /> : <p className="photo photo-empty muted">{text.gone}</p>}
+            <span className="reveal-name">
+              <Avatar id={authorId} />
+              <b>{names[authorId]}</b>
+              {voted && <span className="badge">{game.votes(countOf(authorId))}</span>}
+            </span>
+            {votes && <Chosen answers={votes} answer={authorId} names={names} jokers={null} />}
+          </li>
+        ))}
+      </ul>
+      {voted && <MyPoints card={card} playerId={playerId} />}
     </>
   );
 }

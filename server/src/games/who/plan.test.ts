@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chosenSpecialCards, WHO_LENGTHS, WHO_LEVELS, WHO_STOPS, WHO_THEMES, type WhoSettings } from '@party/shared';
+import { chosenSpecialCards, mimicStop, WHO_LENGTHS, WHO_LEVELS, WHO_STOPS, WHO_THEMES, type WhoSettings } from '@party/shared';
 import { allowedStops, anotherCard, buildPlan, cardById, nextHero } from './plan.js';
 import { defaultSettings } from './settings.js';
 import { content, PLAIN, seeded, Table } from './table.fixture.js';
@@ -24,11 +24,11 @@ describe('buildPlan', () => {
             normal: ['whose', 'truthHero', 'quip', 'truthWorld'],
             long: ['whose', 'truthHero', 'quip', 'truthWorld', 'remix', level === 0 ? 'truthHero' : 'context'],
           }[length]);
-          for (const stop of plan) {
+          for (const [i, stop] of plan.entries()) {
             expect(stopOf(stop.id).level).toBeLessThanOrEqual(level);
-            expect(stop.cards.slice(0, -1).map((card) => card.type)).toEqual(['vote', 'vote', 'hero', 'hero']);
+            expect(stop.cards.slice(0, -1).map((card) => card.type)).toEqual(['vote', 'vote', 'hero', 'hero', ...(length !== 'short' && i === 1 ? ['mimic'] : [])]);
             // One comparison for all the cards: thousands of them are slow.
-            const wrong = stop.cards.filter(({ type }) => type !== 'truthWorld' && !['remix', 'context'].includes(type)).filter(({ id, type }) => !id.startsWith(`${stop.id}.${type}.`) || cardById(content, id).level > level);
+            const wrong = stop.cards.filter(({ type }) => type !== 'truthWorld' && !['remix', 'context', 'mimic'].includes(type)).filter(({ id, type }) => !id.startsWith(`${stop.id}.${type}.`) || cardById(content, id).level > level);
             expect(wrong).toEqual([]);
           }
         }
@@ -46,13 +46,27 @@ describe('buildPlan', () => {
           const special = chosenSpecialCards(settings, players);
           const plan = buildPlan(content, settings, nothingSeen, random, players);
           expect(plan.map((stop) => stop.cards.map(({ type }) => type))).toEqual(
-            special.map((card) => (card ? ['vote', 'vote', 'hero', 'hero', card] : ['vote', 'vote', 'vote', 'hero', 'hero'])),
+            special.map((card, i) => [...(card ? ['vote', 'vote', 'hero', 'hero'] : ['vote', 'vote', 'vote', 'hero', 'hero']), ...(i === mimicStop(settings) ? ['mimic'] : []), ...(card ? [card] : [])]),
           );
           const ids = plan.flatMap((stop) => stop.cards.map(({ id }) => id));
           expect(new Set(ids).size).toBe(ids.length);
         }
       }
     }
+  });
+
+  it('"make this face": once, at the second stop, before its special card; not on a short trip or without a camera', () => {
+    for (const players of [3, 10]) {
+      for (const [length, stops] of [['short', []], ['normal', [1]], ['long', [1]]] as const) {
+        const at = (patch: Partial<WhoSettings>) =>
+          buildPlan(content, settingsOf({ length, ...patch }), nothingSeen, seeded(), players).flatMap((stop, i) => (stop.cards.some(({ type }) => type === 'mimic') ? [i] : []));
+        expect(at({})).toEqual(stops);
+        expect(at({ camera: false })).toEqual([]);
+      }
+    }
+    // With no special cards it is the last of its stop.
+    const plain = buildPlan(content, settingsOf({ ...PLAIN, camera: true }), nothingSeen, seeded(), 4);
+    expect(plain[1]!.cards.map(({ type }) => type)).toEqual(['vote', 'vote', 'vote', 'hero', 'hero', 'mimic']);
   });
 
   it('three players have the jokes earlier: other cards will come between them', () => {
@@ -97,7 +111,7 @@ describe('buildPlan', () => {
     const random = seeded(5);
     const friends = Array.from({ length: 200 }, () => buildPlan(content, settingsOf({ level: 1 }), nothingSeen, random, 4))
       .flat()
-      .flatMap((stop) => stop.cards.filter(({ type }) => type !== 'truthWorld').map((card) => cardById(content, card.id).level));
+      .flatMap((stop) => stop.cards.filter(({ type }) => type !== 'truthWorld' && type !== 'mimic').map((card) => cardById(content, card.id).level));
     const share = friends.filter((level) => level === 1).length / friends.length;
     expect(share).toBeGreaterThan(0.6);
     expect(share).toBeLessThan(0.85);
@@ -118,8 +132,8 @@ describe('buildPlan', () => {
     const inOrder: string[] = [];
     for (let trip = 0; trip < 4; trip++) {
       expect(table.start()).toBe('ok');
-      // These two have no question yet: their id is the stop's.
-      const cards = table.trip.plan.flatMap((stop) => stop.cards).filter(({ type }) => type !== 'remix' && type !== 'context');
+      // These have no question yet: their id is the stop's.
+      const cards = table.trip.plan.flatMap((stop) => stop.cards).filter(({ type }) => !['remix', 'context', 'mimic'].includes(type));
       inOrder.push(...cards.map(({ id }) => id));
       table.finish();
     }

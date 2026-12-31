@@ -3,7 +3,7 @@ import { WHO_NO_PHOTO, type WhoMimicCard, type WhoSettings } from '@party/shared
 import { photoPoints } from './scoring.js';
 import { content, PLAIN, Table } from './table.fixture.js';
 
-/** No trip has the card yet: it is put at the first stop, before the others. */
+/** At the first stop, before the others: the camera itself is off. */
 function snapping(players = 4, settings: Partial<WhoSettings> = {}): Table {
   const table = new Table(players, { ...PLAIN, final: false, ...settings });
   expect(table.start()).toBe('ok');
@@ -203,10 +203,16 @@ describe('the camera is another app', () => {
   });
 });
 
-it('no trip has the card yet', () => {
-  for (const length of ['short', 'normal', 'long'] as const) {
-    const table = new Table(5, { length });
-    table.start();
-    expect(table.trip.plan.flatMap(({ cards }) => cards).map(({ type }) => type)).not.toContain('mimic');
-  }
+it('a trip deals it a situation the room has not seen, and the host can turn the camera off', () => {
+  const table = new Table(4, { ...PLAIN, camera: true });
+  table.start();
+  table.toCard('mimic');
+  expect(content.mimic.map(({ text }) => text)).toContain(card(table).text);
+  expect(table.trip.position.stop).toBe(1);
+  table.finish();
+
+  const other = new Table(4, { ...PLAIN });
+  other.start();
+  expect(other.trip.plan.flatMap(({ cards }) => cards).map(({ type }) => type)).not.toContain('mimic');
+  expect(other.change({ camera: 'yes' })).not.toBe('ok');
 });

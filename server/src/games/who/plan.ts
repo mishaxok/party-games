@@ -1,5 +1,5 @@
 // Which stops and cards a trip is made of, and whose turn it is to be the hero. Pure: chance comes in `random`.
-import { ADULT_LEVEL, chosenSpecialCards, EVENING_ROUNDS, stopsNeeded, WHO_STOPS, type WhoLength, type WhoLevel, type WhoSettings } from '@party/shared';
+import { ADULT_LEVEL, chosenSpecialCards, EVENING_ROUNDS, mimicStop, stopsNeeded, WHO_STOPS, type WhoLength, type WhoLevel, type WhoSettings } from '@party/shared';
 import { shuffle } from '../../random.js';
 import type { AboutUsCard } from './cards/aboutUs.js';
 import type { Stop, StopCard, WhoContent, WorldFact } from './content.js';
@@ -137,10 +137,13 @@ export function buildPlan(
   const special = chosenSpecialCards(settings, players);
   return chooseStops(allowedStops(content, settings), settings, seen.seenStops, random).map((stop, i) => {
     const last = special[i];
-    const types: readonly TripCardType[] = last ? [...CARDS_OF_A_STOP, last] : CARDS_OF_A_PLAIN_STOP;
+    const types: TripCardType[] = [...(last ? CARDS_OF_A_STOP : CARDS_OF_A_PLAIN_STOP)];
+    // Between the questions and the special card, which stays the last of the stop.
+    if (i === mimicStop(settings)) types.push('mimic');
+    if (last) types.push(last);
     const cards: PlannedStop['cards'] = types.map((type) => {
-      // Its questions are chosen when it begins (`dealRemix`, `dealContext`): only then it is known for how many.
-      if (type === 'remix' || type === 'context') return { type, id: `${stop.id}.${type}` };
+      // Its questions are chosen when it begins (`dealRemix`, `dealContext`, `dealMimic`): only then it is known for how many.
+      if (type === 'remix' || type === 'context' || type === 'mimic') return { type, id: `${stop.id}.${type}` };
       const left = facts.filter(({ id }) => !used.has(id));
       const card = type === 'truthWorld'
         ? (pickFresh(left, seen.seenCards, settings.level, random) ?? pickOldest(left, seen.seenCards))
@@ -283,7 +286,7 @@ export function dealContext({ context }: Pick<WhoContent, 'context'>, id: string
   };
 }
 
-/** "Make this face": one situation for everybody. No trip has this card yet. */
+/** "Make this face": one situation for everybody. */
 export function dealMimic({ mimic }: Pick<WhoContent, 'mimic'>, id: string, level: WhoLevel, known: Known, random: Random): MimicCard {
   const [situation] = choosePrompts(mimic, 1, level, known, random);
   return { type: 'mimic', id, ids: [situation!.id], emoji: situation!.emoji, text: situation!.text };

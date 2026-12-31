@@ -82,7 +82,7 @@ export function whoGame(contents: WhoContents, { metrics, trips }: WhoServices):
       if (is) {
         metrics.programStarted(is.program);
         if (is.program === 'trip') metrics.tripStarted(settings.length);
-        log.info({ ...trip, program: is.program, ...(is.program === 'trip' && { length: settings.length, jokes: settings.jokes, whose: settings.whose, facts: settings.facts, heroTruth: settings.heroTruth, final: settings.final }), level: settings.level, pace: settings.pace, lang: settings.lang }, 'trip started');
+        log.info({ ...trip, program: is.program, ...(is.program === 'trip' && { length: settings.length, jokes: settings.jokes, whose: settings.whose, facts: settings.facts, heroTruth: settings.heroTruth, camera: settings.camera, final: settings.final }), level: settings.level, pace: settings.pace, lang: settings.lang }, 'trip started');
       }
       else if (state?.phase === 'results') {
         const { program, early, stops, cards } = state.finished; // not the table: it has names

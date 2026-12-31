@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { SavedSession } from '@party/shared';
 import { loadPhoto, type PhotoOutcome } from './api';
+import { useAlbum } from './PhotoAlbum';
 import { usePhotoTexts } from './texts';
 
 /** A picture on a canvas: the site's Content-Security-Policy lets no <img> show what is only in memory. */
@@ -28,22 +28,27 @@ export function Picture({ photo, label }: { photo: Blob; label: string }) {
 }
 
 /** A photo of the room by its id. */
-export function RoomPhoto({ session, id, label }: { session: SavedSession; id: string; label: string }) {
+export function RoomPhoto({ id, label }: { id: string; label: string }) {
   const text = usePhotoTexts();
+  const { session, photos } = useAlbum();
   const [loaded, setLoaded] = useState<{ id: string; outcome: PhotoOutcome<Blob> } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const { code, playerId, sessionToken } = session;
 
   useEffect(() => {
+    if (photos.has(id)) return;
     let gone = false;
     void loadPhoto({ code, playerId, sessionToken }, id).then((outcome) => {
+      if (outcome.ok) photos.set(id, outcome.value);
       if (!gone) setLoaded({ id, outcome });
     });
     return () => {
       gone = true;
     };
-  }, [code, playerId, sessionToken, id, attempt]);
+  }, [code, playerId, sessionToken, photos, id, attempt]);
 
+  const known = photos.get(id);
+  if (known) return <Picture photo={known} label={label} />;
   // The one before may still be here while the next is on its way.
   const outcome = loaded?.id === id ? loaded.outcome : null;
   if (!outcome) {

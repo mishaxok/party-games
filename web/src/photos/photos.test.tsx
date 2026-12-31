@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PHOTO_LIMITS } from '@party/shared';
 import { loadPhoto, sendPhoto } from './api';
+import { PhotoAlbum } from './PhotoAlbum';
 import { PhotoTaker } from './PhotoTaker';
 import { bestThatFits, fitInside } from './shrink';
 import { problemText } from './texts';
@@ -73,7 +74,7 @@ describe('the requests', () => {
 });
 
 describe('PhotoTaker', () => {
-  const show = (sent: string | null) => renderToStaticMarkup(<PhotoTaker session={session} sent={sent} connected />);
+  const show = (sent: string | null) => renderToStaticMarkup(<PhotoAlbum session={session}><PhotoTaker sent={sent} connected /></PhotoAlbum>);
 
   it('opens the front camera, and says who will see the photo until the first one is sent', () => {
     vi.stubGlobal('localStorage', { getItem: () => null });

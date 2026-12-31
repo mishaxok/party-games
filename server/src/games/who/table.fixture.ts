@@ -17,7 +17,7 @@ export const content = contents.ru;
 export const who = whoGame(contents, { metrics: createMetrics() });
 
 /** No special cards: every stop is three votes and two heroes. */
-export const PLAIN = { jokes: false, whose: false, heroTruth: false, facts: false, remix: false, context: false } as const satisfies Partial<WhoSettings>;
+export const PLAIN = { jokes: false, whose: false, heroTruth: false, facts: false, remix: false, context: false, camera: false } as const satisfies Partial<WhoSettings>;
 
 /** Players p1 (the host), p2, p3… called P1, P2, P3… */
 export class Table {

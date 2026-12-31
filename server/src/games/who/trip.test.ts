@@ -14,10 +14,10 @@ const kind = (table: Table) => table.view().game.trip?.step.kind ?? table.view()
 describe('the settings', () => {
   it('are the host’s, and only what there is to choose', () => {
     const table = new Table();
-    expect(table.view().game.settings).toEqual({ program: 'trip', jokes: true, whose: true, facts: true, heroTruth: true, remix: true, context: true, packIds: [], final: true, length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', lang: 'ru', anonymous: false });
+    expect(table.view().game.settings).toEqual({ program: 'trip', jokes: true, whose: true, facts: true, heroTruth: true, remix: true, context: true, camera: true, packIds: [], final: true, length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', lang: 'ru', anonymous: false });
     expect(table.change({ length: 'short' }, 'p2')).toBe('NOT_HOST');
     expect(table.change({ length: 'long', level: 0, pace: 'calm', themes: ['money', 'travel', 'money'] })).toBe('ok');
-    expect(table.view().game.settings).toEqual({ program: 'trip', jokes: true, whose: true, facts: true, heroTruth: true, remix: true, context: true, packIds: [], final: true, length: 'long', level: 0, pace: 'calm', lang: 'ru', themes: ['travel', 'money'], anonymous: false });
+    expect(table.view().game.settings).toEqual({ program: 'trip', jokes: true, whose: true, facts: true, heroTruth: true, remix: true, context: true, camera: true, packIds: [], final: true, length: 'long', level: 0, pace: 'calm', lang: 'ru', themes: ['travel', 'money'], anonymous: false });
     for (const bad of [null, [], 'x', { length: 'huge' }, { level: 3 }, { level: '1' }, { pace: 1 }, { themes: 'love' }, { themes: ['space'] }, { length: null }, { pace: 'toString' }, { anonymous: 1 }]) {
       expect(table.change(bad), JSON.stringify(bad)).toBe('INVALID_SETTINGS');
     }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   chosenSpecialCards,
+  mimicStop,
   minPlayersOf,
   HEROES_PER_STOP,
   MIN_ANONYMOUS_PLAYERS,
@@ -84,6 +85,9 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate, onAddPack }: Lo
   const hasRemix = isTrip && special.includes('remix');
   const outOfContext = settings.context ? 'on' : 'off';
   const hasContext = isTrip && special.includes('context');
+  const camera = settings.camera ? 'on' : 'off';
+  // Not whether it is on now, but whether this length has a card for it.
+  const hasCamera = isTrip && mimicStop({ ...settings, camera: true }) !== null;
   const final = settings.final ? 'on' : 'off';
   const hasHeroTruth = isTrip && special.includes('truthHero');
   const heroes = stops * HEROES_PER_STOP + chosenSpecialCards(settings, room.players.length).filter((card) => card === 'truthHero').length;
@@ -153,6 +157,11 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate, onAddPack }: Lo
               {hasContext && (
                 <p>
                   {text.context}: <b>{text.onOff[outOfContext]}</b>
+                </p>
+              )}
+              {hasCamera && (
+                <p>
+                  {text.camera}: <b>{text.onOff[camera]}</b>
                 </p>
               )}
               <p>
@@ -311,6 +320,16 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate, onAddPack }: Lo
             chosen={outOfContext}
             onChoose={(option) => void update({ context: option === 'on' })}
             hint={text.contextHint}
+          />
+        )}
+        {hasCamera && (
+          <Choice
+            label={text.camera}
+            options={['on', 'off'] as const}
+            names={text.onOff}
+            chosen={camera}
+            onChoose={(option) => void update({ camera: option === 'on' })}
+            hint={text.cameraHint}
           />
         )}
         {isTrip && (

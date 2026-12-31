@@ -20,6 +20,7 @@ import { useWakeLock } from './useWakeLock';
 
 interface Session {
   playerId: string;
+  sessionToken: string;
   room: AnyRoom;
   /** The game's built-in content to choose from. */
   catalog: unknown;
@@ -27,8 +28,9 @@ interface Session {
   lang: Lang;
 }
 
-const toSession = ({ playerId, room, catalog }: Extract<AnyEnterResult, { ok: true }>, lang: Lang): Session => ({
+const toSession = ({ playerId, sessionToken, room, catalog }: Extract<AnyEnterResult, { ok: true }>, lang: Lang): Session => ({
   playerId,
+  sessionToken,
   room,
   catalog,
   lang,
@@ -242,9 +244,9 @@ export function RoomApp({ games, pageGame, codeFromUrl }: Props) {
   } else if (screensFailed || (session && !screens)) {
     screen = <PartStatus failed={screensFailed} />;
   } else if (session && screens && session.room.phase === 'playing') {
-    screen = <screens.Playing room={session.room} playerId={session.playerId} connected={connected} onLeave={leave} />;
+    screen = <screens.Playing room={session.room} playerId={session.playerId} sessionToken={session.sessionToken} connected={connected} onLeave={leave} />;
   } else if (session && screens && session.room.phase === 'results') {
-    screen = <screens.Results room={session.room} playerId={session.playerId} connected={connected} onLeave={leave} />;
+    screen = <screens.Results room={session.room} playerId={session.playerId} sessionToken={session.sessionToken} connected={connected} onLeave={leave} />;
   } else if (session && screens) {
     screen = (
       <LobbyScreen
