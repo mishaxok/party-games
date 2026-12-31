@@ -7,7 +7,7 @@ import { createLogger } from './logger.js';
 import { loadBuiltinPacks } from './packs/builtin.js';
 import { createPackStore } from './packs/store.js';
 import { spyCatalog } from './games/spy/content.js';
-import { loadWhoContent } from './games/who/content.js';
+import { loadWhoContents } from './games/who/content.js';
 
 // JSON lines on stdout (docker logs); readable lines in development (`npm run dev`).
 // LOG_FORMAT=json|pretty overrides; LOG_LEVEL=debug|info|warn|error (default info).
@@ -54,14 +54,14 @@ const packs = createPackStore(db, builtinPacks.map((pack) => pack.ru));
 log.info({ builtIn: builtinPacks.length }, 'packs ready');
 
 // Checked here too: a mistake in the texts stops the server, not a game.
-const whoContent = loadWhoContent(CONTENT_DIR);
-log.info({ stops: whoContent.stops.length, facts: whoContent.facts.length }, 'questions ready');
+const whoContents = loadWhoContents(CONTENT_DIR);
+log.info({ langs: Object.keys(whoContents), stops: whoContents.ru.stops.length, facts: whoContents.ru.facts.length }, 'questions ready');
 
 const { httpServer, io, rooms, metrics } = createApp({
   db,
   packs,
   spyCatalog: spyCatalog(builtinPacks),
-  whoContent,
+  whoContents,
   staticDir: STATIC_DIR,
   log,
 });

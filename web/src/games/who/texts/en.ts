@@ -6,7 +6,6 @@ export const en: WhoTexts = {
   startNew: 'New trip',
   ready: 'Everybody here? Off you go',
   waitHost: 'Waiting for the host to start the trip',
-  questionsLanguage: 'The questions are only in Russian so far',
 
   settings: {
     program: 'Programme',
@@ -46,6 +45,8 @@ export const en: WhoTexts = {
     pace: 'Pace',
     paces: { calm: 'Calm', normal: 'Normal', fast: 'Fast' },
     paceHint: 'How much time there is for an answer.',
+    questionsLanguage: 'Language of the questions',
+    questionsLanguageHint: 'One for the whole room. The buttons are in each player’s own language.',
     votes: 'Votes',
     votesNames: { open: 'Open', anonymous: 'Anonymous' },
     votesHint: { open: 'The reveal shows who voted for whom.', anonymous: 'You see only how many votes everybody has.' },

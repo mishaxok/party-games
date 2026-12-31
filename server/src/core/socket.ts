@@ -11,6 +11,7 @@ import {
   RECONNECT_GRACE_MS,
   ROOMS_NAMESPACE,
   type EnterResult,
+  type PackLang,
   type RoomClientToServerEvents,
   type RoomServerToClientEvents,
   type RoomViewOf,
@@ -196,7 +197,8 @@ export function registerRooms(
     const from = gameIn(code).info.id;
     const aside = gamesAside.get(code) ?? new Map<string, GameAside>();
     aside.set(from, putAside(room));
-    const fresh = () => (room.company ? savedSlot(game, code, room.company.ownerTokenHash) : game.newSlot());
+    const lang = room.players.find(({ id }) => id === room.hostId)?.lang ?? 'ru';
+    const fresh = () => (room.company ? savedSlot(game, code, room.company.ownerTokenHash, lang) : game.newSlot(lang));
     const next = bringGame(game, room, aside.get(game.info.id), fresh, Date.now());
     aside.delete(game.info.id);
     gamesAside.set(code, aside);
@@ -282,9 +284,9 @@ export function registerRooms(
   }
 
   /** The game as the company has it: with its saved settings, its owner's packs among them, and what the game has kept. */
-  function savedSlot(game: AnyGame, code: string, ownerTokenHash: string): AnyGameSlot {
+  function savedSlot(game: AnyGame, code: string, ownerTokenHash: string, lang: PackLang): AnyGameSlot {
     const { id } = game.info;
-    return game.restoreSlot(companies.settingsOf(code, id), options.packs?.listOwnedByHash(ownerTokenHash) ?? [], companies.memoryOf(code, id));
+    return game.restoreSlot(companies.settingsOf(code, id), options.packs?.listOwnedByHash(ownerTokenHash) ?? [], companies.memoryOf(code, id), lang);
   }
 
   function cancelDrop(playerId: string): void {
@@ -387,7 +389,7 @@ export function registerRooms(
         createRoom(
           code,
           player,
-          savedSlot(game, code, company.ownerTokenHash),
+          savedSlot(game, code, company.ownerTokenHash, player.lang),
           { name: company.name, ownerTokenHash: company.ownerTokenHash },
           isOwner(company, ownerToken),
         ),
@@ -451,7 +453,7 @@ export function registerRooms(
       const host = newPlayer(randomUUID(), name, randomUUID(), parseLang(payload?.lang));
       // A company's code stays theirs even while its room is closed.
       const code = generateRoomCode((c) => rooms.has(c) || companies.get(c) !== undefined);
-      const room = welcome(game, createRoom(code, host, game.newSlot()), host.id, Date.now());
+      const room = welcome(game, createRoom(code, host, game.newSlot(host.lang)), host.id, Date.now());
       attach(socket, code, host.id);
       open(game, room);
       ack(entered(room, host.id));

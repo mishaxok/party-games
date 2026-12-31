@@ -18,7 +18,7 @@ const room = (game: Partial<WhoRoomView['game']> = {}): WhoRoomView => ({
   company: null,
   game: {
     id: 'who',
-    settings: { program: 'trip', jokes: true, whose: true, facts: true, heroTruth: true, remix: true, context: true, packIds: [], final: true, length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', anonymous: false },
+    settings: { program: 'trip', jokes: true, whose: true, facts: true, heroTruth: true, remix: true, context: true, packIds: [], final: true, length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', lang: 'ru', anonymous: false },
     tripNumber: 0,
     stopsAvailable: 13,
     avatars: {},

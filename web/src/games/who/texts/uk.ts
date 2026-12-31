@@ -9,7 +9,6 @@ export const uk: WhoTexts = {
   startNew: 'Нова поїздка',
   ready: 'Усі зібралися? Можна їхати',
   waitHost: 'Чекаємо, поки хост почне поїздку',
-  questionsLanguage: 'Запитання поки лише російською',
 
   settings: {
     program: 'Програма',
@@ -49,6 +48,8 @@ export const uk: WhoTexts = {
     pace: 'Темп',
     paces: { calm: 'Спокійно', normal: 'Звичайно', fast: 'Швидко' },
     paceHint: 'Скільки часу дається на відповідь.',
+    questionsLanguage: 'Мова запитань',
+    questionsLanguageHint: 'Одна на всю кімнату. Кнопки в кожного своєю мовою.',
     votes: 'Голоси',
     votesNames: { open: 'Відкриті', anonymous: 'Анонімні' },
     votesHint: { open: 'Під час розкриття видно, хто за кого голосував.', anonymous: 'Видно лише, скільки голосів у кожного.' },

@@ -41,12 +41,14 @@ export function normalizeForDisplay(text: string): string {
     if (bare === '') return text.trim(); // it was nothing but dots and quotes
   }
   const shouts = !/\p{Ll}/u.test(bare);
-  return bare.replace(/\p{L}+/gu, (word) => (!shouts && /^\p{Lu}{2,}$/u.test(word) ? word : word.toLowerCase()));
+  // Phones write п'ять and п’ять, don't and don’t.
+  const even = bare.replace(/(?<=\p{L})['`´ʼ‘](?=\p{L})/gu, '’');
+  return even.replace(/\p{L}+/gu, (word) => (!shouts && /^\p{Lu}{2,}$/u.test(word) ? word : word.toLowerCase()));
 }
 
 /** Only for comparing: nobody sees it. */
 export function normalizeForCompare(text: string): string {
-  const lower = text.normalize('NFC').toLowerCase().replaceAll('ё', 'е');
+  const lower = text.normalize('NFC').toLowerCase().replace(/[`´ʼ]/g, '’').replaceAll('ё', 'е');
   const words = lower.replace(/[\p{P}\s]+/gu, ' ').trim();
   return words || lower.trim(); // "!!!" is not the same as "???"
 }

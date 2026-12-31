@@ -6,14 +6,15 @@ import { asHost, contextOf, leaveRoom, startGame, tellGame, viewOf, welcome } fr
 import { createRoom, newPlayer, setConnected, type Room } from '../../core/rooms.js';
 import { createMetrics } from '../../metrics.js';
 import { seeded } from '../../random.js';
-import { loadWhoContent } from './content.js';
+import { loadWhoContents } from './content.js';
 import { whoGame } from './definition.js';
 import { tripOf, type Trip, type WhoSlot } from './state.js';
 
 export { seeded };
 
-export const content = loadWhoContent(fileURLToPath(new URL('../../../../content', import.meta.url)));
-export const who = whoGame(content, { metrics: createMetrics() });
+export const contents = loadWhoContents(fileURLToPath(new URL('../../../../content', import.meta.url)));
+export const content = contents.ru;
+export const who = whoGame(contents, { metrics: createMetrics() });
 
 /** No special cards: every stop is three votes and two heroes. */
 export const PLAIN = { jokes: false, whose: false, heroTruth: false, facts: false, remix: false, context: false } as const satisfies Partial<WhoSettings>;
@@ -27,7 +28,7 @@ export class Table {
   constructor(players = 4, settings: Partial<WhoSettings> = {}, seed = 1) {
     this.random = seeded(seed);
     const [host, ...others] = Array.from({ length: players }, (_, i) => newPlayer(`p${i + 1}`, `P${i + 1}`, `token-${i + 1}`));
-    this.room = createRoom('ABCD', host!, who.newSlot());
+    this.room = createRoom('ABCD', host!, who.newSlot('ru'));
     this.room = { ...this.room, players: [host!] };
     this.greet(host!.id);
     for (const player of others) {

@@ -5,11 +5,11 @@ import type { GameDefinition } from '../../core/game.js';
 import type { Metrics } from '../../metrics.js';
 import type { TripStore } from '../../stats/whoStore.js';
 import { giveAvatar } from './avatars.js';
-import type { WhoContent } from './content.js';
+import type { WhoContents } from './content.js';
 import { addOwnPack, restoreSlot, toKeep, withOwnCards } from './ownPacks.js';
 import { parseWhoMove, type WhoMove } from './moves.js';
 import { tripRecord } from './record.js';
-import { catalogOf, changeSettings, confirmAdult, defaultSettings } from './settings.js';
+import { catalogOf, changeSettings, confirmAdult, defaultSettings, questionsIn } from './settings.js';
 import { newWhoSlot, tripOf, type WhoSlot } from './state.js';
 import { answer, backToLobby, canStart, deadlineOf, draft, lookAgain, next, playerLeft, sayIsSame, startTrip, swapCard } from './trip.js';
 import { whoLobbyView, whoView, type WhoLobbyView, type WhoPlayView } from './view.js';
@@ -22,22 +22,25 @@ export interface WhoServices {
   trips?: TripStore;
 }
 
-export function whoGame(content: WhoContent, { metrics, trips }: WhoServices): WhoDefinition {
-  const catalog = catalogOf(content);
+export function whoGame(contents: WhoContents, { metrics, trips }: WhoServices): WhoDefinition {
+  // The stops are the same in every language.
+  const catalog = catalogOf(contents.ru);
+  const contentOf = (slot: WhoSlot) => contents[slot.settings.lang];
+  const playedIn = (slot: WhoSlot) => withOwnCards(contentOf(slot), slot);
   return {
     info: WHO,
-    newSlot: () => newWhoSlot(defaultSettings()),
+    newSlot: (lang) => newWhoSlot(defaultSettings(questionsIn(lang))),
     restoreSlot,
     toKeep,
     addPack: addOwnPack,
     changeSettings,
     catalog: () => catalog,
-    canStart: (slot, ctx) => canStart(slot, ctx, withOwnCards(content, slot)),
-    start: (slot, ctx) => startTrip(slot, ctx, withOwnCards(content, slot)),
+    canStart: (slot, ctx) => canStart(slot, ctx, playedIn(slot)),
+    start: (slot, ctx) => startTrip(slot, ctx, playedIn(slot)),
     playerJoined: giveAvatar,
     parseMove: parseWhoMove,
     reduce(slot, action, ctx) {
-      const played = withOwnCards(content, slot);
+      const played = playedIn(slot);
       if (action.type === 'playerLeft') return { ok: true, slot: playerLeft(slot, ctx, action.playerId, played) };
       if (action.type !== 'player') return { ok: true, slot: lookAgain(slot, ctx, played) };
       const { playerId, move } = action;
@@ -62,8 +65,8 @@ export function whoGame(content: WhoContent, { metrics, trips }: WhoServices): W
     phase: (state) => state.phase,
     // A phone that comes back finds its place and its points, however long it was away.
     keepsPlaces: () => true,
-    lobbyView: (slot, viewer, ctx) => whoLobbyView(slot, viewer, ctx, content),
-    view: (slot, viewer, ctx) => whoView(slot, viewer, ctx, content),
+    lobbyView: (slot, viewer, ctx) => whoLobbyView(slot, viewer, ctx, contentOf(slot)),
+    view: (slot, viewer, ctx) => whoView(slot, viewer, ctx, contentOf(slot)),
     /** Numbers and settings only: no names, no answers, no questions. Names go to a company's statistics alone. */
     onChange(before, after, { log, now }) {
       const from = before.game.state?.phase;
@@ -75,7 +78,7 @@ export function whoGame(content: WhoContent, { metrics, trips }: WhoServices): W
       if (is) {
         metrics.programStarted(is.program);
         if (is.program === 'trip') metrics.tripStarted(settings.length);
-        log.info({ ...trip, program: is.program, ...(is.program === 'trip' && { length: settings.length, jokes: settings.jokes, whose: settings.whose, facts: settings.facts, heroTruth: settings.heroTruth, final: settings.final }), level: settings.level, pace: settings.pace }, 'trip started');
+        log.info({ ...trip, program: is.program, ...(is.program === 'trip' && { length: settings.length, jokes: settings.jokes, whose: settings.whose, facts: settings.facts, heroTruth: settings.heroTruth, final: settings.final }), level: settings.level, pace: settings.pace, lang: settings.lang }, 'trip started');
       }
       else if (state?.phase === 'results') {
         const { program, early, stops, cards } = state.finished; // not the table: it has names

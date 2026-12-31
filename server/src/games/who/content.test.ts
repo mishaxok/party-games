@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checkWhoContent, loadWhoContent, whoContentFile } from './content.js';
-import { questionsText } from './questions.js';
+import { checkTranslation, checkWhoContent, loadWhoContents, whoContentFile } from './content.js';
+import { questionsFile, questionsText } from './questions.js';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
-const file = readFileSync(whoContentFile(`${root}content`), 'utf8');
+const file = readFileSync(whoContentFile(`${root}content`, 'ru'), 'utf8');
 
 /** The real content, to be spoilt: loosely typed on purpose. */
 type Loose = any;
@@ -22,9 +22,10 @@ function problemsOf(spoil: (data: Loose) => void): string[] {
 }
 
 describe('content/who', () => {
-  it('is right, and docs/QUESTIONS.md is made from it', () => {
-    const content = loadWhoContent(`${root}content`);
-    expect(questionsText(content)).toBe(readFileSync(`${root}docs/QUESTIONS.md`, 'utf8'));
+  it('is right in every language, and docs/QUESTIONS*.md are made from it', () => {
+    for (const content of Object.values(loadWhoContents(`${root}content`))) {
+      expect(questionsText(content)).toBe(readFileSync(root + questionsFile(content.lang), 'utf8'));
+    }
   });
 });
 
@@ -82,17 +83,47 @@ describe('a mistake in the content is named, with its card', () => {
     for (const data of [null, [], 'text', {}]) expect(checkWhoContent(data).ok).toBe(false);
   });
 
+  it.each<[string, (data: Loose) => void, string]>([
+    ['a card is missing', (d) => d.stops[0].cards.pop(), 'night-train'],
+    ['another level', (d) => (cardOf(d, HERO).level = 1), HERO],
+    ['other pictures', (d) => (cardOf(d, 'night-train.hero.3').options[0] = '🐸'), 'night-train.hero.3'],
+    ['another source', (d) => (d.facts[0].source = 'https://example.com'), 'fact.1'],
+    ['a question less', (d) => d.sync.pop(), 'sync'],
+    ['a line less', (d) => d.lines.lobby.pop(), 'lines.lobby'],
+    ['another silent line', (d) => (d.silentOn.sync = [d.lines.lobby[0]]), 'silentOn.sync'],
+  ])('a translation is the same but for the texts: %s', (_, spoil, id) => {
+    const { ru, uk } = loadWhoContents(`${root}content`);
+    const spoilt = structuredClone(uk);
+    spoil(spoilt);
+    expect(checkTranslation(ru, uk)).toEqual([]);
+    expect(checkTranslation(ru, spoilt)).toContain(`${id}: not as in the Russian file`);
+  });
+
+  it('names a text left untranslated, with the name of the file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'who-'));
+    try {
+      mkdirSync(join(dir, 'who'));
+      writeFileSync(whoContentFile(dir, 'ru'), file);
+      writeFileSync(whoContentFile(dir, 'uk'), JSON.stringify({ ...copy(), lang: 'uk' }));
+      expect(() => loadWhoContents(dir)).toThrow(/content\.uk\.json:\n[^]*letters of another language/);
+      writeFileSync(whoContentFile(dir, 'uk'), file);
+      expect(() => loadWhoContents(dir)).toThrow(/content\.uk\.json:\n {2}lang: must be "uk"/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('stops the server with the name of the file', () => {
     const dir = mkdtempSync(join(tmpdir(), 'who-'));
     try {
-      expect(() => loadWhoContent(dir)).toThrow(/content\.ru\.json/);
+      expect(() => loadWhoContents(dir)).toThrow(/content\.ru\.json/);
       mkdirSync(join(dir, 'who'));
-      writeFileSync(whoContentFile(dir), '{');
-      expect(() => loadWhoContent(dir)).toThrow(/content\.ru\.json/);
+      writeFileSync(whoContentFile(dir, 'ru'), '{');
+      expect(() => loadWhoContents(dir)).toThrow(/content\.ru\.json/);
       const data = copy();
       data.facts[0].source = '';
-      writeFileSync(whoContentFile(dir), JSON.stringify(data));
-      expect(() => loadWhoContent(dir)).toThrow(/content\.ru\.json:\n {2}fact\.1 source: must be an https link/);
+      writeFileSync(whoContentFile(dir, 'ru'), JSON.stringify(data));
+      expect(() => loadWhoContents(dir)).toThrow(/content\.ru\.json:\n {2}fact\.1 source: must be an https link/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

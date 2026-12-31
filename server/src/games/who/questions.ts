@@ -1,5 +1,6 @@
-// docs/QUESTIONS.md: the same content for people to read. Made from the file, never edited by hand.
-import type { WhoLevel, WhoTheme } from '@party/shared';
+// docs/QUESTIONS.md and QUESTIONS.<lang>.md: the same content for people to read. Made from the files, never
+// edited by hand. The headings are always in Russian: whoever checks a translation knows them from the original.
+import type { WhoLang, WhoLevel, WhoTheme } from '@party/shared';
 import type { LineEvent, StopCard, WhoContent } from './content.js';
 
 const MARKS: Record<WhoLevel, string> = { 0: '🟢', 1: '🟡', 2: '🔴' };
@@ -52,6 +53,10 @@ const EVENT_NAMES: Record<LineEvent, string> = {
   sync_end: 'Конец «Синхрона»',
 };
 
+const TITLES: Record<WhoLang, string> = { ru: '', uk: ': українською' };
+
+export const questionsFile = (lang: WhoLang) => (lang === 'ru' ? 'docs/QUESTIONS.md' : `docs/QUESTIONS.${lang}.md`);
+
 const row = ({ level, text, id }: { level: WhoLevel; text: string; id: string }, hint?: string) =>
   `- ${MARKS[level]} ${text}${hint ? ` *(${hint})*` : ''} \`${id}\``;
 
@@ -62,14 +67,15 @@ function cardRows(card: StopCard): string[] {
 }
 
 /** The whole file. Every block is followed by an empty line. */
-export function questionsText({ stops, facts, topics, triples, sync, remix, context, lines }: WhoContent): string {
+export function questionsText({ lang, stops, facts, topics, triples, sync, remix, context, lines }: WhoContent): string {
   const cardCount = stops.reduce((sum, stop) => sum + stop.cards.length, 0);
+  const file = `content/who/content.${lang}.json`;
   const blocks: string[] = [
-    '# Вопросы для «Кто из нас?»',
+    `# Вопросы для «Кто из нас?»${TITLES[lang]}`,
     `Карточек: ${cardCount}, остановок: ${stops.length}, фактов о мире: ${facts.length}. ` +
-      'Этот файл — для чтения, его собирает скрипт из `content/who/content.ru.json`.',
+      `Этот файл — для чтения, его собирает скрипт из \`${file}\`.`,
     '**Кому показываем:** 🟢 можно с родителями · 🟡 для друзей · 🔴 только 18+',
-    '**Как править:** у каждой карточки есть код, например `gym.vote.3`: по нему её легко найти в `content/who/content.ru.json`. ' +
+    `**Как править:** у каждой карточки есть код, например \`gym.vote.3\`: по нему её легко найти в \`${file}\`. ` +
       'Поправил там — запусти `npm run content:questions`. `{hero}` — имя героя, `___` — место, куда игроки вписывают ответ.',
     '---',
   ];

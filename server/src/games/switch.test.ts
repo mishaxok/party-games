@@ -7,7 +7,7 @@ import { createApp } from '../app.js';
 import { openDatabase } from '../db/database.js';
 import { createLogger } from '../logger.js';
 import { testCatalog } from './spy/catalog.fixture.js';
-import { content } from './who/table.fixture.js';
+import { contents } from './who/table.fixture.js';
 
 const NAMES = ['Ann', 'Bob', 'Carl'];
 const LANGS = ['ru', 'uk', 'en'];
@@ -27,7 +27,7 @@ describe('"Spy" and "Кто из нас?" in one room', () => {
   beforeEach(async () => {
     [logs, phones, rooms, catalogs, traffic, ids] = ['', [], [], [], [], []];
     const log = createLogger({ level: 'debug', destination: { write: (line: string) => void (logs += line) } });
-    app = createApp({ db: openDatabase(':memory:'), spyCatalog, whoContent: content, log });
+    app = createApp({ db: openDatabase(':memory:'), spyCatalog, whoContents: contents, log });
     await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
     const url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}`;
     let code: string | undefined;

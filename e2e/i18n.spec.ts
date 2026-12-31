@@ -52,6 +52,31 @@ test('every player reads their own language in the same room', async ({ browser 
   expect(screen).not.toMatch(/\p{Script=Cyrillic}/u);
 });
 
+test('"Кто из нас?": the questions are in the language of the host, the buttons in one’s own', async ({ browser }) => {
+  const [uk, ru] = await Promise.all(['uk-UA', 'ru-RU'].map((l) => phone(browser, l)));
+  await uk!.goto('/who');
+  await uk!.getByLabel('Твоє ім’я').fill('Оля');
+  await uk!.getByRole('button', { name: 'Створити кімнату' }).click();
+  await expect(uk!).toHaveURL(/\/who\/[A-Z]{4}$/);
+  await ru!.goto(uk!.url());
+  await ru!.getByLabel('Твоё имя').fill('Макс');
+  await ru!.getByRole('button', { name: 'Войти в комнату' }).click();
+
+  const languages = uk!.getByRole('radiogroup', { name: 'Мова запитань' });
+  await expect(languages.getByRole('radio', { name: 'Українська' })).toBeChecked();
+  await expect(ru!.getByText('Язык вопросов: Українська')).toBeVisible();
+  await languages.getByRole('radio', { name: 'Русский' }).click();
+  await expect(ru!.getByText('Язык вопросов')).toBeHidden(); // it is the language of the site anyway
+  await languages.getByRole('radio', { name: 'Українська' }).click();
+
+  await uk!.getByRole('radio', { name: 'Синхрон' }).click();
+  await uk!.getByRole('button', { name: 'Поїхали!' }).click();
+  await uk!.getByRole('button', { name: 'Далі' }).click();
+  await expect(uk!.getByText(/з нас/).first()).toBeVisible(); // the first card is always a vote
+  await expect(ru!.getByText(/з нас/).first()).toBeVisible();
+  await expect(ru!.getByText('Вопрос 1 из 7')).toBeVisible();
+});
+
 test('the language is chosen in the settings: at once, on every page, after a reload', async ({ page }) => {
   await page.goto('/spy');
   await page.getByRole('button', { name: 'Настройки сайта' }).click();
