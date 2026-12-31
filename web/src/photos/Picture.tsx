@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { loadPhoto, type PhotoOutcome } from './api';
 import { useAlbum } from './PhotoAlbum';
 import { usePhotoTexts } from './texts';
@@ -27,8 +27,15 @@ export function Picture({ photo, label }: { photo: Blob; label: string }) {
   return <canvas ref={canvas} className="photo" role="img" aria-label={label} />;
 }
 
+interface RoomPhotoProps {
+  id: string;
+  label: string;
+  /** Shows the photo in another way than `Picture`. */
+  children?: (photo: Blob) => ReactNode;
+}
+
 /** A photo of the room by its id. */
-export function RoomPhoto({ id, label }: { id: string; label: string }) {
+export function RoomPhoto({ id, label, children }: RoomPhotoProps) {
   const text = usePhotoTexts();
   const { session, photos } = useAlbum();
   const [loaded, setLoaded] = useState<{ id: string; outcome: PhotoOutcome<Blob> } | null>(null);
@@ -47,8 +54,9 @@ export function RoomPhoto({ id, label }: { id: string; label: string }) {
     };
   }, [code, playerId, sessionToken, photos, id, attempt]);
 
+  const show = children ?? ((photo: Blob) => <Picture photo={photo} label={label} />);
   const known = photos.get(id);
-  if (known) return <Picture photo={known} label={label} />;
+  if (known) return show(known);
   // The one before may still be here while the next is on its way.
   const outcome = loaded?.id === id ? loaded.outcome : null;
   if (!outcome) {
@@ -58,7 +66,7 @@ export function RoomPhoto({ id, label }: { id: string; label: string }) {
       </p>
     );
   }
-  if (outcome.ok) return <Picture photo={outcome.value} label={label} />;
+  if (outcome.ok) return show(outcome.value);
   return (
     <div className="photo photo-empty">
       <p className="muted">{text.notLoaded}</p>

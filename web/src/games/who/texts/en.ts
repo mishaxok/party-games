@@ -321,6 +321,18 @@ export const en: WhoTexts = {
     privacy: 'Only the players in this room will see this. The texts are deleted after the game.',
   },
 
+  drawing: {
+    hint: 'Draw on the picture with your finger. When the time is up, what is there counts.',
+    full: 'No room for more lines. Undo or erase something.',
+    color: 'Colour',
+    colors: ['Black', 'White', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple'],
+    width: 'Thickness',
+    widths: ['Thin', 'Medium', 'Thick'],
+    undo: 'Undo',
+    eraseAll: 'Erase everything',
+    sent: 'Your drawing is sent, waiting for the others.',
+  },
+
   results: {
     podium: 'The podium',
     title: 'The trip in numbers 🏁',

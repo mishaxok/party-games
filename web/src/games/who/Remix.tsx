@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { countWords, MIN_WARMUP_WORDS, type WhoRemixCard, type WhoStep, type WhoWordEntry } from '@party/shared';
-import { serverNow } from '../../room/clock';
 import { sendDraft } from './actions';
 import { CardStep, type Send } from './CardStep';
-import { createDrafts, type Drafts } from './drafts';
 import { Jokes } from './Quip';
 import { TextAnswer } from './TextAnswer';
 import { useWhoTexts } from './texts';
+import { useDrafts } from './useDrafts';
 
 interface Props {
   card: WhoRemixCard;
@@ -59,22 +58,8 @@ function WordBuilder({ entry, step, busy, connected, onSend }: BuilderProps) {
   const [picked, setPicked] = useState(entry.picked);
   /** The place in the answer of the word to move. */
   const [chosen, setChosen] = useState<number | null>(null);
-  const drafts = useRef<Drafts<number[]>>(null);
-  const { id, endsAt } = step;
-
-  useEffect(() => {
-    const current = createDrafts<number[]>({
-      send: (numbers) => sendDraft(id, numbers),
-      timeLeft: () => (endsAt === null ? null : endsAt - serverNow()),
-    });
-    drafts.current = current;
-    const onHide = () => document.hidden && current.flush();
-    document.addEventListener('visibilitychange', onHide);
-    return () => {
-      document.removeEventListener('visibilitychange', onHide);
-      current.stop();
-    };
-  }, [id, endsAt]);
+  const { id } = step;
+  const drafts = useDrafts<number[]>(step, sendDraft);
 
   const wordOf = (n: number) => dealt[n] ?? common[n - dealt.length] ?? '';
   const isFull = picked.length >= most;

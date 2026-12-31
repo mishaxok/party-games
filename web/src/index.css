@@ -933,6 +933,64 @@ button.quiet.leave {
   font-weight: 700;
 }
 
+/* ---- drawing over a photo or an animal ---- */
+/* Everything has to be in sight: the page doesn't scroll from under a drawing finger. */
+.drawing-pad {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.message-box .paper {
+  max-height: 46vh;
+  cursor: crosshair;
+  /* No scrolling, zooming or callouts: a finger here only draws. */
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.inks {
+  display: flex;
+  gap: 4px;
+}
+
+.inks button {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border-color: transparent;
+}
+
+.inks button[aria-pressed='true'] {
+  border: 2px solid var(--accent);
+}
+
+.inks span {
+  width: 26px;
+  height: 26px;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: 50%;
+}
+
+.inks.widths span {
+  height: 3px;
+  width: 40px;
+  border: none;
+  border-radius: 8px;
+  background: currentColor;
+}
+
+.inks.widths button:nth-child(2) span {
+  height: 7px;
+}
+
+.inks.widths button:nth-child(3) span {
+  height: 15px;
+}
+
 /* ---- the reveal ---- */
 .reveal li {
   flex-direction: column;
