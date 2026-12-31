@@ -83,6 +83,15 @@ export interface GameDefinition<
   /** `state: null` in the answer: the game is over without results, back to the lobby. */
   reduce(slot: Slot, action: GameAction<Move>, ctx: GameContext): SlotResult<Slot, MoveError>;
   /**
+   * Photos the players take, by their ids; the pictures are kept by the core (photos/store.ts). Not every game has them.
+   */
+  photos?: {
+    /** A player has taken a photo. Refused: the game does not wait for one, and it is thrown away. */
+    take(slot: Slot, playerId: string, photoId: string, ctx: GameContext): SlotResult<Slot, MoveError>;
+    /** Those still needed: the core deletes the others after every change. An id goes only to players who may see the photo. */
+    needed(slot: Slot): readonly string[];
+  };
+  /**
    * When to send `timeout` (server time, ms), or null: never. A moment fixed by the state, not
    * counted from `ctx.now`: for one deadline the core sends one `timeout`.
    */

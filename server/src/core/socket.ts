@@ -12,9 +12,11 @@ import {
   ROOMS_NAMESPACE,
   type EnterResult,
   type PackLang,
+  type PhotoErrorCode,
   type RoomClientToServerEvents,
   type RoomServerToClientEvents,
   type RoomViewOf,
+  type SavedSession,
 } from '@party/shared';
 import type { CompanyStore } from '../companies/store.js';
 import { addressOf, type Guard } from '../guard.js';
@@ -23,6 +25,7 @@ import { silentLogger, type Logger } from '../logger.js';
 import type { Metrics } from '../metrics.js';
 import { hashOwnerToken, isOwnerToken, newOwnerToken } from '../owner.js';
 import type { PackStore } from '../packs/store.js';
+import { createPhotoStore, type PhotoStore } from '../photos/store.js';
 import {
   asHost,
   contextOf,
@@ -37,6 +40,7 @@ import {
   tellGame,
   welcome,
   viewOf,
+  withSlot,
   type AnyGame,
   type GameAside,
 } from './game.js';
@@ -84,6 +88,8 @@ export interface RoomServerOptions {
   packs?: PackStore;
   /** Counts errors for /metrics on the internal port. */
   metrics?: Pick<Metrics, 'error'>;
+  /** Override for tests: with less space. */
+  photos?: PhotoStore;
   /** The limits against abuse. Without it (tests), there are none. */
   guard?: Guard;
 }
@@ -108,7 +114,14 @@ export interface RoomStats {
   playersOnline: () => number;
 }
 
-export interface RoomServer extends RoomStats {
+/** What photos/http.ts needs of the rooms. The session is as the phone sent it. */
+export interface RoomPhotos {
+  isPlayer: (session: SavedSession) => boolean;
+  addPhoto: (session: SavedSession, photo: Buffer) => { ok: true; id: string } | { ok: false; error: PhotoErrorCode };
+  photo: (session: SavedSession, id: string) => Buffer | undefined;
+}
+
+export interface RoomServer extends RoomStats, RoomPhotos {
   /** Tells every connected phone that the server is about to stop (SIGTERM, a deploy). */
   announceRestart: () => void;
 }
@@ -135,6 +148,7 @@ export function registerRooms(
   const logs = new Map(games.map((game) => [game.info.id, log.child({ game: game.info.id })]));
   const guard = options.guard;
   const rooms = new Map<string, GameRoom>();
+  const photos = options.photos ?? createPhotoStore();
   /** room code -> the game it plays. */
   const roomGames = new Map<string, AnyGame>();
   /** room code -> the games it has left for others, by id: it may come back to them. */
@@ -175,13 +189,41 @@ export function registerRooms(
     else log.info({ room: room.code, company: room.company !== null }, 'room created');
     rememberGame(before, room);
     rooms.set(room.code, room);
+    dropPhotos(room);
     if (!quiet) broadcast(room);
     watchDeadline(room);
     dropOverdue(room.code); // the game may have just ended, and with it the reason to keep places
   }
 
+  /** Those the game no longer needs. */
+  function dropPhotos({ code, game }: GameRoom): void {
+    photos.keepOnly(code, gameIn(code).photos?.needed(game) ?? []);
+  }
+
+  function roomOf({ code, playerId, sessionToken }: SavedSession): GameRoom | undefined {
+    const room = rooms.get(code);
+    return room && findSession(room, playerId, sessionToken) && room;
+  }
+
+  function addPhoto(session: SavedSession, photo: Buffer): ReturnType<RoomPhotos['addPhoto']> {
+    const room = roomOf(session);
+    if (!room) return { ok: false, error: 'UNAUTHORIZED' };
+    const game = gameIn(room.code);
+    if (!game.photos) return { ok: false, error: 'NOT_NOW' };
+    const id = photos.add(room.code, photo);
+    if (id === null) return { ok: false, error: 'NO_ROOM_LEFT' };
+    const taken = withSlot(room, game.photos.take(room.game, session.playerId, id, contextOf(room, Date.now())));
+    if (!taken.ok) {
+      dropPhotos(room);
+      return { ok: false, error: 'NOT_NOW' };
+    }
+    save(taken.room, taken.quiet);
+    return { ok: true, id };
+  }
+
   function closeRoom(code: string): void {
     rooms.delete(code);
+    photos.keepOnly(code, []);
     gamesAside.delete(code);
     stopClock(code);
     logOf(code).info({ room: code }, 'room closed');
@@ -205,6 +247,7 @@ export function registerRooms(
     stopClock(code);
     roomGames.set(code, game);
     rooms.set(code, next);
+    dropPhotos(next);
     if (next.company) saveGame(code, game, next.game);
     logOf(code).info({ room: code, from }, 'game switched');
     for (const player of next.players) {
@@ -628,6 +671,9 @@ export function registerRooms(
   });
 
   return {
+    isPlayer: (session) => roomOf(session) !== undefined,
+    addPhoto,
+    photo: (session, id) => (roomOf(session) ? photos.get(session.code, id) : undefined),
     announceRestart: () => void nsp.emit('server:restarting'),
     rooms: () => rooms.size,
     roundsInProgress: () => [...rooms.values()].filter((r) => phaseOf(gameIn(r.code), r) === 'playing').length,

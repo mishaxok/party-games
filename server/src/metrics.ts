@@ -18,7 +18,7 @@ export type TripEnd = (typeof TRIP_ENDS)[number];
 export const ERROR_KINDS = ['round_not_saved', 'trip_not_saved', 'settings_not_saved', 'memory_not_saved', 'http_handler'] as const;
 export type ErrorKind = (typeof ERROR_KINDS)[number];
 
-/** What was refused because somebody asked for too much (guard.ts, packs/http.ts). */
+/** What was refused because somebody asked for too much (guard.ts, packs/http.ts, photos/http.ts). */
 export const BLOCK_KINDS = [
   'room_codes',
   'new_rooms',
@@ -28,6 +28,7 @@ export const BLOCK_KINDS = [
   'messages',
   'pack_codes',
   'pack_changes',
+  'photos',
 ] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 

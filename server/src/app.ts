@@ -8,6 +8,7 @@ import { silentLogger, type Logger } from './logger.js';
 import { createMetrics, type Metrics } from './metrics.js';
 import { createPacksApi, type PacksApi } from './packs/http.js';
 import { createPackStore, type PackStore } from './packs/store.js';
+import { createPhotosApi, type PhotosApi } from './photos/http.js';
 import { setSecurityHeaders } from './securityHeaders.js';
 import { itemTranslator, type SpyCatalog } from './games/spy/content.js';
 import { spyGame } from './games/spy/definition.js';
@@ -51,6 +52,7 @@ async function handleHttp(
   options: AppOptions,
   packsApi: PacksApi,
   statsApi: StatsApi,
+  photosApi: PhotosApi,
   guard: Guard,
 ): Promise<void> {
   // Liveness probe for the Docker healthcheck and Uptime Kuma: 503 if the database is gone.
@@ -74,6 +76,7 @@ async function handleHttp(
 
   if (await packsApi.handle(req, res)) return;
   if (statsApi.handle(req, res)) return;
+  if (await photosApi.handle(req, res)) return;
 
   if (options.staticDir && (await serveStatic(req, res, options.staticDir))) return;
 
@@ -92,7 +95,7 @@ export function createApp(options: AppOptions) {
   const statsApi = createStatsApi(companies, createStatsQueries(options.db), createWhoStatsQueries(options.db), itemTranslator(options.spyCatalog), log, guard);
   const httpServer = createServer((req, res) => {
     setSecurityHeaders(res); // on every answer: pages, the API, errors
-    handleHttp(req, res, options, packsApi, statsApi, guard).catch((error: unknown) => {
+    handleHttp(req, res, options, packsApi, statsApi, photosApi, guard).catch((error: unknown) => {
       // The path only, without the query string: it could carry anything.
       log.error({ err: error, path: req.url?.split('?')[0] }, 'HTTP handler failed');
       metrics.error('http_handler');
@@ -121,6 +124,9 @@ export function createApp(options: AppOptions) {
     metrics,
     guard,
   });
+
+  // The server doesn't listen yet, so no request can come before it.
+  const photosApi = createPhotosApi(rooms, { report: guard.report });
 
   // `rooms` and `metrics`: numbers for the internal port (internal.ts).
   return { httpServer, io, rooms, metrics };
