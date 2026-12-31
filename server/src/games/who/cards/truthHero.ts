@@ -142,6 +142,11 @@ export const truthHero: CardModule<HeroTruthCard, HeroTruthData> = {
       [heroId]: { guesses: all, guessed: right },
     };
   },
+  guessed(data) {
+    const { heroId, matched, options } = data;
+    const right = matched.map((id) => ({ guesserId: id, aboutId: heroId, isRight: true }));
+    return [...right, ...Object.entries(counted(data)).map(([id, i]) => ({ guesserId: id, aboutId: heroId, isRight: options[i]!.isTrue }))];
+  },
   happenings(data, nameOf) {
     const { right, all } = foundBy(data);
     const lies = bluffHappenings(data.options, counted(data), nameOf);

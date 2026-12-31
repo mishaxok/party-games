@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_WHO_PACKS, type Pack, type QuestionItem, type WhoSettings } from '@party/shared';
-import { addOwnPack, restoreSlot, toOwnPack, withOwnCards } from './ownPacks.js';
+import { addOwnPack, restoreSlot, toKeep, toOwnPack, withOwnCards } from './ownPacks.js';
 import { anotherCard, buildPlan, cardById, dealQuips, dealRound, syncPlan } from './plan.js';
 import { defaultSettings } from './settings.js';
 import { newWhoSlot, type WhoSlot } from './state.js';
@@ -20,6 +20,34 @@ const added = (pack: Pack, slot: WhoSlot = newWhoSlot(defaultSettings())): WhoSl
 };
 const players = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}` }));
 const fresh = { seenCards: [], seenStops: [] };
+
+describe('what a company remembers of its room', () => {
+  it('what was seen, in the same order, and nothing else', () => {
+    const slot = newWhoSlot(defaultSettings());
+    const memory = { ...slot.memory, seenCards: ['b', 'a'], seenStops: ['cafe'], adults: ['p1'], tripNumber: 3 };
+    const kept: unknown = JSON.parse(JSON.stringify(toKeep(memory)));
+    expect(kept).toEqual({ seenCards: ['b', 'a'], seenStops: ['cafe'] });
+    expect(restoreSlot(null, [], kept).memory).toEqual({ ...slot.memory, seenCards: ['b', 'a'], seenStops: ['cafe'] });
+  });
+
+  it('whatever has been saved, the room opens; the oldest are forgotten', () => {
+    for (const kept of [null, undefined, 'x', 5, [], {}, { seenCards: 'x', seenStops: null }]) {
+      expect(restoreSlot(null, [], kept).memory).toMatchObject({ seenCards: [], seenStops: [] });
+    }
+    expect(restoreSlot(null, [], { seenCards: ['a', 1, null, 'b'] }).memory.seenCards).toEqual(['a', 'b']);
+    const many = Array.from({ length: 5000 }, (_, i) => `c${i}`);
+    const { seenCards } = restoreSlot(null, [], { seenCards: many }).memory;
+    expect(seenCards.length).toBeLessThan(5000);
+    expect(seenCards.at(-1)).toBe('c4999');
+  });
+
+  it('own questions are remembered without their texts', () => {
+    const [card] = toOwnPack(packOf('a', [{ text: 'Кто секрет?' }]))!.cards;
+    expect(card!.id).toMatch(/^a\/[\w-]{16}$/);
+    // Another way to write the same is the same question.
+    expect(toOwnPack(packOf('a', [{ text: 'кто  СЕКРЕТ?' }]))!.cards[0]!.id).toBe(card!.id);
+  });
+});
 
 describe('own packs of questions', () => {
   it('a question becomes a card of its kind; pictures are shown as pictures', () => {

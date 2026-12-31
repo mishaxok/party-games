@@ -1,6 +1,6 @@
 // Writing the statistics of companies (tables of migration 4).
 import { transaction, type Database } from '../db/database.js';
-import { playerKey } from './players.js';
+import { companyPlayers } from './players.js';
 import type { RoundRecord } from './record.js';
 
 export interface StatsStore {
@@ -9,12 +9,7 @@ export interface StatsStore {
 }
 
 export function createStatsStore(db: Database): StatsStore {
-  // A company's player is a name, case ignored: an existing row gets the newest spelling.
-  const upsertPlayer = db.prepare(
-    `INSERT INTO company_players (company_code, name, name_key) VALUES (?, ?, ?)
-     ON CONFLICT (company_code, name_key) DO UPDATE SET name = excluded.name
-     RETURNING id`,
-  );
+  const playersOf = companyPlayers(db);
   const insertRound = db.prepare(
     `INSERT INTO rounds (company_code, mode, difficulty, online, item, category, spy_id,
                          started_at, ended_at, duration_ms, winner, outcome, spy_guess)
@@ -31,17 +26,7 @@ export function createStatsStore(db: Database): StatsStore {
   return {
     saveRound(record) {
       return transaction(db, () => {
-        // Each name once per round: player ids of the company, by name.
-        const ids = new Map<string, number>();
-        const idOf = (name: string): number => {
-          const key = playerKey(name);
-          let id = ids.get(key);
-          if (id === undefined) {
-            id = (upsertPlayer.get(record.companyCode, name, key) as { id: number }).id;
-            ids.set(key, id);
-          }
-          return id;
-        };
+        const idOf = playersOf(record.companyCode);
         // Players at the end first: their spelling of a name wins over a leaver's.
         for (const player of record.players) idOf(player.name);
 

@@ -202,4 +202,47 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE UNIQUE INDEX question_packs_by_share_code ON question_packs (share_code) WHERE share_code IS NOT NULL;
     `,
   },
+  {
+    version: 9,
+    name: 'trips of companies',
+    // "Кто из нас?" of a company: what its room has shown (the same questions don't come again next week)
+    // and its finished trips, for the statistics page. Names and numbers only: no questions, no answers.
+    // The programs and the titles have no CHECK: there will be new ones, and a CHECK can't be changed later.
+    sql: `
+      ALTER TABLE company_games ADD COLUMN memory TEXT; -- JSON, read as untrusted input; NULL: nothing yet
+
+      CREATE TABLE who_trips (
+        id           INTEGER PRIMARY KEY,
+        company_code TEXT NOT NULL REFERENCES companies (code) ON DELETE CASCADE,
+        program      TEXT NOT NULL, -- WHO_PROGRAMS in shared/src/who.ts
+        early        INTEGER NOT NULL CHECK (early IN (0, 1)), -- too few players were left to finish
+        cards        INTEGER NOT NULL CHECK (cards > 0),
+        ended_at     TEXT NOT NULL -- ISO 8601, UTC
+      ) STRICT;
+      CREATE INDEX who_trips_by_company ON who_trips (company_code, ended_at);
+
+      -- Everyone who was there at the end. Title: WHO_TITLES; NULL: the trip gave none.
+      CREATE TABLE who_trip_players (
+        trip_id   INTEGER NOT NULL REFERENCES who_trips (id) ON DELETE CASCADE,
+        player_id INTEGER NOT NULL REFERENCES company_players (id) ON DELETE CASCADE,
+        title     TEXT,
+        PRIMARY KEY (trip_id, player_id)
+      ) STRICT;
+      CREATE INDEX who_trip_players_by_player ON who_trip_players (player_id);
+
+      -- How well one player knows another: guesses about them on the trip, and how many were right.
+      -- Nothing from trips with secret votes.
+      CREATE TABLE who_guesses (
+        trip_id    INTEGER NOT NULL REFERENCES who_trips (id) ON DELETE CASCADE,
+        guesser_id INTEGER NOT NULL REFERENCES company_players (id) ON DELETE CASCADE,
+        about_id   INTEGER NOT NULL REFERENCES company_players (id) ON DELETE CASCADE,
+        guesses    INTEGER NOT NULL CHECK (guesses > 0),
+        guessed    INTEGER NOT NULL CHECK (guessed BETWEEN 0 AND guesses),
+        PRIMARY KEY (trip_id, guesser_id, about_id),
+        CHECK (guesser_id <> about_id)
+      ) STRICT;
+      CREATE INDEX who_guesses_by_guesser ON who_guesses (guesser_id);
+      CREATE INDEX who_guesses_by_about ON who_guesses (about_id);
+    `,
+  },
 ];

@@ -1,10 +1,11 @@
 // The hosts' own packs of questions: copies of them live in the room, and the chosen ones are played
 // before the game's own questions. Pure; that a pack is really the host's is the socket's to check.
+import { createHash } from 'node:crypto';
 import { MAX_WHO_PACKS, questionKind, textKey, type Pack, type QuestionItem, type SettingsErrorCode, type WhoSettings } from '@party/shared';
 import type { SlotResult } from '../../core/game.js';
 import type { PlannedCard, Questions } from './plan.js';
 import { restoreSettings } from './settings.js';
-import { newWhoSlot, type WhoSlot } from './state.js';
+import { newWhoSlot, type WhoMemory, type WhoSlot } from './state.js';
 
 export interface OwnPack {
   id: string;
@@ -12,8 +13,11 @@ export interface OwnPack {
   cards: readonly PlannedCard[];
 }
 
-/** The same question of a changed pack is still the same card: the room has seen it. */
-const cardId = (packId: string, text: string) => `${packId}/${textKey(text)}`;
+/**
+ * The same question of a changed pack is still the same card: the room has seen it. A hash, because
+ * a company keeps the ids: the question must not stay in the database after its pack is deleted.
+ */
+const cardId = (packId: string, text: string) => `${packId}/${createHash('sha256').update(textKey(text)).digest('base64url').slice(0, 16)}`;
 
 function toCard(packId: string, item: QuestionItem): PlannedCard {
   // No level: whoever has written it answers for it.
@@ -45,15 +49,30 @@ export function addOwnPack(slot: WhoSlot, pack: Pack): SlotResult<WhoSlot, Setti
 }
 
 /** A company's room opening again: of the chosen packs only the owner's come back, as they are now. */
-export function restoreSlot(saved: unknown, ownerPacks: readonly Pack[]): WhoSlot {
+export function restoreSlot(saved: unknown, ownerPacks: readonly Pack[], kept: unknown = null): WhoSlot {
   const settings: WhoSettings = restoreSettings(saved);
   const byId = new Map(ownerPacks.map((pack) => [pack.id, pack]));
   const packs = settings.packIds.flatMap((id) => {
     const pack = byId.get(id);
     return (pack && toOwnPack(pack)) ?? [];
   }).slice(0, MAX_WHO_PACKS);
-  return newWhoSlot({ ...settings, packIds: packs.map(({ id }) => id) }, packs);
+  const slot = newWhoSlot({ ...settings, packIds: packs.map(({ id }) => id) }, packs);
+  const { seenCards, seenStops } = (typeof kept === 'object' && kept !== null ? kept : {}) as Record<string, unknown>;
+  return { ...slot, memory: { ...slot.memory, seenCards: idsIn(seenCards), seenStops: idsIn(seenStops) } };
 }
+
+/** More than all the game's own questions; only packs that change all the time get there. */
+const MAX_KEPT_IDS = 1500;
+
+/** The most recent ones, whatever has been saved. */
+const idsIn = (saved: unknown): string[] =>
+  Array.isArray(saved) ? saved.filter((id) => typeof id === 'string').slice(-MAX_KEPT_IDS) : [];
+
+/** What a company remembers of its room: the ids of what it has seen. */
+export const toKeep = ({ seenCards, seenStops }: WhoMemory) => ({
+  seenCards: seenCards.slice(-MAX_KEPT_IDS),
+  seenStops: seenStops.slice(-MAX_KEPT_IDS),
+});
 
 /** The content as this room plays it. The same question in two packs comes once. */
 export function withOwnCards<Content extends Questions>(content: Content, { settings, memory }: WhoSlot): Content {

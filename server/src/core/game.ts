@@ -59,8 +59,13 @@ export interface GameDefinition<
   info: GameInfo;
   /** The game in a room that has just opened. */
   newSlot(): Slot;
-  /** The game in a company's room: its saved settings (not trusted; null: none) and the packs of the owner. */
-  restoreSlot(saved: unknown, ownerPacks: readonly Pack[]): Slot;
+  /**
+   * The game in a company's room: its saved settings, the packs of the owner and what `toKeep` gave.
+   * What was saved is not trusted; null: nothing.
+   */
+  restoreSlot(saved: unknown, ownerPacks: readonly Pack[], kept: unknown): Slot;
+  /** What of its memory a company's room should have when it opens again: plain JSON, no texts of players. */
+  toKeep?(memory: Slot['memory']): object;
   /** The host changes the settings; `patch` may be anything. */
   changeSettings(slot: Slot, patch: unknown, ctx: GameContext): SlotResult<Slot, SettingsErrorCode>;
   /** The host brings one of their own packs. Not every game has packs. */

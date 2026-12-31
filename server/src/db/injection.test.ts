@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createCompanyStore } from '../companies/store.js';
 import { createPackStore } from '../packs/store.js';
 import { createStatsQueries } from '../stats/queries.js';
+import { createWhoStatsQueries } from '../stats/whoQueries.js';
 import { openDatabase } from './database.js';
 
 const NASTY = ["'; DROP TABLE packs; --", "' OR '1'='1", '" OR ""="', "x') UNION SELECT 1 --", '%_\\'];
@@ -53,6 +54,7 @@ describe('SQL injection', () => {
       expect(packs.unshare('asker', text)).toBe(false);
       expect(companies.get(text)).toBeUndefined();
       expect(createStatsQueries(db).companyStats(text).rounds).toBe(0);
+      expect(createWhoStatsQueries(db).companyStats(text).trips).toBe(0);
     }
     expect(packs.listOwned('owner')).toHaveLength(1);
     expect(packs.listOwned('asker')).toHaveLength(1);

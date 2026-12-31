@@ -127,6 +127,7 @@ export const aboutUs: CardModule<AboutUsCard, AboutUsData> = {
     return isMany(data) ? { ...points, [data.turn.heroId]: 0 } : points;
   },
   facts: ({ turn }) => (turn ? truthHero.facts(turn) : {}),
+  guessed: ({ turn }) => (turn ? truthHero.guessed!(turn) : []),
   happenings: ({ turn }, nameOf, anonymous) => (turn ? truthHero.happenings(turn, nameOf, anonymous) : []),
   view(_card, data, playerId, revealed) {
     const { questions, survey, turn, turns, at } = data;
