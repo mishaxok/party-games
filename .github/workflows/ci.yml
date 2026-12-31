@@ -53,11 +53,21 @@ jobs:
       - name: Build
         run: npm run build
 
-  e2e:
-    name: E2E (Playwright)
+  # The browsers keep the processor busy: more workers on one machine only make tests time out, so the
+  # tests are shared out among machines. who-trip takes half of the time. A new spec file is in "others".
+  e2e-part:
+    name: E2E, ${{ matrix.tests.name }}
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false # see everything that is broken at once
+      matrix:
+        tests:
+          - { name: trip-1, args: who-trip --shard=1/2 }
+          - { name: trip-2, args: who-trip --shard=2/2 }
+          - { name: others-1, args: --grep-invert=who-trip --shard=1/2 }
+          - { name: others-2, args: --grep-invert=who-trip --shard=2/2 }
     steps:
       - uses: actions/checkout@v7
 
@@ -97,19 +107,31 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Four players play a round
-        run: npm run e2e
+      - name: Players play on several phones
+        run: npm run e2e -- ${{ matrix.tests.args }}
 
       # Screenshots and a step-by-step trace of what went wrong.
       - name: Upload the report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.tests.name }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
+
+  # One name for all the parts: main's ruleset requires this check. `always`: a skipped check would
+  # count as passed, so when a part has failed, this one must run and fail.
+  e2e:
+    name: E2E (Playwright)
+    needs: e2e-part
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part has passed
+        run: test "${{ needs.e2e-part.result }}" = success
 
   docker:
     name: Docker image
