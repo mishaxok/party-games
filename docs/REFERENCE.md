@@ -135,6 +135,9 @@
 ## CI
 - .github/workflows/ci.yml — на каждый PR в main и push в main: `npm ci`, `npm audit --audit-level=high`, typecheck, тесты, сборка,
   затем E2E (при падении — отчёт Playwright в artifacts), затем Docker-образ + `scripts/smoke-test-image.sh` (запуск read-only, /health, внутренние /status и /metrics, /spy, Socket.IO, не root).
+- E2E идут четырьмя частями на разных машинах (`e2e-part`): `who-trip` в двух и остальные в двух. Потоков на машину не добавлять: тесты
+  упираются в процессор и падают по таймауту. Новый файл сам попадает в «others». Итог — задача «E2E (Playwright)»: её требует ruleset
+  ветки main, поэтому имя не менять. Прогнать одну часть у себя: `npm run e2e -- who-trip --shard=1/2`.
 - В E2E браузер Playwright кэшируется (`actions/cache`, ~/.cache/ms-playwright, ключ — ОС + версия
   `@playwright/test`). Кэш есть — ставятся только системные библиотеки (`npx playwright install-deps chromium`),
   нет — `install --with-deps chromium`. На каждый из этих шагов 5 минут: зависшая загрузка падает сама, а не по
