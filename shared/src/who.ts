@@ -35,7 +35,7 @@ export const WHO_PACES = ['calm', 'normal', 'fast'] as const satisfies readonly 
 export type WhoPace = (typeof WHO_PACES)[number];
 
 /** The languages the questions are in. */
-export const WHO_LANGS = ['ru', 'uk'] as const satisfies readonly PackLang[];
+export const WHO_LANGS = ['ru', 'uk', 'en'] as const satisfies readonly PackLang[];
 export type WhoLang = (typeof WHO_LANGS)[number];
 
 /** Cards of one stop about one player, the hero. */

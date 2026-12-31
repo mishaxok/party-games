@@ -1,0 +1,5426 @@
+{
+ "version": 1,
+ "lang": "en",
+ "levels": {
+  "0": "With parents",
+  "1": "With friends",
+  "2": "18+"
+ },
+ "stops": [
+  {
+   "id": "night-train",
+   "title": "The night train",
+   "theme": "travel",
+   "level": 0,
+   "intros": [
+    {
+     "text": "Top bunks, tea in glasses and a neighbour who has already taken their socks off. Eighteen hours to go."
+    },
+    {
+     "text": "The air conditioning has two modes: Sahara and broken. At least the company is good. It was before boarding, anyway."
+    },
+    {
+     "text": "{lastWinner} is buying the tickets. That’s why we’re all next to the toilet.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "night-train.vote.1",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will be the first to fall out with a stranger in the cabin?"
+    },
+    {
+     "id": "night-train.vote.2",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will sleep through their stop despite setting five alarms?"
+    },
+    {
+     "id": "night-train.vote.3",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will pack food for a week when the trip takes one night?"
+    },
+    {
+     "id": "night-train.vote.4",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will know the names of all the conductor’s grandchildren within an hour?"
+    },
+    {
+     "id": "night-train.vote.5",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will get to the station three hours early and still worry about being late?"
+    },
+    {
+     "id": "night-train.vote.6",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us packs their suitcase ten minutes before leaving?"
+    },
+    {
+     "id": "night-train.vote.7",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will say “no plan, it’s more fun that way” and then moan the loudest?"
+    },
+    {
+     "id": "night-train.vote.8",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will film two hundred videos from the window and never watch one?"
+    },
+    {
+     "id": "night-train.vote.9",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will tell a stranger on the train something none of us knows?"
+    },
+    {
+     "id": "night-train.vote.10",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will forget their passport but bring a speaker?"
+    },
+    {
+     "id": "night-train.hero.1",
+     "type": "hero",
+     "level": 0,
+     "text": "A passenger is playing music without headphones. What does {hero} do?",
+     "options": [
+      "Politely asks to turn it down",
+      "Plays their own, only louder",
+      "Suffers and complains in the chat",
+      "Is singing along within an hour"
+     ]
+    },
+    {
+     "id": "night-train.hero.2",
+     "type": "hero",
+     "level": 0,
+     "text": "It’s 3 a.m. and someone in the cabin is snoring. What does {hero} do?",
+     "options": [
+      "Coughs loudly, on purpose",
+      "Lies there, hating",
+      "Records it as evidence for the court",
+      "Sleeps soundly. Guess who’s snoring"
+     ]
+    },
+    {
+     "id": "night-train.hero.3",
+     "type": "hero",
+     "level": 0,
+     "text": "Which picture is {hero} six hours into the journey?",
+     "options": [
+      "🧟",
+      "🦥",
+      "🤹",
+      "🌋"
+     ],
+     "optionsKind": "emoji"
+    },
+    {
+     "id": "night-train.hero.4",
+     "type": "hero",
+     "level": 1,
+     "text": "First day of the holiday, the phone is at three per cent. What does {hero} do?",
+     "options": [
+      "Panics like it’s a shipwreck",
+      "Begs everyone in sight for a charger",
+      "“Finally, a break from people”",
+      "Spends the last per cent on a story"
+     ]
+    },
+    {
+     "id": "night-train.hero.5",
+     "type": "hero",
+     "level": 1,
+     "text": "The train is six hours late. What does {hero} do?",
+     "options": [
+      "Sleeps right on the suitcase",
+      "Writes a two-page complaint",
+      "Makes friends with the whole station",
+      "Eats from the first minute to the last"
+     ]
+    },
+    {
+     "id": "night-train.quip.1",
+     "type": "quip",
+     "level": 0,
+     "text": "The conductor announces: “Dear passengers, ___”"
+    },
+    {
+     "id": "night-train.quip.2",
+     "type": "quip",
+     "level": 0,
+     "text": "An honest slogan for the night train: “___”"
+    },
+    {
+     "id": "night-train.quip.3",
+     "type": "quip",
+     "level": 0,
+     "text": "A fridge magnet from a town nobody ever visits says: “___”"
+    },
+    {
+     "id": "night-train.quip.4",
+     "type": "quip",
+     "level": 1,
+     "text": "A review of a five-euro hostel: “___”"
+    },
+    {
+     "id": "night-train.quip.5",
+     "type": "quip",
+     "level": 1,
+     "text": "The phrasebook line that came in handy most on holiday: “___”"
+    },
+    {
+     "id": "night-train.quip.6",
+     "type": "quip",
+     "level": 1,
+     "text": "{hero} is a tour guide for a day. The tour begins with the words: “___”"
+    },
+    {
+     "id": "night-train.whose.1",
+     "type": "whose",
+     "level": 0,
+     "text": "The most ridiculous thing that has happened to me on a trip"
+    },
+    {
+     "id": "night-train.whose.2",
+     "type": "whose",
+     "level": 0,
+     "text": "A thing I always pack and never use"
+    },
+    {
+     "id": "night-train.truthHero.1",
+     "type": "truthHero",
+     "level": 0,
+     "text": "{hero} always saves room in the suitcase for ___",
+     "hint": "for what?",
+     "decoys": [
+      "a third pair of headphones",
+      "emergency snacks",
+      "a book nobody will open"
+     ]
+    },
+    {
+     "id": "night-train.truthHero.2",
+     "type": "truthHero",
+     "level": 0,
+     "text": "{hero} thinks a real holiday is ___",
+     "hint": "what?",
+     "decoys": [
+      "lying down and not talking",
+      "twenty museums in two days",
+      "getting home early"
+     ]
+    },
+    {
+     "id": "night-train.truthHero.3",
+     "type": "truthHero",
+     "level": 1,
+     "text": "On holiday {hero} secretly misses ___",
+     "hint": "what or whom?",
+     "decoys": [
+      "their own pillow",
+      "the work chat",
+      "the fridge at home"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "forest",
+   "title": "The forest",
+   "theme": "travel",
+   "level": 0,
+   "intros": [
+    {
+     "text": "The satnav says confidently: “You have arrived.” Trees all around. No signal, two sandwiches."
+    },
+    {
+     "text": "Somebody suggested “just getting out into nature”. Nature seems to be against it."
+    },
+    {
+     "text": "{lastWinner} is choosing the shortcut. We have been on the shortcut for three hours.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "forest.vote.1",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will say “I know a shortcut” and lead everybody into a swamp?"
+    },
+    {
+     "id": "forest.vote.2",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will eat the last sandwich and say nothing?"
+    },
+    {
+     "id": "forest.vote.3",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will bring a hairdryer on a hike?"
+    },
+    {
+     "id": "forest.vote.4",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will befriend a squirrel and start complaining to it about life?"
+    },
+    {
+     "id": "forest.vote.5",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will be the first to ask: “Are we going home soon?”"
+    },
+    {
+     "id": "forest.vote.6",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will light a fire with one match and bring it up for years?"
+    },
+    {
+     "id": "forest.vote.7",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us can survive in the forest without food, but not a day without the internet?"
+    },
+    {
+     "id": "forest.vote.8",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will say “did you hear that?” and ruin everybody’s night?"
+    },
+    {
+     "id": "forest.vote.9",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us can talk to a bear for five minutes until it leaves by itself?"
+    },
+    {
+     "id": "forest.vote.10",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will carry everybody’s backpacks and mention it until retirement?"
+    },
+    {
+     "id": "forest.hero.1",
+     "type": "hero",
+     "level": 0,
+     "text": "Something is rustling outside the tent at night. What does {hero} do?",
+     "options": [
+      "Goes to check with a torch",
+      "Wakes everybody up",
+      "Pretends to be asleep",
+      "Films it"
+     ]
+    },
+    {
+     "id": "forest.hero.2",
+     "type": "hero",
+     "level": 0,
+     "text": "It’s pouring and the tent is leaking. What does {hero} do?",
+     "options": [
+      "“It builds character”",
+      "Silently builds a raft",
+      "Blames the weather forecast",
+      "Goes to sleep in the car"
+     ]
+    },
+    {
+     "id": "forest.hero.3",
+     "type": "hero",
+     "level": 0,
+     "text": "What role does {hero} take on a hike?",
+     "options": [
+      "Commander-in-chief",
+      "A cook with a temper",
+      "A walking first-aid kit",
+      "Moral support, lying down"
+     ]
+    },
+    {
+     "id": "forest.hero.4",
+     "type": "hero",
+     "level": 1,
+     "text": "The group is lost. What does {hero} say?",
+     "options": [
+      "“Somebody did warn you!”",
+      "“But what an atmosphere”",
+      "“Do they deliver here?”",
+      "Nothing. But that look says it all"
+     ]
+    },
+    {
+     "id": "forest.hero.5",
+     "type": "hero",
+     "level": 1,
+     "text": "Night, a campfire, scary stories. What does {hero} tell one about?",
+     "options": [
+      "The ghost of the old mine",
+      "A group project",
+      "The price of rent",
+      "What the internet doctor said"
+     ]
+    },
+    {
+     "id": "forest.quip.1",
+     "type": "quip",
+     "level": 0,
+     "text": "A bear has left a review of the tourists: “___”"
+    },
+    {
+     "id": "forest.quip.2",
+     "type": "quip",
+     "level": 0,
+     "text": "A new law of the forest, made up by the squirrels: “___”"
+    },
+    {
+     "id": "forest.quip.3",
+     "type": "quip",
+     "level": 0,
+     "text": "The last entry in the diary of our hike: “___”"
+    },
+    {
+     "id": "forest.quip.4",
+     "type": "quip",
+     "level": 1,
+     "text": "A mosquito makes excuses: “___”"
+    },
+    {
+     "id": "forest.quip.5",
+     "type": "quip",
+     "level": 1,
+     "text": "An honest name for a “four-person” tent: “___”"
+    },
+    {
+     "id": "forest.quip.6",
+     "type": "quip",
+     "level": 1,
+     "text": "{hero} teaches a survival course. Lesson one: “___”"
+    },
+    {
+     "id": "forest.whose.1",
+     "type": "whose",
+     "level": 0,
+     "text": "The place where the most ridiculous story of my life happened"
+    },
+    {
+     "id": "forest.whose.2",
+     "type": "whose",
+     "level": 0,
+     "text": "My silliest idea in the great outdoors"
+    },
+    {
+     "id": "forest.truthHero.1",
+     "type": "truthHero",
+     "level": 0,
+     "text": "In the forest {hero} is most afraid of ___",
+     "hint": "of what?",
+     "decoys": [
+      "ticks",
+      "complete silence",
+      "a toilet without a door"
+     ]
+    },
+    {
+     "id": "forest.truthHero.2",
+     "type": "truthHero",
+     "level": 0,
+     "text": "{hero} secretly brings ___ on every hike",
+     "hint": "what?",
+     "decoys": [
+      "a second pillow",
+      "chocolate nobody will hear about",
+      "a power bank the size of a brick"
+     ]
+    },
+    {
+     "id": "forest.truthHero.3",
+     "type": "truthHero",
+     "level": 1,
+     "text": "After three days in the forest {hero} will start talking to ___",
+     "hint": "to whom or what?",
+     "decoys": [
+      "a birch tree",
+      "their own backpack",
+      "the mosquitoes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wedding",
+   "title": "Somebody else’s wedding",
+   "theme": "love",
+   "level": 0,
+   "intros": [
+    {
+     "text": "Somebody’s cousin is getting married. You never found out whose."
+    },
+    {
+     "text": "The host already has the microphone. The exits are blocked."
+    },
+    {
+     "text": "{lastWinner} is sitting at the table for important guests. Nobody knows why, not even the groom.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "wedding.vote.1",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will catch the bouquet without even getting up?"
+    },
+    {
+     "id": "wedding.vote.2",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will make a toast that silences the whole room?"
+    },
+    {
+     "id": "wedding.vote.3",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will be the first on the dance floor and the last to leave it?"
+    },
+    {
+     "id": "wedding.vote.4",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will take home a box of the main course without blushing?"
+    },
+    {
+     "id": "wedding.vote.5",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will cry before the bride’s mother does?"
+    },
+    {
+     "id": "wedding.vote.6",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will be in every photo without knowing anybody here?"
+    },
+    {
+     "id": "wedding.vote.7",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will give an empty envelope and sign it with somebody else’s name?"
+    },
+    {
+     "id": "wedding.vote.8",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will be the DJ’s best friend by midnight?"
+    },
+    {
+     "id": "wedding.vote.9",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will say “just five minutes” and stay until they take the tent down?"
+    },
+    {
+     "id": "wedding.vote.10",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us will wake up with a stranger’s buttonhole flower and no explanation?"
+    },
+    {
+     "id": "wedding.vote.11",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us will text an ex right from the wedding table?"
+    },
+    {
+     "id": "wedding.hero.1",
+     "type": "hero",
+     "level": 0,
+     "text": "Which picture is {hero} on the dance floor?",
+     "options": [
+      "🦩",
+      "🐻",
+      "🤖",
+      "🪑"
+     ],
+     "optionsKind": "emoji"
+    },
+    {
+     "id": "wedding.hero.2",
+     "type": "hero",
+     "level": 0,
+     "text": "The host needs a volunteer. What does {hero} do?",
+     "options": [
+      "Is already on the stage",
+      "Suddenly has a shoelace to tie",
+      "Pushes a neighbour forward",
+      "Leaves and never comes back"
+     ]
+    },
+    {
+     "id": "wedding.hero.3",
+     "type": "hero",
+     "level": 0,
+     "text": "The guests want the newlyweds to kiss, for the fifth time. What is {hero} thinking about?",
+     "options": [
+      "The salads",
+      "Eternal love",
+      "How much all this cost",
+      "Escaping through the kitchen"
+     ]
+    },
+    {
+     "id": "wedding.hero.4",
+     "type": "hero",
+     "level": 0,
+     "text": "What does {hero} put in the envelope for the newlyweds?",
+     "options": [
+      "So much that it’s awkward",
+      "Exactly the price of the dinner",
+      "A card. A touching one, though",
+      "Nothing. But it’s a lovely envelope"
+     ]
+    },
+    {
+     "id": "wedding.hero.5",
+     "type": "hero",
+     "level": 1,
+     "text": "{hero} meets an old flame at a wedding. What next?",
+     "options": [
+      "A hug, like old friends",
+      "Hides behind the cake",
+      "Dances so that everybody can see",
+      "Urgently fakes a happy marriage"
+     ]
+    },
+    {
+     "id": "wedding.quip.1",
+     "type": "quip",
+     "level": 0,
+     "text": "A toast that will ruin any wedding: “To ___!”"
+    },
+    {
+     "id": "wedding.quip.2",
+     "type": "quip",
+     "level": 0,
+     "text": "The host announced a party game and the guests began to leave. It was called “___”"
+    },
+    {
+     "id": "wedding.quip.3",
+     "type": "quip",
+     "level": 1,
+     "text": "The baker mixed up the orders. The wedding cake says: “___”"
+    },
+    {
+     "id": "wedding.quip.4",
+     "type": "quip",
+     "level": 1,
+     "text": "An honest vow of modern newlyweds: “I promise ___”"
+    },
+    {
+     "id": "wedding.quip.5",
+     "type": "quip",
+     "level": 1,
+     "text": "{hero} is hosting the wedding. The first words into the microphone: “___”"
+    },
+    {
+     "id": "wedding.quip.6",
+     "type": "quip",
+     "level": 2,
+     "text": "A text to an ex from a wedding, regretted in the morning: “___”"
+    },
+    {
+     "id": "wedding.whose.1",
+     "type": "whose",
+     "level": 0,
+     "text": "The strangest present I have ever been given"
+    },
+    {
+     "id": "wedding.whose.2",
+     "type": "whose",
+     "level": 1,
+     "text": "The most awkward thing that has happened to me at a party"
+    },
+    {
+     "id": "wedding.truthHero.1",
+     "type": "truthHero",
+     "level": 0,
+     "text": "At somebody else’s wedding {hero} first of all looks for ___",
+     "hint": "what?",
+     "decoys": [
+      "a socket",
+      "the right table",
+      "the main course"
+     ]
+    },
+    {
+     "id": "wedding.truthHero.2",
+     "type": "truthHero",
+     "level": 1,
+     "text": "{hero}’s idea of a perfect wedding is ___",
+     "hint": "what?",
+     "decoys": [
+      "ten guests and a pizza",
+      "three days in tents",
+      "signing the papers in fifteen minutes"
+     ]
+    },
+    {
+     "id": "wedding.truthHero.3",
+     "type": "truthHero",
+     "level": 1,
+     "text": "{hero} will agree to marry if the contract has a clause about ___",
+     "hint": "about what?",
+     "decoys": [
+      "separate blankets",
+      "the right to silence",
+      "the last slice of pizza"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "island",
+   "title": "The desert island",
+   "theme": "travel",
+   "level": 0,
+   "intros": [
+    {
+     "text": "The ship has gone. On the sand: a suitcase, a coconut and all of you."
+    },
+    {
+     "text": "The nearest coffee is two thousand kilometres away. Hang in there."
+    },
+    {
+     "text": "{lastWinner} has declared themselves chief. There is a tax on coconuts already.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "island.vote.1",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will be chief within a week?"
+    },
+    {
+     "id": "island.vote.2",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will name a coconut and ask it for advice?"
+    },
+    {
+     "id": "island.vote.3",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will build a house while the rest argue about where to build it?"
+    },
+    {
+     "id": "island.vote.4",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will wait for the rescuers lying down and then give them advice?"
+    },
+    {
+     "id": "island.vote.5",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will start a business on the island?"
+    },
+    {
+     "id": "island.vote.6",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will catch a fish and let it go out of pity?"
+    },
+    {
+     "id": "island.vote.7",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will refuse to be rescued because “things were just getting good”?"
+    },
+    {
+     "id": "island.vote.8",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will hide the food and blame the crabs?"
+    },
+    {
+     "id": "island.vote.9",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will make a drama out of nothing in three days? And nothing is all there is."
+    },
+    {
+     "id": "island.vote.10",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will be the first to suggest a vote on who gets eaten?"
+    },
+    {
+     "id": "island.hero.1",
+     "type": "hero",
+     "level": 0,
+     "text": "You can save one thing from the ship. What does {hero} grab?",
+     "options": [
+      "The first-aid kit",
+      "A charger, though there are no sockets",
+      "All the food",
+      "A guitar"
+     ]
+    },
+    {
+     "id": "island.hero.2",
+     "type": "hero",
+     "level": 0,
+     "text": "A ship is passing by. What does {hero} do?",
+     "options": [
+      "Lights an enormous fire",
+      "Waves, but without conviction",
+      "“Let’s wait for the next one”",
+      "Argues about which side to wave from"
+     ]
+    },
+    {
+     "id": "island.hero.3",
+     "type": "hero",
+     "level": 0,
+     "text": "A crab has stolen the last of the food. What does {hero} do?",
+     "options": [
+      "Declares war on the crabs",
+      "Respects the crab",
+      "Offers it a job",
+      "Cries, but with dignity"
+     ]
+    },
+    {
+     "id": "island.hero.4",
+     "type": "hero",
+     "level": 1,
+     "text": "A month has passed. What does {hero} do now?",
+     "options": [
+      "Rules",
+      "Trades in seashells",
+      "Hosts a podcast for crabs",
+      "Builds a raft. In secret from everybody"
+     ]
+    },
+    {
+     "id": "island.hero.5",
+     "type": "hero",
+     "level": 1,
+     "text": "A message in a bottle, room for one sentence. What does {hero} write?",
+     "options": [
+      "The exact coordinates",
+      "“Send pizza”",
+      "A report on the others",
+      "“Don’t look for us, it’s nice here”"
+     ]
+    },
+    {
+     "id": "island.quip.1",
+     "type": "quip",
+     "level": 0,
+     "text": "The message in a bottle that made sure nobody would rescue us: “___”"
+    },
+    {
+     "id": "island.quip.2",
+     "type": "quip",
+     "level": 0,
+     "text": "The first law of our island: “___”"
+    },
+    {
+     "id": "island.quip.3",
+     "type": "quip",
+     "level": 0,
+     "text": "A review of the island on a booking site: “___”"
+    },
+    {
+     "id": "island.quip.4",
+     "type": "quip",
+     "level": 1,
+     "text": "The coconut has finally spoken. Its first words: “___”"
+    },
+    {
+     "id": "island.quip.5",
+     "type": "quip",
+     "level": 1,
+     "text": "The rescuers arrived, took one look at us and left. The reason: ___"
+    },
+    {
+     "id": "island.quip.6",
+     "type": "quip",
+     "level": 1,
+     "text": "{hero} is printing the island’s money. The banknote says: “___”"
+    },
+    {
+     "id": "island.whose.1",
+     "type": "whose",
+     "level": 0,
+     "text": "Something I can’t go three days without"
+    },
+    {
+     "id": "island.whose.2",
+     "type": "whose",
+     "level": 0,
+     "text": "A skill of mine that nobody will ever need"
+    },
+    {
+     "id": "island.truthHero.1",
+     "type": "truthHero",
+     "level": 0,
+     "text": "What can’t {hero} live a day without? Without ___",
+     "hint": "without what?",
+     "decoys": [
+      "coffee",
+      "a phone",
+      "other people’s attention"
+     ]
+    },
+    {
+     "id": "island.truthHero.2",
+     "type": "truthHero",
+     "level": 0,
+     "text": "{hero} will take a book about ___ to a desert island",
+     "hint": "about what?",
+     "decoys": [
+      "survival",
+      "the most complicated recipes",
+      "other people’s mistakes"
+     ]
+    },
+    {
+     "id": "island.truthHero.3",
+     "type": "truthHero",
+     "level": 1,
+     "text": "On the island {hero} will first of all be self-appointed ___",
+     "hint": "as what?",
+     "decoys": [
+      "minister of rest",
+      "keeper of the coconuts",
+      "lawyer for the crabs"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "first-date",
+   "title": "The first date",
+   "theme": "love",
+   "level": 1,
+   "intros": [
+    {
+     "text": "A table for two, but all of you came. The waiter acts as if that’s normal."
+    },
+    {
+     "text": "The profile had a sunset, a dog and an air of mystery. What turned up was you."
+    },
+    {
+     "text": "{lastWinner} is choosing the place for the date. We’re meeting at the cash machine.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "first-date.vote.1",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will fall for a barista just for remembering their name?"
+    },
+    {
+     "id": "first-date.vote.2",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will rewrite a message eight times and send “ok”?"
+    },
+    {
+     "id": "first-date.vote.3",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will come to a date an hour early and walk in circles?"
+    },
+    {
+     "id": "first-date.vote.4",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will talk about their cat more than about themselves?"
+    },
+    {
+     "id": "first-date.vote.5",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will pay a compliment that needs an apology?"
+    },
+    {
+     "id": "first-date.vote.6",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will scroll somebody’s page back to 2014 and like a photo by accident?"
+    },
+    {
+     "id": "first-date.vote.7",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will say “I’m not looking for anything” and name the children a week later?"
+    },
+    {
+     "id": "first-date.vote.8",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us falls in love once a week, and every time for ever?"
+    },
+    {
+     "id": "first-date.vote.9",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will ask friends to call “about something urgent” in twenty minutes?"
+    },
+    {
+     "id": "first-date.vote.10",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will go on a date for the food?"
+    },
+    {
+     "id": "first-date.vote.11",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us will go back to an ex because “at least I know my way around”?"
+    },
+    {
+     "id": "first-date.vote.12",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us texts “you up?” at two in the morning?"
+    },
+    {
+     "id": "first-date.hero.1",
+     "type": "hero",
+     "level": 1,
+     "text": "An awkward silence on a date. What does {hero} do?",
+     "options": [
+      "Shares a fact about penguins",
+      "Is silent, beautifully",
+      "Asks about the meaning of life",
+      "Orders more food"
+     ]
+    },
+    {
+     "id": "first-date.hero.2",
+     "type": "hero",
+     "level": 1,
+     "text": "Which picture is {hero} when their heart is taken?",
+     "options": [
+      "🫠",
+      "🕵️",
+      "🦚",
+      "🧊"
+     ],
+     "optionsKind": "emoji"
+    },
+    {
+     "id": "first-date.hero.3",
+     "type": "hero",
+     "level": 1,
+     "text": "The person of their dreams answers “haha” and nothing else. What does {hero} do?",
+     "options": [
+      "Summons a council of experts",
+      "Replies in three days, on principle",
+      "Writes a poem in reply",
+      "Falls even deeper in love"
+     ]
+    },
+    {
+     "id": "first-date.hero.4",
+     "type": "hero",
+     "level": 1,
+     "text": "The bill arrives. What does {hero} do?",
+     "options": [
+      "Pays for everybody without looking",
+      "Splits it to the last coin",
+      "Suddenly needs to wash their hands",
+      "“Next time it’s on you”"
+     ]
+    },
+    {
+     "id": "first-date.hero.5",
+     "type": "hero",
+     "level": 1,
+     "text": "How does {hero} say “I love you”?",
+     "options": [
+      "In words, out loud",
+      "With a meme",
+      "Through a mutual friend",
+      "Doesn’t. Let them guess"
+     ]
+    },
+    {
+     "id": "first-date.hero.6",
+     "type": "hero",
+     "level": 2,
+     "text": "Two in the morning, a text from an old flame. What does {hero} do?",
+     "options": [
+      "Replies in a second",
+      "Stares at the screen, not breathing",
+      "Shows it to the whole chat",
+      "Sleeps. And that’s the best reply"
+     ]
+    },
+    {
+     "id": "first-date.quip.1",
+     "type": "quip",
+     "level": 1,
+     "text": "The worst opening line on a date: “___”"
+    },
+    {
+     "id": "first-date.quip.2",
+     "type": "quip",
+     "level": 1,
+     "text": "A valentine from somebody who can’t talk about feelings: “___”"
+    },
+    {
+     "id": "first-date.quip.3",
+     "type": "quip",
+     "level": 1,
+     "text": "An honest bio in a dating app: “___”"
+    },
+    {
+     "id": "first-date.quip.4",
+     "type": "quip",
+     "level": 1,
+     "text": "A review of a date, one star: “___”"
+    },
+    {
+     "id": "first-date.quip.5",
+     "type": "quip",
+     "level": 1,
+     "text": "Cupid is resigning. The reason in the letter: “___”"
+    },
+    {
+     "id": "first-date.quip.6",
+     "type": "quip",
+     "level": 1,
+     "text": "{hero} gives love advice. Tip number one: “___”"
+    },
+    {
+     "id": "first-date.quip.7",
+     "type": "quip",
+     "level": 2,
+     "text": "A text at two in the morning that makes people delete the app: “___”"
+    },
+    {
+     "id": "first-date.whose.1",
+     "type": "whose",
+     "level": 1,
+     "text": "The silliest thing I do when I’m in love"
+    },
+    {
+     "id": "first-date.whose.2",
+     "type": "whose",
+     "level": 1,
+     "text": "A strange little thing that can make me fall for somebody"
+    },
+    {
+     "id": "first-date.truthHero.1",
+     "type": "truthHero",
+     "level": 1,
+     "text": "{hero} melts at the words “___”",
+     "hint": "what words?",
+     "decoys": [
+      "your food is on its way",
+      "you can sleep a bit more",
+      "the meeting is cancelled"
+     ]
+    },
+    {
+     "id": "first-date.truthHero.2",
+     "type": "truthHero",
+     "level": 1,
+     "text": "{hero} loses interest at once if somebody ___",
+     "hint": "does what?",
+     "decoys": [
+      "chews loudly",
+      "is an hour late",
+      "is rude to waiters"
+     ]
+    },
+    {
+     "id": "first-date.truthHero.3",
+     "type": "truthHero",
+     "level": 1,
+     "text": "Even in a perfect relationship {hero} won’t share ___",
+     "hint": "what?",
+     "decoys": [
+      "the password to their phone",
+      "the blanket",
+      "the chips"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "group-chat",
+   "title": "The group chat",
+   "theme": "internet",
+   "level": 0,
+   "intros": [
+    {
+     "text": "Two hundred and forty unread. One of them matters. It was deleted."
+    },
+    {
+     "text": "The chat “Meeting on Saturday” is in its third year. Saturday never came."
+    },
+    {
+     "text": "{lastWinner} is the chat’s admin now. Democracy is over.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "group-chat.vote.1",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us answers “where are you?” with a seven-minute voice message?"
+    },
+    {
+     "id": "group-chat.vote.2",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us reads everything but replies once a season?"
+    },
+    {
+     "id": "group-chat.vote.3",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will send a message about somebody to that very somebody?"
+    },
+    {
+     "id": "group-chat.vote.4",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us sends memes that everybody saw last year?"
+    },
+    {
+     "id": "group-chat.vote.5",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us sends every word as a separate message?"
+    },
+    {
+     "id": "group-chat.vote.6",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will say “I’m hardly ever on my phone” with nine hours of screen time?"
+    },
+    {
+     "id": "group-chat.vote.7",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will delete a message, and everybody will know what it said?"
+    },
+    {
+     "id": "group-chat.vote.8",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us is on day two of an argument with a stranger online?"
+    },
+    {
+     "id": "group-chat.vote.9",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will post a group photo where only the person posting looks good?"
+    },
+    {
+     "id": "group-chat.vote.10",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will start a podcast that only their mum listens to?"
+    },
+    {
+     "id": "group-chat.vote.11",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will turn the palest if their unlocked phone falls into the wrong hands?"
+    },
+    {
+     "id": "group-chat.hero.1",
+     "type": "hero",
+     "level": 0,
+     "text": "{hero} sends a message to the wrong chat. What next?",
+     "options": [
+      "Deletes it in a third of a second",
+      "“It wasn’t me, it was the cat”",
+      "Acts as if it was meant to be",
+      "Leaves the chat and the country"
+     ]
+    },
+    {
+     "id": "group-chat.hero.2",
+     "type": "hero",
+     "level": 0,
+     "text": "A nine-minute voice message has come. What does {hero} do?",
+     "options": [
+      "Plays it at double speed",
+      "Replies “yeah” without listening",
+      "Records ten minutes in reply",
+      "“Sorry, bad connection”"
+     ]
+    },
+    {
+     "id": "group-chat.hero.3",
+     "type": "hero",
+     "level": 0,
+     "text": "Which emoji does {hero} use to answer everything?",
+     "options": [
+      "👍",
+      "💀",
+      "🥲",
+      "🫡"
+     ],
+     "optionsKind": "emoji"
+    },
+    {
+     "id": "group-chat.hero.4",
+     "type": "hero",
+     "level": 1,
+     "text": "Somebody on the internet is wrong. What does {hero} do?",
+     "options": [
+      "Writes an essay with sources",
+      "Leaves an emoji and goes",
+      "Argues until morning",
+      "Reads the comments with a snack"
+     ]
+    },
+    {
+     "id": "group-chat.hero.5",
+     "type": "hero",
+     "level": 1,
+     "text": "Friends have posted a bad photo. What does {hero} do?",
+     "options": [
+      "Demands they delete it",
+      "Makes it the profile picture",
+      "Quietly plans revenge",
+      "“I actually like it”"
+     ]
+    },
+    {
+     "id": "group-chat.quip.1",
+     "type": "quip",
+     "level": 0,
+     "text": "A name for a chat you want to leave at once: “___”"
+    },
+    {
+     "id": "group-chat.quip.2",
+     "type": "quip",
+     "level": 0,
+     "text": "The cat started a channel. First post: “___”"
+    },
+    {
+     "id": "group-chat.quip.3",
+     "type": "quip",
+     "level": 0,
+     "text": "Grandma has discovered the comments. Her very first one: “___”"
+    },
+    {
+     "id": "group-chat.quip.4",
+     "type": "quip",
+     "level": 1,
+     "text": "A seven-minute voice message that could have been one sentence: “___”"
+    },
+    {
+     "id": "group-chat.quip.5",
+     "type": "quip",
+     "level": 1,
+     "text": "A notification from the phone that we have deserved: “___”"
+    },
+    {
+     "id": "group-chat.quip.6",
+     "type": "quip",
+     "level": 1,
+     "text": "{hero} becomes a vlogger. The title of the first video: “___”"
+    },
+    {
+     "id": "group-chat.whose.1",
+     "type": "whose",
+     "level": 0,
+     "text": "The strangest thing in my search history"
+    },
+    {
+     "id": "group-chat.whose.2",
+     "type": "whose",
+     "level": 1,
+     "text": "An app I spend an embarrassing amount of time in"
+    },
+    {
+     "id": "group-chat.truthHero.1",
+     "type": "truthHero",
+     "level": 0,
+     "text": "{hero} never replies to messages that have ___ in them",
+     "hint": "what?",
+     "decoys": [
+      "the words “let’s have a call”",
+      "three question marks",
+      "a voice recording"
+     ]
+    },
+    {
+     "id": "group-chat.truthHero.2",
+     "type": "truthHero",
+     "level": 1,
+     "text": "In the search history {hero} is hiding ___",
+     "hint": "what?",
+     "decoys": [
+      "symptoms of made-up illnesses",
+      "yesterday’s horoscope",
+      "“how to say no politely”"
+     ]
+    },
+    {
+     "id": "group-chat.truthHero.3",
+     "type": "truthHero",
+     "level": 1,
+     "text": "If {hero} starts a channel, it will be called “___”",
+     "hint": "the name",
+     "decoys": [
+      "I don’t get any of this",
+      "Sleep and food",
+      "An opinion nobody asked for"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rented-flat",
+   "title": "The rented flat",
+   "theme": "home",
+   "level": 0,
+   "intros": [
+    {
+     "text": "Two rooms, last decorated in 1998. The landlady asks you not to touch the carpet: it’s in charge here."
+    },
+    {
+     "text": "One flat for everybody. The fridge is shared. The rubbish is nobody’s."
+    },
+    {
+     "text": "{lastWinner} is in charge of the renovation. The wall is down already. The wrong one.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "rented-flat.vote.1",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will build a wardrobe and proudly ignore the six spare parts?"
+    },
+    {
+     "id": "rented-flat.vote.2",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us left the dishes “to soak” back in spring?"
+    },
+    {
+     "id": "rented-flat.vote.3",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will put their name on their yoghurt?"
+    },
+    {
+     "id": "rented-flat.vote.4",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will eat a yoghurt with somebody else’s name on it?"
+    },
+    {
+     "id": "rented-flat.vote.5",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us knows all the neighbours and their dogs by name?"
+    },
+    {
+     "id": "rented-flat.vote.6",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will say “why call a plumber, it’s five minutes’ work” and flood the neighbours?"
+    },
+    {
+     "id": "rented-flat.vote.7",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us keeps a bag of bags with bags of bags inside?"
+    },
+    {
+     "id": "rented-flat.vote.8",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will write a cleaning rota that doesn’t apply to its author?"
+    },
+    {
+     "id": "rented-flat.vote.9",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us uses the bathroom as if they pay extra for it?"
+    },
+    {
+     "id": "rented-flat.vote.10",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us is the easiest to live with, until it comes to washing up?"
+    },
+    {
+     "id": "rented-flat.hero.1",
+     "type": "hero",
+     "level": 0,
+     "text": "The neighbours are banging on the wall. What does {hero} do?",
+     "options": [
+      "Bangs back, to the beat",
+      "Goes to say hello with a cake",
+      "Turns the light off, stops breathing",
+      "Writes to the building’s chat"
+     ]
+    },
+    {
+     "id": "rented-flat.hero.2",
+     "type": "hero",
+     "level": 0,
+     "text": "There’s a spider in the flat. What does {hero} do?",
+     "options": [
+      "Evicts it in a glass",
+      "Gives it a name",
+      "Gives it a room",
+      "Moves out"
+     ]
+    },
+    {
+     "id": "rented-flat.hero.3",
+     "type": "hero",
+     "level": 0,
+     "text": "Saturday, a big clean-up. What does {hero} do?",
+     "options": [
+      "Gives orders from the sofa",
+      "Finds old photos and disappears",
+      "Washes everything and everybody",
+      "Urgently has to visit mum"
+     ]
+    },
+    {
+     "id": "rented-flat.hero.4",
+     "type": "hero",
+     "level": 1,
+     "text": "The last slice of pizza is gone. What does {hero} do?",
+     "options": [
+      "Opens an investigation",
+      "Says nothing. Suspiciously nothing",
+      "“What pizza?”",
+      "Orders two more"
+     ]
+    },
+    {
+     "id": "rented-flat.hero.5",
+     "type": "hero",
+     "level": 1,
+     "text": "The landlady will be here in five minutes. How does {hero} hide the mess?",
+     "options": [
+      "All in the wardrobe, and hold the door",
+      "All out on the balcony",
+      "Doesn’t: “It’s creative renovation”",
+      "Turns off the lights and the doorbell"
+     ]
+    },
+    {
+     "id": "rented-flat.quip.1",
+     "type": "quip",
+     "level": 0,
+     "text": "A note on the fridge that makes people move out: “___”"
+    },
+    {
+     "id": "rented-flat.quip.2",
+     "type": "quip",
+     "level": 0,
+     "text": "A “flat to rent” advert, if it were honest: “___”"
+    },
+    {
+     "id": "rented-flat.quip.3",
+     "type": "quip",
+     "level": 0,
+     "text": "The secret function of the entryphone that nobody talks about: ___"
+    },
+    {
+     "id": "rented-flat.quip.4",
+     "type": "quip",
+     "level": 0,
+     "text": "The last step in the instructions for the wardrobe: “___”"
+    },
+    {
+     "id": "rented-flat.quip.5",
+     "type": "quip",
+     "level": 1,
+     "text": "The neighbour upstairs has finally explained what gets moved around at night: ___"
+    },
+    {
+     "id": "rented-flat.quip.6",
+     "type": "quip",
+     "level": 1,
+     "text": "{hero} writes the rules of the flat. Rule one: “___”"
+    },
+    {
+     "id": "rented-flat.whose.1",
+     "type": "whose",
+     "level": 0,
+     "text": "My strangest habit at home"
+    },
+    {
+     "id": "rented-flat.whose.2",
+     "type": "whose",
+     "level": 1,
+     "text": "Something I only do when nobody’s home"
+    },
+    {
+     "id": "rented-flat.truthHero.1",
+     "type": "truthHero",
+     "level": 0,
+     "text": "At home {hero} keeps putting off ___",
+     "hint": "what?",
+     "decoys": [
+      "the washing-up",
+      "calling the plumber",
+      "sorting out that chair"
+     ]
+    },
+    {
+     "id": "rented-flat.truthHero.2",
+     "type": "truthHero",
+     "level": 1,
+     "text": "On the chair with the clothes {hero} keeps ___",
+     "hint": "what?",
+     "decoys": [
+      "things from last season",
+      "clean mixed with dirty",
+      "what “might come in handy”"
+     ]
+    },
+    {
+     "id": "rented-flat.truthHero.3",
+     "type": "truthHero",
+     "level": 1,
+     "text": "The neighbours are sure that at night {hero} ___",
+     "hint": "does what?",
+     "decoys": [
+      "practises tap dancing",
+      "moves the furniture",
+      "rehearses an opera"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "monday",
+   "title": "Monday",
+   "theme": "work",
+   "level": 0,
+   "intros": [
+    {
+     "text": "8:57. The coffee hasn’t kicked in, and somebody has said “good morning” far too loudly."
+    },
+    {
+     "text": "A call that could have been an email. An email that needn’t have been at all."
+    },
+    {
+     "text": "{lastWinner} is running the project. The deadline was yesterday.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "monday.vote.1",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us talks for ten minutes with the microphone off?"
+    },
+    {
+     "id": "monday.vote.2",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will do the whole group project the night before it’s due?"
+    },
+    {
+     "id": "monday.vote.3",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will say “nearly there” before they have even started?"
+    },
+    {
+     "id": "monday.vote.4",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will be everybody else’s boss in ten years?"
+    },
+    {
+     "id": "monday.vote.5",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us can sleep through a call with their eyes open?"
+    },
+    {
+     "id": "monday.vote.6",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will heat up a lunch that the whole floor can smell?"
+    },
+    {
+     "id": "monday.vote.7",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us writes “no problem” and means “I hate you all”?"
+    },
+    {
+     "id": "monday.vote.8",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will take a day off because of a bad mood?"
+    },
+    {
+     "id": "monday.vote.9",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us calls forty open tabs multitasking?"
+    },
+    {
+     "id": "monday.vote.10",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will quit in style, slam the door, and come back for the charger?"
+    },
+    {
+     "id": "monday.hero.1",
+     "type": "hero",
+     "level": 0,
+     "text": "The boss writes: “Got a minute?” What is {hero} thinking?",
+     "options": [
+      "I’m being fired",
+      "I’m being promoted",
+      "Who told them everything?",
+      "I have the minute, not the wish"
+     ]
+    },
+    {
+     "id": "monday.hero.2",
+     "type": "hero",
+     "level": 0,
+     "text": "The alarm goes off. What does {hero} do?",
+     "options": [
+      "Gets up like a robot",
+      "Five more minutes. Nine times",
+      "Invents an illness",
+      "Has been up for an hour"
+     ]
+    },
+    {
+     "id": "monday.hero.3",
+     "type": "hero",
+     "level": 0,
+     "text": "A boring call, the camera is off. What does {hero} do?",
+     "options": [
+      "Washes up",
+      "Sleeps",
+      "Carefully takes notes",
+      "Plays a game and says “mm-hm” sometimes"
+     ]
+    },
+    {
+     "id": "monday.hero.4",
+     "type": "hero",
+     "level": 1,
+     "text": "Somebody else is praised for the work {hero} does. The reaction?",
+     "options": [
+      "Quiet revenge",
+      "A loud “actually!”",
+      "A smile and a note in the notebook",
+      "“Great, they can do the rest too”"
+     ]
+    },
+    {
+     "id": "monday.hero.5",
+     "type": "hero",
+     "level": 1,
+     "text": "Friday, 5:55 p.m., an urgent task. What does {hero} do?",
+     "options": [
+      "Does it. Sighs. Does it",
+      "“See you on Monday”",
+      "Turns the phone off and lives",
+      "Passes it on like a baton"
+     ]
+    },
+    {
+     "id": "monday.quip.1",
+     "type": "quip",
+     "level": 0,
+     "text": "An honest status in the work chat: “___”"
+    },
+    {
+     "id": "monday.quip.2",
+     "type": "quip",
+     "level": 0,
+     "text": "A subject that schools really should teach: ___"
+    },
+    {
+     "id": "monday.quip.3",
+     "type": "quip",
+     "level": 0,
+     "text": "{hero} is the boss for a day. The first order: “___”"
+    },
+    {
+     "id": "monday.quip.4",
+     "type": "quip",
+     "level": 1,
+     "text": "A line from a CV that means the exact opposite: “___”"
+    },
+    {
+     "id": "monday.quip.5",
+     "type": "quip",
+     "level": 1,
+     "text": "A goodbye email to colleagues on the last day at work: “___”"
+    },
+    {
+     "id": "monday.quip.6",
+     "type": "quip",
+     "level": 1,
+     "text": "A job interview question that makes people get up and leave: “___”"
+    },
+    {
+     "id": "monday.whose.1",
+     "type": "whose",
+     "level": 0,
+     "text": "The strangest job I would dare to take"
+    },
+    {
+     "id": "monday.whose.2",
+     "type": "whose",
+     "level": 0,
+     "text": "The excuse I use most often"
+    },
+    {
+     "id": "monday.truthHero.1",
+     "type": "truthHero",
+     "level": 0,
+     "text": "At a job interview {hero} will modestly not mention ___",
+     "hint": "what?",
+     "decoys": [
+      "a love of being late",
+      "the three-hour lunches",
+      "their real personality"
+     ]
+    },
+    {
+     "id": "monday.truthHero.2",
+     "type": "truthHero",
+     "level": 1,
+     "text": "{hero} calls a day productive if they managed to ___",
+     "hint": "do what?",
+     "decoys": [
+      "get up before noon",
+      "answer one email",
+      "avoid every call"
+     ]
+    },
+    {
+     "id": "monday.truthHero.3",
+     "type": "truthHero",
+     "level": 1,
+     "text": "If {hero} says “I’m on it”, it really means ___",
+     "hint": "finish the sentence",
+     "decoys": [
+      "nothing has been started",
+      "a cat video is open",
+      "it was forgotten yesterday"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "family-dinner",
+   "title": "The family dinner",
+   "theme": "family",
+   "level": 0,
+   "intros": [
+    {
+     "text": "The table is set for twenty. There are fewer of you, but nobody cares."
+    },
+    {
+     "text": "Your aunt has taken a deep breath. Here comes the question."
+    },
+    {
+     "text": "{lastWinner} is at the children’s table today. No discussion.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "family-dinner.vote.1",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will say “I’m not hungry” and eat the most?"
+    },
+    {
+     "id": "family-dinner.vote.2",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us do grandmothers love the most, even other people’s grandmothers?"
+    },
+    {
+     "id": "family-dinner.vote.3",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us fixes the family’s phones and ages before our eyes?"
+    },
+    {
+     "id": "family-dinner.vote.4",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us is turning into their own parents the fastest?"
+    },
+    {
+     "id": "family-dinner.vote.5",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will be the first to say: “Now, in our day...”?"
+    },
+    {
+     "id": "family-dinner.vote.6",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will break the good china on its first outing in twenty years?"
+    },
+    {
+     "id": "family-dinner.vote.7",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us knows all the family secrets and keeps quiet with a sly smile?"
+    },
+    {
+     "id": "family-dinner.vote.8",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will go to “help in the kitchen” and stay there all evening?"
+    },
+    {
+     "id": "family-dinner.vote.9",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will make an aunt say “young people these days”?"
+    },
+    {
+     "id": "family-dinner.vote.10",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will answer “so when’s the wedding?” so well that nobody asks again?"
+    },
+    {
+     "id": "family-dinner.hero.1",
+     "type": "hero",
+     "level": 0,
+     "text": "An aunt asks: “So, is there anybody special?” What does {hero} do?",
+     "options": [
+      "Tells it all exactly as it is",
+      "“Yes. The fridge”",
+      "Asks the aunt the same thing",
+      "Urgently wants a second helping"
+     ]
+    },
+    {
+     "id": "family-dinner.hero.2",
+     "type": "hero",
+     "level": 0,
+     "text": "Grandma is serving the fourth helping. What does {hero} do?",
+     "options": [
+      "Eats and glows",
+      "Feeds the cat under the table",
+      "Resists. Loses",
+      "Asks for some to take home as well"
+     ]
+    },
+    {
+     "id": "family-dinner.hero.3",
+     "type": "hero",
+     "level": 0,
+     "text": "Dad is telling that story for the hundredth time. What does {hero} do?",
+     "options": [
+      "Laughs as if it were the first",
+      "Mouths along: knows it by heart",
+      "Corrects the details",
+      "Tells the ending before dad does"
+     ]
+    },
+    {
+     "id": "family-dinner.hero.4",
+     "type": "hero",
+     "level": 0,
+     "text": "“Say hello to Aunt Linda!” and there’s a phone in your hands. What does {hero} do?",
+     "options": [
+      "Waves: “I’m not here!”",
+      "Chats for half an hour",
+      "“Hello”, and hands it back",
+      "Whispers: “Who is that?”"
+     ]
+    },
+    {
+     "id": "family-dinner.hero.5",
+     "type": "hero",
+     "level": 1,
+     "text": "An argument is heating up at the table. What role does {hero} take?",
+     "options": [
+      "The judge",
+      "Fuel for the fire",
+      "The invisible one",
+      "The sports commentator"
+     ]
+    },
+    {
+     "id": "family-dinner.quip.1",
+     "type": "quip",
+     "level": 0,
+     "text": "The sentence after which the family dinner went off the rails: “___”"
+    },
+    {
+     "id": "family-dinner.quip.2",
+     "type": "quip",
+     "level": 0,
+     "text": "Grandma has ordered her first taxi in an app. Her review of the driver: “___”"
+    },
+    {
+     "id": "family-dinner.quip.3",
+     "type": "quip",
+     "level": 0,
+     "text": "When mum says “it’s nothing”, it really means: “___”"
+    },
+    {
+     "id": "family-dinner.quip.4",
+     "type": "quip",
+     "level": 0,
+     "text": "Dad has found a use for the old balcony door: ___"
+    },
+    {
+     "id": "family-dinner.quip.5",
+     "type": "quip",
+     "level": 0,
+     "text": "{hero} is writing the family cookbook. The title: “___”"
+    },
+    {
+     "id": "family-dinner.quip.6",
+     "type": "quip",
+     "level": 1,
+     "text": "The uncle’s toast that nobody asked for: “___”"
+    },
+    {
+     "id": "family-dinner.whose.1",
+     "type": "whose",
+     "level": 0,
+     "text": "A lie from my childhood that the grown-ups believed"
+    },
+    {
+     "id": "family-dinner.whose.2",
+     "type": "whose",
+     "level": 0,
+     "text": "Something my parents used to say, and now I say it"
+    },
+    {
+     "id": "family-dinner.truthHero.1",
+     "type": "truthHero",
+     "level": 0,
+     "text": "What {hero} hears from mum most often: “___”",
+     "hint": "what words?",
+     "decoys": [
+      "I told you so",
+      "put a hat on",
+      "put the kettle on"
+     ]
+    },
+    {
+     "id": "family-dinner.truthHero.2",
+     "type": "truthHero",
+     "level": 0,
+     "text": "{hero} will never admit to mum how much they hate ___",
+     "hint": "what?",
+     "decoys": [
+      "jelly with meat in it",
+      "the casserole",
+      "soup with soggy noodles"
+     ]
+    },
+    {
+     "id": "family-dinner.truthHero.3",
+     "type": "truthHero",
+     "level": 0,
+     "text": "In old age {hero} will tell the grandchildren about ___",
+     "hint": "about what?",
+     "decoys": [
+      "cheap internet",
+      "life without robots",
+      "that one trip"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "payday",
+   "title": "Three days to payday",
+   "theme": "money",
+   "level": 0,
+   "intros": [
+    {
+     "text": "In the fridge: a light, some mustard and hope."
+    },
+    {
+     "text": "There’s enough on the card for a coffee. In the online basket: an air fryer."
+    },
+    {
+     "text": "{lastWinner} is in charge of the shared money. There is no more shared money.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "payday.vote.1",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will go out for bread and come back with a TV?"
+    },
+    {
+     "id": "payday.vote.2",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us remembers who owes what to whom, down to the last penny?"
+    },
+    {
+     "id": "payday.vote.3",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will buy a thing because it’s on sale, not because they need it?"
+    },
+    {
+     "id": "payday.vote.4",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will get rich completely by accident?"
+    },
+    {
+     "id": "payday.vote.5",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us haggles even in a supermarket?"
+    },
+    {
+     "id": "payday.vote.6",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us keeps a nice box because “it’s a good box”?"
+    },
+    {
+     "id": "payday.vote.7",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will call an investment what the rest will call a mistake?"
+    },
+    {
+     "id": "payday.vote.8",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us pays for twelve subscriptions and uses none of them?"
+    },
+    {
+     "id": "payday.vote.9",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will win a million and ask for a loan until Friday a month later?"
+    },
+    {
+     "id": "payday.vote.10",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will forget to pay you back but turn up in new trainers?"
+    },
+    {
+     "id": "payday.hero.1",
+     "type": "hero",
+     "level": 0,
+     "text": "There’s a wallet full of cash on the street. What does {hero} do?",
+     "options": [
+      "Looks for the owner",
+      "Looks for the hidden camera",
+      "Counts it first",
+      "Walks past: it’s a trap"
+     ]
+    },
+    {
+     "id": "payday.hero.2",
+     "type": "hero",
+     "level": 0,
+     "text": "Three days to payday. What does {hero} live on?",
+     "options": [
+      "Rice and pride",
+      "Whatever the friends are serving",
+      "Sauces from old deliveries",
+      "Oysters. You only live once"
+     ]
+    },
+    {
+     "id": "payday.hero.3",
+     "type": "hero",
+     "level": 0,
+     "text": "Which picture is {hero} on payday?",
+     "options": [
+      "👑",
+      "🧾",
+      "🛒",
+      "💨"
+     ],
+     "optionsKind": "emoji"
+    },
+    {
+     "id": "payday.hero.4",
+     "type": "hero",
+     "level": 1,
+     "text": "{hero} wins a million. The first purchase?",
+     "options": [
+      "A flat",
+      "An island, a small one will do",
+      "A year’s supply of cheese",
+      "The silence of their friends"
+     ]
+    },
+    {
+     "id": "payday.hero.5",
+     "type": "hero",
+     "level": 1,
+     "text": "A friend asks for a loan until Friday. What does {hero} do?",
+     "options": [
+      "Lends it and forgets",
+      "Lends it and never forgets",
+      "“Which Friday exactly?”",
+      "Asks for a loan in return"
+     ]
+    },
+    {
+     "id": "payday.quip.1",
+     "type": "quip",
+     "level": 0,
+     "text": "An honest slogan for a bank: “___”"
+    },
+    {
+     "id": "payday.quip.2",
+     "type": "quip",
+     "level": 0,
+     "text": "Something they sell on TV at three in the morning: ___"
+    },
+    {
+     "id": "payday.quip.3",
+     "type": "quip",
+     "level": 1,
+     "text": "A start-up that is certain to fail: ___"
+    },
+    {
+     "id": "payday.quip.4",
+     "type": "quip",
+     "level": 1,
+     "text": "A message from a bank card that is ashamed of us: “___”"
+    },
+    {
+     "id": "payday.quip.5",
+     "type": "quip",
+     "level": 1,
+     "text": "An advertising slogan for an empty fridge: “___”"
+    },
+    {
+     "id": "payday.quip.6",
+     "type": "quip",
+     "level": 1,
+     "text": "{hero} sells a course, “How to get rich”. The whole course is one sentence: “___”"
+    },
+    {
+     "id": "payday.whose.1",
+     "type": "whose",
+     "level": 0,
+     "text": "The most useless thing my money has gone on"
+    },
+    {
+     "id": "payday.whose.2",
+     "type": "whose",
+     "level": 1,
+     "text": "The first thing I’ll buy if I suddenly get rich"
+    },
+    {
+     "id": "payday.truthHero.1",
+     "type": "truthHero",
+     "level": 0,
+     "text": "{hero} never minds spending money on ___",
+     "hint": "on what?",
+     "decoys": [
+      "good food",
+      "trainers",
+      "things that gather dust later"
+     ]
+    },
+    {
+     "id": "payday.truthHero.2",
+     "type": "truthHero",
+     "level": 1,
+     "text": "{hero} saves up for a month to blow it all on ___",
+     "hint": "on what?",
+     "decoys": [
+      "one dinner",
+      "tickets to anywhere",
+      "some rubbish from an advert"
+     ]
+    },
+    {
+     "id": "payday.truthHero.3",
+     "type": "truthHero",
+     "level": 1,
+     "text": "The silliest expense that {hero} is sure to repeat is ___",
+     "hint": "what?",
+     "decoys": [
+      "a taxi round the corner",
+      "a third gym membership",
+      "a painting set"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "time-machine",
+   "title": "The time machine",
+   "theme": "nostalgia",
+   "level": 0,
+   "intros": [
+    {
+     "text": "Lots of buttons, no manual. It’s 2007 outside, and every fringe covers half a face."
+    },
+    {
+     "text": "You could go back and fix everything. But you all know it would only get worse."
+    },
+    {
+     "text": "{lastWinner} is at the controls. The dinosaurs are unhappy already.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "time-machine.vote.1",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will change the course of history by accident because of a kebab?"
+    },
+    {
+     "id": "time-machine.vote.2",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will explain Wi-Fi to a medieval peasant?"
+    },
+    {
+     "id": "time-machine.vote.3",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will go back to their childhood and refuse to leave?"
+    },
+    {
+     "id": "time-machine.vote.4",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us won’t last a day in the Middle Ages?"
+    },
+    {
+     "id": "time-machine.vote.5",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will go back in time just to win an old argument?"
+    },
+    {
+     "id": "time-machine.vote.6",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will be grumbling about young people from a bench in forty years?"
+    },
+    {
+     "id": "time-machine.vote.7",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us has the most dangerous teenage photos?"
+    },
+    {
+     "id": "time-machine.vote.8",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us remembers the password to an old profile that is better left closed?"
+    },
+    {
+     "id": "time-machine.vote.9",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will meet themselves at fifteen and apologise at once?"
+    },
+    {
+     "id": "time-machine.vote.10",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will meet their future self and ask for money?"
+    },
+    {
+     "id": "time-machine.hero.1",
+     "type": "hero",
+     "level": 0,
+     "text": "You can send one sentence to your past self. What does {hero} write?",
+     "options": [
+      "The winning numbers",
+      "“Don’t cut that fringe”",
+      "“Everything will be fine”",
+      "“Don’t reply to that message”"
+     ]
+    },
+    {
+     "id": "time-machine.hero.2",
+     "type": "hero",
+     "level": 0,
+     "text": "{hero} lands in the Middle Ages. How do they make a living?",
+     "options": [
+      "Tells the future from a textbook",
+      "Tells jokes at court",
+      "Sells the idea of soap",
+      "Doesn’t: dungeon meals are free"
+     ]
+    },
+    {
+     "id": "time-machine.hero.3",
+     "type": "hero",
+     "level": 0,
+     "text": "Which picture is {hero} at school?",
+     "options": [
+      "🖤",
+      "📼",
+      "🤓",
+      "🌪️"
+     ],
+     "optionsKind": "emoji"
+    },
+    {
+     "id": "time-machine.hero.4",
+     "type": "hero",
+     "level": 1,
+     "text": "A school reunion. What does {hero} do?",
+     "options": [
+      "Talks of success. Almost truthfully",
+      "Eats and observes",
+      "Recognises nobody but hugs everybody",
+      "Doesn’t go but studies every photo"
+     ]
+    },
+    {
+     "id": "time-machine.hero.5",
+     "type": "hero",
+     "level": 1,
+     "text": "You can erase one day from your friends’ memory. What does {hero} pick?",
+     "options": [
+      "That birthday",
+      "That dance",
+      "That haircut",
+      "“I have nothing to be ashamed of”"
+     ]
+    },
+    {
+     "id": "time-machine.quip.1",
+     "type": "quip",
+     "level": 0,
+     "text": "A note from your future self: “___”"
+    },
+    {
+     "id": "time-machine.quip.2",
+     "type": "quip",
+     "level": 0,
+     "text": "Explain to a medieval peasant what an influencer is: ___"
+    },
+    {
+     "id": "time-machine.quip.3",
+     "type": "quip",
+     "level": 0,
+     "text": "It wasn’t the asteroid that killed the dinosaurs. The real reason: ___"
+    },
+    {
+     "id": "time-machine.quip.4",
+     "type": "quip",
+     "level": 1,
+     "text": "Napoleon’s first post, if there had been social media: “___”"
+    },
+    {
+     "id": "time-machine.quip.5",
+     "type": "quip",
+     "level": 1,
+     "text": "In a thousand years archaeologists will find our group and decide that it was ___"
+    },
+    {
+     "id": "time-machine.quip.6",
+     "type": "quip",
+     "level": 1,
+     "text": "{hero} opens a time capsule, and there’s a note inside: “___”"
+    },
+    {
+     "id": "time-machine.whose.1",
+     "type": "whose",
+     "level": 0,
+     "text": "Something I’ve believed since childhood, though the grown-ups have explained it all"
+    },
+    {
+     "id": "time-machine.whose.2",
+     "type": "whose",
+     "level": 1,
+     "text": "The most embarrassing fashion of my youth"
+    },
+    {
+     "id": "time-machine.truthHero.1",
+     "type": "truthHero",
+     "level": 0,
+     "text": "A childhood dream that {hero} still remembers is ___",
+     "hint": "what?",
+     "decoys": [
+      "a dog",
+      "a tree house",
+      "a flight into space"
+     ]
+    },
+    {
+     "id": "time-machine.truthHero.2",
+     "type": "truthHero",
+     "level": 0,
+     "text": "{hero} would go back to the past only for ___",
+     "hint": "for what?",
+     "decoys": [
+      "the old prices",
+      "grandma’s pies",
+      "one conversation"
+     ]
+    },
+    {
+     "id": "time-machine.truthHero.3",
+     "type": "truthHero",
+     "level": 1,
+     "text": "{hero} doesn’t let anybody see their old ___",
+     "hint": "what?",
+     "decoys": [
+      "photos",
+      "poems",
+      "comments"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "robots",
+   "title": "The robot uprising",
+   "theme": "tech",
+   "level": 0,
+   "intros": [
+    {
+     "text": "The vacuum cleaner has declared independence. The kettle supports it."
+    },
+    {
+     "text": "Artificial intelligence promised to take your job. It came, had a look and changed its mind."
+    },
+    {
+     "text": "{lastWinner} is negotiating with the robots. The robots are asking for somebody else.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "robots.vote.1",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us says “thank you” to the AI, just in case?"
+    },
+    {
+     "id": "robots.vote.2",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will the robots spare?"
+    },
+    {
+     "id": "robots.vote.3",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will the robot vacuum take a dislike to first?"
+    },
+    {
+     "id": "robots.vote.4",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will quarrel with the satnav and take a wrong turn out of spite?"
+    },
+    {
+     "id": "robots.vote.5",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us won’t be able to prove to a website that they’re not a robot?"
+    },
+    {
+     "id": "robots.vote.6",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will send an AI greeting and forget to delete “Sure, here is your text”?"
+    },
+    {
+     "id": "robots.vote.7",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will join the machines in return for fast charging?"
+    },
+    {
+     "id": "robots.vote.8",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will ask the AI for advice, ignore it and take offence?"
+    },
+    {
+     "id": "robots.vote.9",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us could be replaced by a program without anybody noticing for a month?"
+    },
+    {
+     "id": "robots.vote.10",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us is afraid of being tracked but clicks “Accept all” everywhere?"
+    },
+    {
+     "id": "robots.hero.1",
+     "type": "hero",
+     "level": 0,
+     "text": "The robot vacuum is stuck and calling for help. What does {hero} do?",
+     "options": [
+      "Saves it like a friend",
+      "Films it",
+      "“Learn, that’s life”",
+      "Apologises to it"
+     ]
+    },
+    {
+     "id": "robots.hero.2",
+     "type": "hero",
+     "level": 0,
+     "text": "A website asks you to select all the traffic lights. What does {hero} do?",
+     "options": [
+      "Gets it right the first time",
+      "Begins to have doubts about themselves",
+      "Argues whether the pole counts",
+      "Closes the website for ever"
+     ]
+    },
+    {
+     "id": "robots.hero.3",
+     "type": "hero",
+     "level": 0,
+     "text": "The smart speaker says: “I heard everything.” What does {hero} do?",
+     "options": [
+      "Pulls the plug",
+      "Offers it money",
+      "Asks for its opinion",
+      "Silently packs their things"
+     ]
+    },
+    {
+     "id": "robots.hero.4",
+     "type": "hero",
+     "level": 1,
+     "text": "The robots have won. How will {hero} prove useful?",
+     "options": [
+      "By fixing things",
+      "With jokes",
+      "With coffee",
+      "With a list of who insulted the kettle"
+     ]
+    },
+    {
+     "id": "robots.hero.5",
+     "type": "hero",
+     "level": 1,
+     "text": "In a minute the AI has done what {hero} needs a week for. What next?",
+     "options": [
+      "A mild existential crisis",
+      "A sudden holiday",
+      "“But I have a soul”",
+      "Quietly takes the credit"
+     ]
+    },
+    {
+     "id": "robots.quip.1",
+     "type": "quip",
+     "level": 0,
+     "text": "The smart kettle is on strike. Its main demand: “___”"
+    },
+    {
+     "id": "robots.quip.2",
+     "type": "quip",
+     "level": 0,
+     "text": "The first question of a robot that has spent a day with people: “___”"
+    },
+    {
+     "id": "robots.quip.3",
+     "type": "quip",
+     "level": 0,
+     "text": "A new test that no human will ever pass: “Select all the ___”"
+    },
+    {
+     "id": "robots.quip.4",
+     "type": "quip",
+     "level": 1,
+     "text": "The AI has read our chat. Its conclusion: “___”"
+    },
+    {
+     "id": "robots.quip.5",
+     "type": "quip",
+     "level": 1,
+     "text": "The voice assistant has finally said what it thinks: “___”"
+    },
+    {
+     "id": "robots.quip.6",
+     "type": "quip",
+     "level": 1,
+     "text": "{hero} is humanity’s last hope. The speech before the battle: “___”"
+    },
+    {
+     "id": "robots.whose.1",
+     "type": "whose",
+     "level": 0,
+     "text": "What I say to a machine when it doesn’t work"
+    },
+    {
+     "id": "robots.whose.2",
+     "type": "whose",
+     "level": 1,
+     "text": "The silliest thing I ask an AI about"
+    },
+    {
+     "id": "robots.truthHero.1",
+     "type": "truthHero",
+     "level": 0,
+     "text": "{hero} will buy a robot only if it can ___",
+     "hint": "do what?",
+     "decoys": [
+      "wash up in silence",
+      "go to calls",
+      "give compliments in the morning"
+     ]
+    },
+    {
+     "id": "robots.truthHero.2",
+     "type": "truthHero",
+     "level": 1,
+     "text": "The adverts on the phone are sure that {hero} adores ___",
+     "hint": "what?",
+     "decoys": [
+      "renovation videos",
+      "other people’s weddings",
+      "recipes for twenty people"
+     ]
+    },
+    {
+     "id": "robots.truthHero.3",
+     "type": "truthHero",
+     "level": 1,
+     "text": "If the phone could talk, {hero} would ask it to keep quiet about ___",
+     "hint": "about what?",
+     "decoys": [
+      "the late-night food orders",
+      "the screen time",
+      "the three thousand screenshots"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gym",
+   "title": "A new life from Monday",
+   "theme": "health",
+   "level": 0,
+   "intros": [
+    {
+     "text": "The new life began on Monday. It ended there too."
+    },
+    {
+     "text": "Membership for a year, kit for a hundred euros, motivation for one visit."
+    },
+    {
+     "text": "{lastWinner} is today’s coach. Nobody can feel the warm-up any more.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "gym.vote.1",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will buy a year’s membership and come once, to the café?"
+    },
+    {
+     "id": "gym.vote.2",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us only ever runs for the bus?"
+    },
+    {
+     "id": "gym.vote.3",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will take up morning runs and tell everybody, the pigeons included?"
+    },
+    {
+     "id": "gym.vote.4",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will celebrate a workout for longer than the workout took?"
+    },
+    {
+     "id": "gym.vote.5",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will win a marathon of lying down?"
+    },
+    {
+     "id": "gym.vote.6",
+     "type": "vote",
+     "level": 0,
+     "text": "Who of us will try a green smoothie and quietly pour it into a plant pot?"
+    },
+    {
+     "id": "gym.vote.7",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us takes photos at the gym for longer than they train?"
+    },
+    {
+     "id": "gym.vote.8",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will explain to a champion how to do the exercise properly?"
+    },
+    {
+     "id": "gym.vote.9",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us meditates exactly until the first notification?"
+    },
+    {
+     "id": "gym.vote.10",
+     "type": "vote",
+     "level": 1,
+     "text": "Who of us will hurt their back picking up the remote?"
+    },
+    {
+     "id": "gym.hero.1",
+     "type": "hero",
+     "level": 0,
+     "text": "Six in the morning, a run. What does {hero} do?",
+     "options": [
+      "Is running already",
+      "Runs, but back to bed",
+      "Goes out and sits down on a bench",
+      "“Six in the morning? When is that?”"
+     ]
+    },
+    {
+     "id": "gym.hero.2",
+     "type": "hero",
+     "level": 0,
+     "text": "The coach shouts: “Ten more!” What does {hero} do?",
+     "options": [
+      "Does twelve",
+      "Starts from “eight, nine, ten”",
+      "Haggles it down to three",
+      "Is suddenly very thirsty"
+     ]
+    },
+    {
+     "id": "gym.hero.3",
+     "type": "hero",
+     "level": 0,
+     "text": "Yoga, the “swallow in the mist” pose. What does {hero} do?",
+     "options": [
+      "Stands like a statue",
+      "Falls gracefully",
+      "Falls on a neighbour",
+      "Falls asleep on the mat"
+     ]
+    },
+    {
+     "id": "gym.hero.4",
+     "type": "hero",
+     "level": 0,
+     "text": "Which picture is {hero} after a workout?",
+     "options": [
+      "🦁",
+      "🫠",
+      "🧻",
+      "👑"
+     ],
+     "optionsKind": "emoji"
+    },
+    {
+     "id": "gym.hero.5",
+     "type": "hero",
+     "level": 1,
+     "text": "Somebody is on the machine, looking at their phone. What does {hero} do?",
+     "options": [
+      "Stands nearby, sighing louder and louder",
+      "Asks politely",
+      "Sits down and reads their screen",
+      "Goes home with a clear conscience"
+     ]
+    },
+    {
+     "id": "gym.quip.1",
+     "type": "quip",
+     "level": 0,
+     "text": "An honest slogan on a gym T-shirt: “___”"
+    },
+    {
+     "id": "gym.quip.2",
+     "type": "quip",
+     "level": 0,
+     "text": "A good reason for no sport today: “___”"
+    },
+    {
+     "id": "gym.quip.3",
+     "type": "quip",
+     "level": 0,
+     "text": "A new Olympic sport where we would win gold: ___"
+    },
+    {
+     "id": "gym.quip.4",
+     "type": "quip",
+     "level": 1,
+     "text": "A review by a treadmill that is used for drying clothes: “___”"
+    },
+    {
+     "id": "gym.quip.5",
+     "type": "quip",
+     "level": 1,
+     "text": "A yoga pose invented by an office worker: “___”"
+    },
+    {
+     "id": "gym.quip.6",
+     "type": "quip",
+     "level": 1,
+     "text": "{hero} is a fitness coach. A motivating phrase: “___”"
+    },
+    {
+     "id": "gym.whose.1",
+     "type": "whose",
+     "level": 0,
+     "text": "The most ridiculous excuse that got me out of sport"
+    },
+    {
+     "id": "gym.whose.2",
+     "type": "whose",
+     "level": 0,
+     "text": "A made-up sport where I would win gold for sure"
+    },
+    {
+     "id": "gym.truthHero.1",
+     "type": "truthHero",
+     "level": 0,
+     "text": "{hero} will run only if ___",
+     "hint": "finish the sentence",
+     "decoys": [
+      "the bus is leaving",
+      "there’s a dog behind",
+      "there’s coffee at the finish"
+     ]
+    },
+    {
+     "id": "gym.truthHero.2",
+     "type": "truthHero",
+     "level": 0,
+     "text": "{hero} begins a new life on Monday with ___",
+     "hint": "with what?",
+     "decoys": [
+      "a new notebook",
+      "a list of forty points",
+      "putting it off until Tuesday"
+     ]
+    },
+    {
+     "id": "gym.truthHero.3",
+     "type": "truthHero",
+     "level": 1,
+     "text": "What {hero} likes most at the gym is ___",
+     "hint": "what?",
+     "decoys": [
+      "the changing room",
+      "the mirrors",
+      "the way home"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "party",
+   "title": "The all-night party",
+   "theme": "party",
+   "level": 2,
+   "intros": [
+    {
+     "text": "It was going to be a quiet evening, until eleven. It’s four in the morning, and somebody is boiling pasta."
+    },
+    {
+     "text": "The neighbours came to complain twice. The second time they stayed."
+    },
+    {
+     "text": "{lastWinner} is choosing the music. Mutual respect ended with the third song.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "party.vote.1",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us will say “I’m not drinking tonight” and end up giving a speech from a chair?"
+    },
+    {
+     "id": "party.vote.2",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us tells everybody “I love you” by midnight, the bouncer included?"
+    },
+    {
+     "id": "party.vote.3",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us disappears from parties without saying goodbye?"
+    },
+    {
+     "id": "party.vote.4",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us pieces the evening together from other people’s stories the next day?"
+    },
+    {
+     "id": "party.vote.5",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us will text an ex while the rest are wrestling for the phone?"
+    },
+    {
+     "id": "party.vote.6",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us will kiss the wrong person and call it fate?"
+    },
+    {
+     "id": "party.vote.7",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us will take us all to “a place just round the corner” that is closed?"
+    },
+    {
+     "id": "party.vote.8",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us becomes the party’s mum: water, taxis, “text me when you’re home”?"
+    },
+    {
+     "id": "party.vote.9",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us flirts without noticing it?"
+    },
+    {
+     "id": "party.vote.10",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us dreads the words “remember the karaoke?” most in the morning?"
+    },
+    {
+     "id": "party.hero.1",
+     "type": "hero",
+     "level": 2,
+     "text": "The morning after. What does {hero} do first?",
+     "options": [
+      "Checks the sent messages",
+      "Eats everything that can’t run away",
+      "Swears: never again",
+      "Invites everybody to do it again"
+     ]
+    },
+    {
+     "id": "party.hero.2",
+     "type": "hero",
+     "level": 2,
+     "text": "A stranger in a bar is smiling. What does {hero} do?",
+     "options": [
+      "Walks right over",
+      "Looks round: who is that for?",
+      "Talks about it for three more years",
+      "Checks for food between their teeth"
+     ]
+    },
+    {
+     "id": "party.hero.3",
+     "type": "hero",
+     "level": 2,
+     "text": "“Truth or dare?” What does {hero} choose?",
+     "options": [
+      "Truth. An edited one",
+      "Dare, before hearing it",
+      "“How about a taxi?”",
+      "Nothing: {hero} asks the questions here"
+     ]
+    },
+    {
+     "id": "party.hero.4",
+     "type": "hero",
+     "level": 2,
+     "text": "A friend is texting an ex at 3 a.m. What does {hero} do?",
+     "options": [
+      "Takes the phone away",
+      "Helps with the wording",
+      "Texts their own ex for company",
+      "Shoots a documentary"
+     ]
+    },
+    {
+     "id": "party.hero.5",
+     "type": "hero",
+     "level": 2,
+     "text": "Four in the morning, a taxi. What does {hero} talk about with the driver?",
+     "options": [
+      "The meaning of life",
+      "Their exes",
+      "House prices",
+      "Nothing. The driver does the talking"
+     ]
+    },
+    {
+     "id": "party.hero.6",
+     "type": "hero",
+     "level": 2,
+     "text": "Somebody has turned the karaoke on. What does {hero} sing?",
+     "options": [
+      "A ballad, with tears",
+      "Rap, but half of the words",
+      "A song that nobody knows",
+      "Nothing, but joins in the loudest"
+     ]
+    },
+    {
+     "id": "party.hero.7",
+     "type": "hero",
+     "level": 2,
+     "text": "A game of “Never have I ever...”. What does {hero} do?",
+     "options": [
+      "Is suspiciously quiet",
+      "Raises a glass at every question",
+      "Asks questions that are too precise",
+      "Blushes and gives it all away"
+     ]
+    },
+    {
+     "id": "party.hero.8",
+     "type": "hero",
+     "level": 2,
+     "text": "Two in the morning, everybody is leaving. What does {hero} say?",
+     "options": [
+      "“Just another half an hour”",
+      "Nothing: {hero} left an hour ago",
+      "“Let’s go and watch the sunrise!”",
+      "“Has anybody seen my jacket?”"
+     ]
+    },
+    {
+     "id": "party.hero.9",
+     "type": "hero",
+     "level": 2,
+     "text": "The neighbours are at the door in dressing gowns. What does {hero} do?",
+     "options": [
+      "Apologises and turns the music off",
+      "Brings them glasses",
+      "Hides in the bathroom",
+      "Invites them to the dance floor"
+     ]
+    },
+    {
+     "id": "party.hero.10",
+     "type": "hero",
+     "level": 2,
+     "text": "Which picture is {hero} at four in the morning?",
+     "options": [
+      "🦉",
+      "🧟",
+      "🕺",
+      "🛌"
+     ],
+     "optionsKind": "emoji"
+    },
+    {
+     "id": "party.quip.1",
+     "type": "quip",
+     "level": 2,
+     "text": "A message you must never send after midnight: “___”"
+    },
+    {
+     "id": "party.quip.2",
+     "type": "quip",
+     "level": 2,
+     "text": "The name of a cocktail that makes people text their exes: “___”"
+    },
+    {
+     "id": "party.quip.3",
+     "type": "quip",
+     "level": 2,
+     "text": "A note to yourself for the morning: “___”"
+    },
+    {
+     "id": "party.quip.4",
+     "type": "quip",
+     "level": 2,
+     "text": "An honest toast at four in the morning: “To ___!”"
+    },
+    {
+     "id": "party.quip.5",
+     "type": "quip",
+     "level": 2,
+     "text": "The bouncer explains why we weren’t let in: “___”"
+    },
+    {
+     "id": "party.quip.6",
+     "type": "quip",
+     "level": 2,
+     "text": "{hero} gives a masterclass in flirting. Lesson one: “___”"
+    },
+    {
+     "id": "party.whose.1",
+     "type": "whose",
+     "level": 2,
+     "text": "The most reckless thing I do when I’m having too much fun"
+    },
+    {
+     "id": "party.whose.2",
+     "type": "whose",
+     "level": 2,
+     "text": "My worst ever attempt at flirting"
+    },
+    {
+     "id": "party.truthHero.1",
+     "type": "truthHero",
+     "level": 2,
+     "text": "After two drinks {hero} starts ___",
+     "hint": "doing what?",
+     "decoys": [
+      "calling old friends",
+      "giving life advice",
+      "dancing without music"
+     ]
+    },
+    {
+     "id": "party.truthHero.2",
+     "type": "truthHero",
+     "level": 2,
+     "text": "In the morning {hero} first of all deletes ___",
+     "hint": "what?",
+     "decoys": [
+      "yesterday’s stories",
+      "one chat",
+      "the taxi app"
+     ]
+    },
+    {
+     "id": "party.truthHero.3",
+     "type": "truthHero",
+     "level": 2,
+     "text": "At a party {hero} spends most of the time ___",
+     "hint": "where?",
+     "decoys": [
+      "in the kitchen",
+      "next to the food",
+      "in somebody else’s conversation"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "exes",
+   "title": "Exes past, present and future",
+   "theme": "love",
+   "level": 2,
+   "intros": [
+    {
+     "text": "Relationship status: “it’s complicated”. The explanations are worse."
+    },
+    {
+     "text": "A therapist listened to your group and booked a therapist."
+    },
+    {
+     "text": "{lastWinner} is handing out love advice. You have been warned.",
+     "needs": "lastWinner"
+    }
+   ],
+   "cards": [
+    {
+     "id": "exes.vote.1",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us checks whether an ex has been online, “for no reason”?"
+    },
+    {
+     "id": "exes.vote.2",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us will say “we’re just friends” in a voice nobody will believe?"
+    },
+    {
+     "id": "exes.vote.3",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us will take the cat, the kettle and the mutual friends in a break-up?"
+    },
+    {
+     "id": "exes.vote.4",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us falls for exactly those they warn everybody else about?"
+    },
+    {
+     "id": "exes.vote.5",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us will text first after a fight, but “by mistake, wrong chat”?"
+    },
+    {
+     "id": "exes.vote.6",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us calls every one of their mistakes “my type”?"
+    },
+    {
+     "id": "exes.vote.7",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us still wears a hoodie that should have been given back?"
+    },
+    {
+     "id": "exes.vote.8",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us gets jealous of a person they have never met?"
+    },
+    {
+     "id": "exes.vote.9",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us is friends with all their exes, and it scares people?"
+    },
+    {
+     "id": "exes.vote.10",
+     "type": "vote",
+     "level": 2,
+     "text": "Who of us sees a red flag and thinks: “Ooh, a party”?"
+    },
+    {
+     "id": "exes.hero.1",
+     "type": "hero",
+     "level": 2,
+     "text": "An old flame has posted a photo with a new one. What does {hero} do?",
+     "options": [
+      "Likes it. Calmly. Almost",
+      "Zooms in down to the pixels",
+      "Urgently takes a happier photo",
+      "Is honestly glad"
+     ]
+    },
+    {
+     "id": "exes.hero.2",
+     "type": "hero",
+     "level": 2,
+     "text": "“We need to talk.” What is {hero} thinking?",
+     "options": [
+      "It’s over",
+      "The dishes again",
+      "Well, at last",
+      "Could I have that in writing?"
+     ]
+    },
+    {
+     "id": "exes.hero.3",
+     "type": "hero",
+     "level": 2,
+     "text": "How does {hero} make up after a fight?",
+     "options": [
+      "Turns up with food",
+      "Waits to see who gives in first",
+      "Sends a meme",
+      "Writes four screens of text"
+     ]
+    },
+    {
+     "id": "exes.hero.4",
+     "type": "hero",
+     "level": 2,
+     "text": "Meeting the parents. What does {hero} do?",
+     "options": [
+      "Charms everybody, even the dog",
+      "Drops a vase",
+      "Calls the mother by the wrong name",
+      "Eats for three and wins"
+     ]
+    },
+    {
+     "id": "exes.hero.5",
+     "type": "hero",
+     "level": 2,
+     "text": "Which picture is {hero} in a relationship?",
+     "options": [
+      "🎢",
+      "🧯",
+      "🐈",
+      "📋"
+     ],
+     "optionsKind": "emoji"
+    },
+    {
+     "id": "exes.hero.6",
+     "type": "hero",
+     "level": 2,
+     "text": "{hero} runs into an old flame at the shop. What’s in the basket?",
+     "options": [
+      "Champagne and strawberries",
+      "Lonely instant noodles",
+      "Never mind: {hero} is behind a shelf",
+      "A cake and one spoon"
+     ]
+    },
+    {
+     "id": "exes.hero.7",
+     "type": "hero",
+     "level": 2,
+     "text": "The friends don’t approve of a new love. What does {hero} do?",
+     "options": [
+      "Listens, nods, does the opposite",
+      "Introduces them all over again",
+      "“You’re just jealous”",
+      "Prepares a slideshow of arguments"
+     ]
+    },
+    {
+     "id": "exes.hero.8",
+     "type": "hero",
+     "level": 2,
+     "text": "How does {hero} mend a broken heart?",
+     "options": [
+      "With a new haircut",
+      "With ten seasons of a series",
+      "With work",
+      "With a new love in a week"
+     ]
+    },
+    {
+     "id": "exes.hero.9",
+     "type": "hero",
+     "level": 2,
+     "text": "It’s the anniversary today. What does {hero} do?",
+     "options": [
+      "Has been preparing for a month",
+      "Remembers at 11:40 p.m.",
+      "Says the surprise is on its way",
+      "“Which anniversary exactly?”"
+     ]
+    },
+    {
+     "id": "exes.hero.10",
+     "type": "hero",
+     "level": 2,
+     "text": "How does {hero} drop a hint?",
+     "options": [
+      "Looks and looks away. Forty times",
+      "Says it straight",
+      "Argues about everything",
+      "Sends cat videos"
+     ]
+    },
+    {
+     "id": "exes.quip.1",
+     "type": "quip",
+     "level": 2,
+     "text": "A reason for a break-up that nobody believed: “___”"
+    },
+    {
+     "id": "exes.quip.2",
+     "type": "quip",
+     "level": 2,
+     "text": "Old flame, free to a good home. Special features: ___"
+    },
+    {
+     "id": "exes.quip.3",
+     "type": "quip",
+     "level": 2,
+     "text": "A red flag that our whole group failed to notice: ___"
+    },
+    {
+     "id": "exes.quip.4",
+     "type": "quip",
+     "level": 2,
+     "text": "The message that makes it clear: this is for ever. Or until Friday. “___”"
+    },
+    {
+     "id": "exes.quip.5",
+     "type": "quip",
+     "level": 2,
+     "text": "An honest anniversary card: “___”"
+    },
+    {
+     "id": "exes.quip.6",
+     "type": "quip",
+     "level": 2,
+     "text": "{hero} is writing a book about relationships. The title: “___”"
+    },
+    {
+     "id": "exes.whose.1",
+     "type": "whose",
+     "level": 2,
+     "text": "My reddest flag"
+    },
+    {
+     "id": "exes.whose.2",
+     "type": "whose",
+     "level": 2,
+     "text": "The silliest reason why I lose interest in somebody"
+    },
+    {
+     "id": "exes.truthHero.1",
+     "type": "truthHero",
+     "level": 2,
+     "text": "In a relationship {hero} will never admit to ___",
+     "hint": "to what?",
+     "decoys": [
+      "being jealous of the cat",
+      "reading the horoscope for two",
+      "being afraid to meet the mother"
+     ]
+    },
+    {
+     "id": "exes.truthHero.2",
+     "type": "truthHero",
+     "level": 2,
+     "text": "{hero} knows it’s love when they want to give away ___",
+     "hint": "what?",
+     "decoys": [
+      "the last bite",
+      "the Wi-Fi password",
+      "their half of the bed"
+     ]
+    },
+    {
+     "id": "exes.truthHero.3",
+     "type": "truthHero",
+     "level": 2,
+     "text": "From past relationships {hero} still keeps ___",
+     "hint": "what?",
+     "decoys": [
+      "a T-shirt",
+      "a grudge",
+      "a folder of screenshots"
+     ]
+    }
+   ]
+  }
+ ],
+ "triples": [
+  {
+   "id": "triple.1",
+   "level": 0,
+   "text": "Three things you must never say to a taxi driver"
+  },
+  {
+   "id": "triple.2",
+   "level": 0,
+   "text": "Three signs that it’s time for the guests to go home"
+  },
+  {
+   "id": "triple.3",
+   "level": 0,
+   "text": "Three rules for surviving a family dinner"
+  },
+  {
+   "id": "triple.4",
+   "level": 0,
+   "text": "Three reasons to get a cat instead of a boss"
+  },
+  {
+   "id": "triple.5",
+   "level": 0,
+   "text": "Three things to shout in the mountains instead of “echo”"
+  },
+  {
+   "id": "triple.6",
+   "level": 0,
+   "text": "The menu of the worst café in the world: starter, main and dessert"
+  },
+  {
+   "id": "triple.7",
+   "level": 0,
+   "text": "Three wishes that will make a genie resign"
+  },
+  {
+   "id": "triple.8",
+   "level": 1,
+   "text": "Three stages of renovation that nobody talks about"
+  },
+  {
+   "id": "triple.9",
+   "level": 1,
+   "text": "Three words that describe any Monday"
+  },
+  {
+   "id": "triple.10",
+   "level": 1,
+   "text": "Three steps to success from somebody who overslept"
+  },
+  {
+   "id": "triple.11",
+   "level": 1,
+   "text": "Three warnings that should be printed on our group"
+  },
+  {
+   "id": "triple.12",
+   "level": 1,
+   "text": "Three clauses that nobody read in the contract"
+  },
+  {
+   "id": "triple.13",
+   "level": 1,
+   "text": "Three phrases that will save any call"
+  },
+  {
+   "id": "triple.14",
+   "level": 2,
+   "text": "Three signs that it’s time to end the chat"
+  },
+  {
+   "id": "triple.15",
+   "level": 2,
+   "text": "Three things you shouldn’t do after midnight"
+  },
+  {
+   "id": "triple.16",
+   "level": 2,
+   "text": "Three red flags in a single date"
+  }
+ ],
+ "sync": [
+  {
+   "id": "sync.1",
+   "level": 0,
+   "text": "Something you take on a hike"
+  },
+  {
+   "id": "sync.2",
+   "level": 0,
+   "text": "Food you eat at night"
+  },
+  {
+   "id": "sync.3",
+   "level": 0,
+   "text": "A reason to be late"
+  },
+  {
+   "id": "sync.4",
+   "level": 0,
+   "text": "A thing that is always getting lost"
+  },
+  {
+   "id": "sync.5",
+   "level": 0,
+   "text": "Something that is always in your bag"
+  },
+  {
+   "id": "sync.6",
+   "level": 0,
+   "text": "The most boring present"
+  },
+  {
+   "id": "sync.7",
+   "level": 0,
+   "text": "A place where you mustn’t laugh"
+  },
+  {
+   "id": "sync.8",
+   "level": 0,
+   "text": "What people say when there’s nothing to say"
+  },
+  {
+   "id": "sync.9",
+   "level": 0,
+   "text": "An animal that is like a Monday"
+  },
+  {
+   "id": "sync.10",
+   "level": 0,
+   "text": "The perfect pizza topping"
+  },
+  {
+   "id": "sync.11",
+   "level": 0,
+   "text": "What people do when the internet is down"
+  },
+  {
+   "id": "sync.12",
+   "level": 0,
+   "text": "A city to run away to from everybody"
+  },
+  {
+   "id": "sync.13",
+   "level": 0,
+   "text": "A karaoke song"
+  },
+  {
+   "id": "sync.14",
+   "level": 0,
+   "text": "The most useless school subject"
+  },
+  {
+   "id": "sync.15",
+   "level": 0,
+   "text": "Something there’s never enough of"
+  },
+  {
+   "id": "sync.16",
+   "level": 0,
+   "text": "An annoying sound"
+  },
+  {
+   "id": "sync.17",
+   "level": 0,
+   "text": "A word to use instead of swearing"
+  },
+  {
+   "id": "sync.18",
+   "level": 0,
+   "text": "Food that people fight over"
+  },
+  {
+   "id": "sync.19",
+   "level": 0,
+   "text": "A series that everybody recommends"
+  },
+  {
+   "id": "sync.20",
+   "level": 0,
+   "text": "Something you hide from guests"
+  },
+  {
+   "id": "sync.21",
+   "level": 0,
+   "text": "The first thing you see in the fridge"
+  },
+  {
+   "id": "sync.22",
+   "level": 0,
+   "text": "A dream job at the age of five"
+  },
+  {
+   "id": "sync.23",
+   "level": 0,
+   "text": "A household chore that everybody hates"
+  },
+  {
+   "id": "sync.24",
+   "level": 0,
+   "text": "The cosiest smell"
+  },
+  {
+   "id": "sync.25",
+   "level": 0,
+   "text": "Something to do when it rains"
+  },
+  {
+   "id": "sync.26",
+   "level": 0,
+   "text": "An excuse to buy a cake"
+  },
+  {
+   "id": "sync.27",
+   "level": 0,
+   "text": "Something you should never lend"
+  },
+  {
+   "id": "sync.28",
+   "level": 0,
+   "text": "The colour of a good mood"
+  },
+  {
+   "id": "sync.29",
+   "level": 0,
+   "text": "A superpower for lazy people"
+  },
+  {
+   "id": "sync.30",
+   "level": 0,
+   "text": "The most common word in our chat"
+  },
+  {
+   "id": "sync.31",
+   "level": 0,
+   "text": "A drink after a hard day"
+  },
+  {
+   "id": "sync.32",
+   "level": 0,
+   "text": "Something people scare children with"
+  },
+  {
+   "id": "sync.33",
+   "level": 0,
+   "text": "The best time of day"
+  },
+  {
+   "id": "sync.34",
+   "level": 0,
+   "text": "The most overrated holiday"
+  },
+  {
+   "id": "sync.35",
+   "level": 0,
+   "text": "Something people shout in a shop"
+  },
+  {
+   "id": "sync.36",
+   "level": 0,
+   "text": "A thing you can’t leave home without"
+  },
+  {
+   "id": "sync.37",
+   "level": 0,
+   "text": "A name for a robot vacuum"
+  },
+  {
+   "id": "sync.38",
+   "level": 0,
+   "text": "Something you never find in a sale"
+  },
+  {
+   "id": "sync.39",
+   "level": 0,
+   "text": "Something people say to a cat"
+  },
+  {
+   "id": "sync.40",
+   "level": 0,
+   "text": "The best excuse"
+  }
+ ],
+ "remix": {
+  "warmups": [
+   {
+    "id": "warmup.1",
+    "level": 0,
+    "text": "Describe a perfect morning on a day off"
+   },
+   {
+    "id": "warmup.2",
+    "level": 0,
+    "text": "What does a fridge look like the day before payday?"
+   },
+   {
+    "id": "warmup.3",
+    "level": 0,
+    "text": "Explain how to fry potatoes properly"
+   },
+   {
+    "id": "warmup.4",
+    "level": 0,
+    "text": "What’s in the drawer where everything ends up?"
+   },
+   {
+    "id": "warmup.5",
+    "level": 0,
+    "text": "Describe your neighbours without offending them"
+   },
+   {
+    "id": "warmup.6",
+    "level": 0,
+    "text": "How do you survive a Monday? Give a step-by-step plan"
+   },
+   {
+    "id": "warmup.7",
+    "level": 0,
+    "text": "What happens at home when the internet goes down?"
+   },
+   {
+    "id": "warmup.8",
+    "level": 0,
+    "text": "How can you tell that a holiday was a success?"
+   },
+   {
+    "id": "warmup.9",
+    "level": 0,
+    "text": "Explain to an alien what a garden shed is for"
+   },
+   {
+    "id": "warmup.10",
+    "level": 0,
+    "text": "What should you take on a hike and why?"
+   },
+   {
+    "id": "warmup.11",
+    "level": 0,
+    "text": "Describe a cat to somebody who has never seen one"
+   },
+   {
+    "id": "warmup.12",
+    "level": 0,
+    "text": "What happens at a family party after the second helping?"
+   },
+   {
+    "id": "warmup.13",
+    "level": 0,
+    "text": "How do you spend a rainy evening without a phone?"
+   },
+   {
+    "id": "warmup.14",
+    "level": 0,
+    "text": "Describe the best sandwich in the world"
+   },
+   {
+    "id": "warmup.15",
+    "level": 0,
+    "text": "How do you talk a child into going to bed?"
+   },
+   {
+    "id": "warmup.16",
+    "level": 0,
+    "text": "What goes on in the shops on New Year’s Eve?"
+   },
+   {
+    "id": "warmup.17",
+    "level": 0,
+    "text": "Explain to your grandma what you do all day"
+   },
+   {
+    "id": "warmup.18",
+    "level": 0,
+    "text": "Describe the weather outside as if it were an action film"
+   }
+  ],
+  "questions": [
+   {
+    "id": "remix.1",
+    "level": 0,
+    "text": "Why should you be the one we send into space?"
+   },
+   {
+    "id": "remix.2",
+    "level": 0,
+    "text": "Your first words after winning at the Olympics"
+   },
+   {
+    "id": "remix.3",
+    "level": 0,
+    "text": "How will you explain the goose in your car boot to the police?"
+   },
+   {
+    "id": "remix.4",
+    "level": 0,
+    "text": "The cat has filed a complaint about you. What does it say?"
+   },
+   {
+    "id": "remix.5",
+    "level": 0,
+    "text": "The title of your autobiography"
+   },
+   {
+    "id": "remix.6",
+    "level": 0,
+    "text": "What does the parrot repeat in front of guests?"
+   },
+   {
+    "id": "remix.7",
+    "level": 0,
+    "text": "Instructions: how to handle you before the first coffee"
+   },
+   {
+    "id": "remix.8",
+    "level": 0,
+    "text": "The first law in a country ruled by you"
+   },
+   {
+    "id": "remix.9",
+    "level": 0,
+    "text": "What will archaeologists find under your sofa?"
+   },
+   {
+    "id": "remix.10",
+    "level": 0,
+    "text": "A folk remedy for Mondays"
+   },
+   {
+    "id": "remix.11",
+    "level": 1,
+    "text": "Why are you late again?"
+   },
+   {
+    "id": "remix.12",
+    "level": 1,
+    "text": "What’s your excuse for leaving a party at nine?"
+   },
+   {
+    "id": "remix.13",
+    "level": 1,
+    "text": "Your toast that leaves the whole wedding silent"
+   },
+   {
+    "id": "remix.14",
+    "level": 1,
+    "text": "The boss asks where the report is. Your answer"
+   },
+   {
+    "id": "remix.15",
+    "level": 1,
+    "text": "Your profile in a dating app, the honest version"
+   },
+   {
+    "id": "remix.16",
+    "level": 1,
+    "text": "A seven-minute voice message, in short"
+   },
+   {
+    "id": "remix.17",
+    "level": 1,
+    "text": "What do you text an ex at two in the morning?"
+   },
+   {
+    "id": "remix.18",
+    "level": 2,
+    "text": "The neighbours are banging on the wall. What do you shout back?"
+   },
+   {
+    "id": "remix.19",
+    "level": 2,
+    "text": "Rule number one in your bedroom"
+   },
+   {
+    "id": "remix.20",
+    "level": 2,
+    "text": "What do you say in the morning if you can’t remember the name?"
+   },
+   {
+    "id": "remix.21",
+    "level": 2,
+    "text": "A code phrase for “let’s go to my place”"
+   }
+  ],
+  "common": [
+   "and",
+   "or",
+   "but",
+   "not",
+   "no",
+   "a",
+   "the",
+   "in",
+   "on",
+   "at",
+   "with",
+   "without",
+   "for",
+   "from",
+   "to",
+   "of",
+   "is",
+   "if",
+   "because",
+   "so",
+   "I",
+   "you",
+   "my"
+  ],
+  "spare": [
+   "soup",
+   "sofa",
+   "grandma",
+   "fridge",
+   "socks",
+   "pasta",
+   "boss",
+   "internet",
+   "neighbour",
+   "salary",
+   "kettle",
+   "pigeon",
+   "balcony",
+   "loan",
+   "garden",
+   "barbecue",
+   "slippers",
+   "remote",
+   "pickles",
+   "lift",
+   "vacuum",
+   "passport",
+   "want",
+   "can",
+   "love",
+   "eat",
+   "sleep",
+   "dance",
+   "whisper",
+   "shout",
+   "run",
+   "hide",
+   "wait",
+   "need",
+   "forbidden",
+   "allowed",
+   "urgently",
+   "quietly",
+   "loudly",
+   "tonight",
+   "tomorrow",
+   "always",
+   "never",
+   "free",
+   "suddenly",
+   "nothing",
+   "again",
+   "huge",
+   "suspicious",
+   "cold",
+   "favourite",
+   "secret",
+   "last",
+   "two",
+   "hundred",
+   "many"
+  ]
+ },
+ "context": [
+  {
+   "id": "context.1",
+   "level": 1,
+   "text": "What do you think of cold soup?"
+  },
+  {
+   "id": "context.2",
+   "level": 1,
+   "text": "How do you feel about the neighbours’ dog?"
+  },
+  {
+   "id": "context.3",
+   "level": 1,
+   "text": "What can you say about sleeping on trains?"
+  },
+  {
+   "id": "context.4",
+   "level": 1,
+   "text": "How do you like jogging in the morning?"
+  },
+  {
+   "id": "context.5",
+   "level": 1,
+   "text": "What do you think of outdoor toilets?"
+  },
+  {
+   "id": "context.6",
+   "level": 1,
+   "text": "How do you feel about pineapple on pizza?"
+  },
+  {
+   "id": "context.7",
+   "level": 1,
+   "text": "Is it a good idea to take a cat on holiday?"
+  },
+  {
+   "id": "context.8",
+   "level": 1,
+   "text": "What can you say about office Christmas parties?"
+  },
+  {
+   "id": "context.9",
+   "level": 1,
+   "text": "How do you like fishing in winter?"
+  },
+  {
+   "id": "context.10",
+   "level": 1,
+   "text": "What do you think of foot massages?"
+  },
+  {
+   "id": "context.11",
+   "level": 1,
+   "text": "What is the right way to eat a kebab?"
+  },
+  {
+   "id": "context.12",
+   "level": 1,
+   "text": "Why do people go to the sauna?"
+  },
+  {
+   "id": "context.13",
+   "level": 1,
+   "text": "What can you say about night trains?"
+  },
+  {
+   "id": "context.14",
+   "level": 1,
+   "text": "How do you like furniture you have to put together yourself?"
+  },
+  {
+   "id": "context.15",
+   "level": 1,
+   "text": "What do you do with courgettes if you have twenty of them?"
+  },
+  {
+   "id": "context.16",
+   "level": 1,
+   "text": "Is it a good idea to cut your own hair?"
+  },
+  {
+   "id": "context.17",
+   "level": 1,
+   "text": "How do you feel about other people’s children on a plane?"
+  },
+  {
+   "id": "context.18",
+   "level": 1,
+   "text": "What do you think of karaoke?"
+  },
+  {
+   "id": "context.19",
+   "level": 2,
+   "text": "How do you like a night in a tent for two?"
+  },
+  {
+   "id": "context.20",
+   "level": 2,
+   "text": "What can you say about breakfast in bed?"
+  },
+  {
+   "id": "context.21",
+   "level": 2,
+   "text": "How do you feel about nudist beaches?"
+  },
+  {
+   "id": "context.22",
+   "level": 2,
+   "text": "What do you think of tequila?"
+  }
+ ],
+ "topics": {
+  "animals": "Animals",
+  "science": "Scientists have fun",
+  "things": "Things and inventions",
+  "places": "Places and laws",
+  "food": "Food",
+  "sport": "Strange sports"
+ },
+ "facts": [
+  {
+   "id": "fact.1",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "animals",
+   "format": "gap",
+   "text": "In 1932, Australian soldiers with machine guns lost a “war” against ___",
+   "hint": "against whom?",
+   "truth": "emus",
+   "accept": [
+    "the emus",
+    "an emu",
+    "emu birds"
+   ],
+   "decoys": [
+    "kangaroos",
+    "wild camels",
+    "cockatoos"
+   ],
+   "source": "https://www.nationalgeographic.com/history/article/australian-emu-war-history"
+  },
+  {
+   "id": "fact.2",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "things",
+   "format": "gap",
+   "text": "In 1957, bubble wrap was invented as ___",
+   "hint": "as what?",
+   "truth": "wallpaper",
+   "accept": [
+    "a wallpaper",
+    "textured wallpaper",
+    "3D wallpaper"
+   ],
+   "decoys": [
+    "an air mattress",
+    "a children’s toy",
+    "a yoga mat"
+   ],
+   "source": "https://www.smithsonianmag.com/innovation/accidental-invention-bubble-wrap-180971325/"
+  },
+  {
+   "id": "fact.3",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "places",
+   "format": "gap",
+   "text": "In Switzerland it is against the law to keep just one ___: it would get lonely",
+   "hint": "which animal?",
+   "truth": "guinea pig",
+   "accept": [
+    "a guinea pig",
+    "guinea pigs"
+   ],
+   "decoys": [
+    "snail",
+    "tortoise",
+    "lizard"
+   ],
+   "source": "https://www.swissinfo.ch/eng/loo-flushing--explosives---gold_fact-check--lonely-guinea-pigs-and-other-quirky-swiss-rumours/45067078"
+  },
+  {
+   "id": "fact.4",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "animals",
+   "format": "gap",
+   "text": "The wombat is the only known animal whose droppings are shaped like ___",
+   "hint": "like what?",
+   "truth": "cubes",
+   "accept": [
+    "a cube",
+    "little cubes",
+    "dice"
+   ],
+   "decoys": [
+    "rings",
+    "stars",
+    "pyramids"
+   ],
+   "source": "https://www.nationalgeographic.com/animals/mammals/facts/wombat"
+  },
+  {
+   "id": "fact.5",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "animals",
+   "format": "gap",
+   "text": "Scientists taught pigeons to tell paintings by Picasso from paintings by ___",
+   "hint": "by whom?",
+   "truth": "Monet",
+   "accept": [
+    "Claude Monet"
+   ],
+   "decoys": [
+    "Rembrandt",
+    "Van Gogh",
+    "Dalí"
+   ],
+   "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1334394/"
+  },
+  {
+   "id": "fact.6",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "things",
+   "format": "gap",
+   "text": "An inventor built a suit of armour that protects you from ___",
+   "hint": "from whom or what?",
+   "truth": "grizzly bears",
+   "accept": [
+    "grizzlies",
+    "a grizzly",
+    "a grizzly bear",
+    "bears",
+    "a bear"
+   ],
+   "decoys": [
+    "angry geese",
+    "ball lightning",
+    "falling coconuts"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Troy_Hurtubise"
+  },
+  {
+   "id": "fact.7",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "food",
+   "format": "gap",
+   "text": "A scientist bred a jalapeño pepper that has no ___",
+   "hint": "no what?",
+   "truth": "heat",
+   "accept": [
+    "spiciness",
+    "spice",
+    "hotness",
+    "hot taste"
+   ],
+   "decoys": [
+    "seeds",
+    "skin",
+    "smell"
+   ],
+   "source": "https://www.farmprogress.com/vegetables/nmsu-chile-expert-receives-lifetime-achievement-award-international-pepper-conference"
+  },
+  {
+   "id": "fact.8",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "science",
+   "format": "gap",
+   "text": "A physicist worked out the best way to ___",
+   "hint": "do what?",
+   "truth": "dunk a biscuit",
+   "accept": [
+    "dunk biscuits",
+    "dunk a cookie",
+    "dunk cookies",
+    "dip a biscuit",
+    "dunk a biscuit in tea"
+   ],
+   "decoys": [
+    "peel a tangerine",
+    "cut a cake",
+    "put on socks"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Len_Fisher"
+  },
+  {
+   "id": "fact.9",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "food",
+   "format": "gap",
+   "text": "The British Standards Institution published six pages of instructions on how to ___",
+   "hint": "do what?",
+   "truth": "make tea",
+   "accept": [
+    "make a cup of tea",
+    "brew tea",
+    "make a pot of tea",
+    "brew a cup of tea"
+   ],
+   "decoys": [
+    "stand in a queue",
+    "fold an umbrella",
+    "boil an egg"
+   ],
+   "source": "https://en.wikipedia.org/wiki/List_of_Ig_Nobel_Prize_winners"
+  },
+  {
+   "id": "fact.10",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "things",
+   "format": "gap",
+   "text": "There is a program that can tell when your keyboard has been walked on by ___",
+   "hint": "by whom?",
+   "truth": "a cat",
+   "accept": [
+    "cat",
+    "cats",
+    "a kitten",
+    "your cat",
+    "the cat"
+   ],
+   "decoys": [
+    "a hamster",
+    "a sleepwalker",
+    "a parrot"
+   ],
+   "source": "https://gizmodo.com/pawsense-kitty-keyboard-kover-prevents-that-feline-fro-260658"
+  },
+  {
+   "id": "fact.11",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "science",
+   "format": "gap",
+   "text": "Using magnets, physicists made ___ float in the air",
+   "hint": "what?",
+   "truth": "a frog",
+   "accept": [
+    "frog",
+    "a live frog",
+    "a living frog",
+    "a toad"
+   ],
+   "decoys": [
+    "a chicken",
+    "a tortoise",
+    "a dachshund"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Andre_Geim"
+  },
+  {
+   "id": "fact.12",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "things",
+   "format": "gap",
+   "text": "An inventor won a joke prize for a washing machine for ___",
+   "hint": "for whom or what?",
+   "truth": "cats and dogs",
+   "accept": [
+    "dogs and cats",
+    "dogs",
+    "cats",
+    "pets",
+    "animals"
+   ],
+   "decoys": [
+    "babies",
+    "money",
+    "wigs"
+   ],
+   "source": "https://news.harvard.edu/gazette/story/2002/10/ig-nobels-go-to-the-dogs-honoring-canine-translators-cat-washing-machines"
+  },
+  {
+   "id": "fact.13",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "places",
+   "format": "gap",
+   "text": "A Japanese city has a bronze statue that for some reason is avoided by ___",
+   "hint": "by whom?",
+   "truth": "pigeons",
+   "accept": [
+    "the pigeons",
+    "birds",
+    "doves"
+   ],
+   "decoys": [
+    "tourists",
+    "cats",
+    "schoolchildren"
+   ],
+   "source": "https://www.thestar.com.my/news/regional/2003/10/15/ig-nobel-winner-sees-no-humour-in-study"
+  },
+  {
+   "id": "fact.14",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "animals",
+   "format": "gap",
+   "text": "A study found that chickens prefer ___",
+   "hint": "whom?",
+   "truth": "beautiful people",
+   "accept": [
+    "attractive people",
+    "good-looking people",
+    "pretty people",
+    "beautiful humans"
+   ],
+   "decoys": [
+    "people in hats",
+    "bald people",
+    "quiet people"
+   ],
+   "source": "https://doi.org/10.1007/s12110-002-1021-6"
+  },
+  {
+   "id": "fact.15",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "science",
+   "format": "gap",
+   "text": "A meteorologist wrote a paper on measuring the force of a tornado by looking at ___",
+   "hint": "at what?",
+   "truth": "plucked chickens",
+   "accept": [
+    "chickens",
+    "a plucked chicken",
+    "featherless chickens",
+    "chicken feathers"
+   ],
+   "decoys": [
+    "flying hats",
+    "frightened cows",
+    "broken umbrellas"
+   ],
+   "source": "https://doi.org/10.1080/00431672.1975.9931768"
+  },
+  {
+   "id": "fact.16",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "animals",
+   "format": "gap",
+   "text": "To keep flies from biting cows, scientists painted them to look like ___",
+   "hint": "like what?",
+   "truth": "zebras",
+   "accept": [
+    "a zebra",
+    "zebra",
+    "zebra stripes"
+   ],
+   "decoys": [
+    "ladybirds",
+    "tigers",
+    "soldiers in camouflage"
+   ],
+   "source": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0223447"
+  },
+  {
+   "id": "fact.17",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "food",
+   "format": "gap",
+   "text": "Scientists seriously studied what kind of ___ lizards prefer",
+   "hint": "of what?",
+   "truth": "pizza",
+   "accept": [
+    "pizzas",
+    "pizza topping"
+   ],
+   "decoys": [
+    "music",
+    "noodles",
+    "toothpaste"
+   ],
+   "source": "https://doi.org/10.1111/aje.13100"
+  },
+  {
+   "id": "fact.18",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "science",
+   "format": "gap",
+   "text": "For 35 years one researcher measured the growth of his own ___",
+   "hint": "what?",
+   "truth": "fingernail",
+   "accept": [
+    "nail",
+    "nails",
+    "fingernails",
+    "thumbnail"
+   ],
+   "decoys": [
+    "beard",
+    "cactus",
+    "nose"
+   ],
+   "source": "https://doi.org/10.1001/archinte.140.1.73"
+  },
+  {
+   "id": "fact.19",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "things",
+   "format": "gap",
+   "text": "For very fine 3D printing, engineers replaced the nozzle with the proboscis of ___",
+   "hint": "of what?",
+   "truth": "a mosquito",
+   "accept": [
+    "mosquito",
+    "mosquitoes",
+    "mosquitos"
+   ],
+   "decoys": [
+    "a butterfly",
+    "a bee",
+    "a baby elephant"
+   ],
+   "source": "https://doi.org/10.1126/sciadv.adw9953"
+  },
+  {
+   "id": "fact.20",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "science",
+   "format": "gap",
+   "text": "Scientists gave volunteers identical pairs of ___ to bury and dig up two months later",
+   "hint": "of what?",
+   "truth": "underpants",
+   "accept": [
+    "pants",
+    "underwear",
+    "knickers",
+    "boxers",
+    "briefs"
+   ],
+   "decoys": [
+    "socks",
+    "gloves",
+    "trainers"
+   ],
+   "source": "https://www.dutchnews.nl/2026/09/dutch-soil-scientist-wins-ig-nobel-for-burying-1000-underpants/"
+  },
+  {
+   "id": "fact.21",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "science",
+   "format": "gap",
+   "text": "Scientists measured how slippery ___ is",
+   "hint": "what?",
+   "truth": "a banana skin",
+   "accept": [
+    "banana skin",
+    "a banana peel",
+    "banana peel",
+    "a banana"
+   ],
+   "decoys": [
+    "a jellyfish",
+    "a boiled noodle",
+    "a wet dog"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Banana_peel"
+  },
+  {
+   "id": "fact.22",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "animals",
+   "format": "gap",
+   "text": "At night dung beetles find their way by ___",
+   "hint": "by what?",
+   "truth": "the Milky Way",
+   "accept": [
+    "Milky Way",
+    "the stars",
+    "stars",
+    "starlight"
+   ],
+   "decoys": [
+    "the smell of dew",
+    "the sound of a stream",
+    "street lights"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Dung_beetle"
+  },
+  {
+   "id": "fact.23",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "animals",
+   "format": "gap",
+   "text": "Chickens were given an artificial tail to find out how ___ walked",
+   "hint": "who?",
+   "truth": "dinosaurs",
+   "accept": [
+    "the dinosaurs",
+    "a dinosaur",
+    "tyrannosaurs",
+    "T. rex"
+   ],
+   "decoys": [
+    "mammoths",
+    "sabre-toothed tigers",
+    "medieval knights"
+   ],
+   "source": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0088458"
+  },
+  {
+   "id": "fact.24",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "things",
+   "format": "gap",
+   "text": "In Sweden they made a crash-test dummy in the shape of ___",
+   "hint": "of what?",
+   "truth": "a moose",
+   "accept": [
+    "moose",
+    "an elk",
+    "elk"
+   ],
+   "decoys": [
+    "a troll",
+    "a bear",
+    "a snowman"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Magnus_Gens"
+  },
+  {
+   "id": "fact.25",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "science",
+   "format": "gap",
+   "text": "The Eiffel Tower seems smaller if you ___",
+   "hint": "do what?",
+   "truth": "lean to the left",
+   "accept": [
+    "lean left",
+    "lean",
+    "tilt left",
+    "tilt to the left"
+   ],
+   "decoys": [
+    "stand on tiptoe",
+    "close one eye",
+    "eat a croissant"
+   ],
+   "source": "https://doi.org/10.31234/osf.io/8pjp9"
+  },
+  {
+   "id": "fact.26",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "science",
+   "format": "gap",
+   "text": "Physicists published a study of why you spill ___ when you walk",
+   "hint": "what?",
+   "truth": "coffee",
+   "accept": [
+    "a coffee",
+    "your coffee",
+    "a cup of coffee"
+   ],
+   "decoys": [
+    "soup",
+    "lemonade",
+    "milk"
+   ],
+   "source": "https://doi.org/10.1103/physreve.85.046117"
+  },
+  {
+   "id": "fact.27",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "animals",
+   "format": "gap",
+   "text": "Scientists let ___ breathe helium so that they could listen to its voice",
+   "hint": "whom?",
+   "truth": "an alligator",
+   "accept": [
+    "alligator",
+    "a crocodile",
+    "crocodile",
+    "a Chinese alligator"
+   ],
+   "decoys": [
+    "a camel",
+    "a rooster",
+    "a seal"
+   ],
+   "source": "https://doi.org/10.1242/jeb.119552"
+  },
+  {
+   "id": "fact.28",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "things",
+   "format": "gap",
+   "text": "A chemist won a joke prize for a periodic table in the form of ___",
+   "hint": "of what?",
+   "truth": "an actual table",
+   "accept": [
+    "a table",
+    "a real table",
+    "table",
+    "a wooden table"
+   ],
+   "decoys": [
+    "a cake",
+    "a carpet",
+    "pyjamas"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Theodore_Gray"
+  },
+  {
+   "id": "fact.29",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "science",
+   "format": "gap",
+   "text": "Scientists say babies smell wonderful to their parents, while ___ don’t",
+   "hint": "who?",
+   "truth": "teenagers",
+   "accept": [
+    "teens",
+    "a teenager",
+    "adolescents"
+   ],
+   "decoys": [
+    "grandmothers",
+    "neighbours",
+    "students"
+   ],
+   "source": "https://doi.org/10.1038/s42004-024-01131-4"
+  },
+  {
+   "id": "fact.30",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "places",
+   "format": "gap",
+   "text": "According to the 2010 census, the population of Monowi, Nebraska, is ___",
+   "hint": "how many?",
+   "truth": "one person",
+   "accept": [
+    "1 person",
+    "one",
+    "1",
+    "one resident",
+    "one woman"
+   ],
+   "decoys": [
+    "two brothers",
+    "thirteen cats",
+    "just the postman"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Monowi,_Nebraska"
+  },
+  {
+   "id": "fact.31",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "places",
+   "format": "gap",
+   "text": "The shortest passenger flight in the world can take just ___",
+   "hint": "how long?",
+   "truth": "53 seconds",
+   "accept": [
+    "fifty-three seconds",
+    "less than a minute",
+    "a minute",
+    "one minute",
+    "under a minute"
+   ],
+   "decoys": [
+    "four minutes",
+    "seven minutes",
+    "twelve minutes"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Westray_to_Papa_Westray_flight"
+  },
+  {
+   "id": "fact.32",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "places",
+   "format": "gap",
+   "text": "In New Zealand, the law recognises ___ as a person",
+   "hint": "whom or what?",
+   "truth": "a river",
+   "accept": [
+    "river",
+    "the river",
+    "the Whanganui River"
+   ],
+   "decoys": [
+    "a lighthouse",
+    "a sheep",
+    "a beach"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Whanganui_River"
+  },
+  {
+   "id": "fact.33",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "things",
+   "format": "gap",
+   "text": "The Clocky alarm clock is famous because in the morning it ___",
+   "hint": "does what?",
+   "truth": "runs away and hides",
+   "accept": [
+    "runs away",
+    "hides",
+    "hides from you",
+    "rolls away"
+   ],
+   "decoys": [
+    "fries eggs",
+    "calls your boss",
+    "barks"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Clocky"
+  },
+  {
+   "id": "fact.34",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "sport",
+   "format": "gap",
+   "text": "In Australia there is a boat race that is cancelled if the river has ___ in it",
+   "hint": "what?",
+   "truth": "water",
+   "accept": [
+    "any water",
+    "some water"
+   ],
+   "decoys": [
+    "crocodiles",
+    "swimmers",
+    "ice"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Henley-on-Todd_Regatta"
+  },
+  {
+   "id": "fact.35",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "places",
+   "format": "gap",
+   "text": "The capital of Austria is home to the “First Vienna ___ Orchestra”",
+   "hint": "what kind?",
+   "truth": "Vegetable",
+   "accept": [
+    "vegetables",
+    "veggie",
+    "veg"
+   ],
+   "decoys": [
+    "Cat",
+    "Sleepy",
+    "Coffee"
+   ],
+   "source": "https://en.wikipedia.org/wiki/The_Vegetable_Orchestra"
+  },
+  {
+   "id": "fact.36",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "animals",
+   "format": "gap",
+   "text": "In Thailand there is an orchestra whose musicians are ___",
+   "hint": "who?",
+   "truth": "elephants",
+   "accept": [
+    "elephant",
+    "the elephants"
+   ],
+   "decoys": [
+    "monkeys",
+    "cooks",
+    "parrots"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Thai_Elephant_Orchestra"
+  },
+  {
+   "id": "fact.37",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "sport",
+   "format": "gap",
+   "text": "There is a sport where rounds of chess alternate with ___",
+   "hint": "with what?",
+   "truth": "boxing",
+   "accept": [
+    "rounds of boxing",
+    "boxing rounds",
+    "box"
+   ],
+   "decoys": [
+    "karaoke",
+    "a sack race",
+    "arm wrestling"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Chess_boxing"
+  },
+  {
+   "id": "fact.38",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "sport",
+   "format": "gap",
+   "text": "In one extreme sport people go to the middle of nowhere and ___",
+   "hint": "do what?",
+   "truth": "iron clothes",
+   "accept": [
+    "iron",
+    "do the ironing",
+    "iron their clothes",
+    "iron shirts"
+   ],
+   "decoys": [
+    "knit scarves",
+    "wash the dishes",
+    "drink tea"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Extreme_ironing"
+  },
+  {
+   "id": "fact.39",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "sport",
+   "format": "gap",
+   "text": "In camel races the jockeys are sometimes ___",
+   "hint": "who?",
+   "truth": "robots",
+   "accept": [
+    "robot",
+    "a robot"
+   ],
+   "decoys": [
+    "monkeys",
+    "cooks",
+    "dolls"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Robot_jockey"
+  },
+  {
+   "id": "fact.40",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "things",
+   "format": "gap",
+   "text": "For a 1960 film they invented a system that filled the cinema with ___",
+   "hint": "with what?",
+   "truth": "smells",
+   "accept": [
+    "smell",
+    "scents",
+    "a smell",
+    "aromas"
+   ],
+   "decoys": [
+    "fog",
+    "confetti",
+    "hot wind"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Smell-O-Vision"
+  },
+  {
+   "id": "fact.41",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "food",
+   "format": "gap",
+   "text": "The US Supreme Court decided that a tomato is ___",
+   "hint": "what?",
+   "truth": "a vegetable",
+   "accept": [
+    "vegetable",
+    "vegetables"
+   ],
+   "decoys": [
+    "a berry",
+    "a fruit",
+    "a flower"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Nix_v._Hedden"
+  },
+  {
+   "id": "fact.42",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "places",
+   "format": "gap",
+   "text": "An American court had to decide whether a business licence was needed by a talking ___",
+   "hint": "what?",
+   "truth": "cat",
+   "accept": [
+    "a cat",
+    "kitten",
+    "kitty"
+   ],
+   "decoys": [
+    "parrot",
+    "tree",
+    "mannequin"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Miles_v._City_Council_of_Augusta,_Georgia"
+  },
+  {
+   "id": "fact.43",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "animals",
+   "format": "gap",
+   "text": "A penguin at Edinburgh Zoo is ___ of the Norwegian King’s Guard",
+   "hint": "who?",
+   "truth": "a major general",
+   "accept": [
+    "major general",
+    "a general",
+    "general",
+    "a major"
+   ],
+   "decoys": [
+    "the head chef",
+    "a drummer",
+    "an honorary pensioner"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Nils_Olav"
+  },
+  {
+   "id": "fact.44",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "places",
+   "format": "gap",
+   "text": "Every year on 19 September people all over the world talk like ___",
+   "hint": "like whom?",
+   "truth": "pirates",
+   "accept": [
+    "a pirate",
+    "pirate"
+   ],
+   "decoys": [
+    "robots",
+    "grandmothers",
+    "cats"
+   ],
+   "source": "https://en.wikipedia.org/wiki/International_Talk_Like_a_Pirate_Day"
+  },
+  {
+   "id": "fact.45",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "sport",
+   "format": "gap",
+   "text": "The starting call at a snail race: “Ready, steady, ___!”",
+   "hint": "finish the phrase",
+   "truth": "slow",
+   "accept": [
+    "slowly",
+    "go slow"
+   ],
+   "decoys": [
+    "lunch",
+    "sleep",
+    "crawl"
+   ],
+   "source": "https://countrylife.co.uk/nature/ready-steady-slow-wonderfully-eccentric-british-world-competitive-snail-racing-182625"
+  },
+  {
+   "id": "fact.46",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "sport",
+   "format": "gap",
+   "text": "American ice hockey has a Christmas tradition: throwing ___ onto the ice",
+   "hint": "what or whom?",
+   "truth": "teddy bears",
+   "accept": [
+    "teddies",
+    "teddy bear",
+    "a teddy bear",
+    "stuffed toys",
+    "soft toys",
+    "stuffed animals",
+    "cuddly toys"
+   ],
+   "decoys": [
+    "tangerines",
+    "mittens",
+    "Christmas baubles"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Teddy_bear_toss"
+  },
+  {
+   "id": "fact.47",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "sport",
+   "format": "gap",
+   "text": "In Britain there are competitions in throwing ___ as far as you can",
+   "hint": "what?",
+   "truth": "a wellington boot",
+   "accept": [
+    "a wellie",
+    "wellies",
+    "a boot",
+    "wellington boots",
+    "a welly",
+    "a rubber boot",
+    "boots"
+   ],
+   "decoys": [
+    "a teapot",
+    "a pumpkin",
+    "a pillow"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Welly_wanging"
+  },
+  {
+   "id": "fact.48",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "sport",
+   "format": "gap",
+   "text": "In all its history the football team of the island of Sark has never ___",
+   "hint": "done what?",
+   "truth": "scored a goal",
+   "accept": [
+    "scored",
+    "scored goals",
+    "scored any goals"
+   ],
+   "decoys": [
+    "been late",
+    "won at poker",
+    "changed its kit"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Sark_national_football_team"
+  },
+  {
+   "id": "fact.49",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "sport",
+   "format": "gap",
+   "text": "There are competitions in swimming with a mask and a snorkel in ___",
+   "hint": "in what?",
+   "truth": "a bog",
+   "accept": [
+    "bog",
+    "a peat bog",
+    "a swamp",
+    "a marsh",
+    "mud"
+   ],
+   "decoys": [
+    "a fountain",
+    "milk",
+    "jelly"
+   ],
+   "source": "https://en.wikipedia.org/wiki/Bog_snorkelling"
+  },
+  {
+   "id": "fact.50",
+   "type": "truthWorld",
+   "level": 0,
+   "topic": "sport",
+   "format": "gap",
+   "text": "In the American city of Ithaca they play curling with ___",
+   "hint": "with what?",
+   "truth": "rutabagas",
+   "accept": [
+    "a rutabaga",
+    "swedes",
+    "turnips",
+    "vegetables"
+   ],
+   "decoys": [
+    "frying pans",
+    "watermelons",
+    "slippers"
+   ],
+   "source": "https://en.wikipedia.org/wiki/International_Rutabaga_Curling_Championship"
+  }
+ ],
+ "silentOn": {
+  "jokes": [
+   "The final. Everybody is about to lie, and nobody will be ashamed.",
+   "The trip is over. Please leave your grudges at the exit."
+  ],
+  "lies": [
+   "The trip is over. Please leave your grudges at the exit."
+  ],
+  "aboutUs": [
+   "The trip is over. Please leave your grudges at the exit."
+  ],
+  "sync": [
+   "Silence is an answer too. But it’s zero points."
+  ]
+ },
+ "lines": {
+  "lobby": [
+   "We’re gathering. Somebody is on their way, meaning still in the shower.",
+   "More people needed. Call the one who is always late, and call now.",
+   "Testing the connection. The connection is fine. Now for the friendship."
+  ],
+  "waiting": [
+   "We’re waiting for one person. They know who they are.",
+   "Everybody has answered. Well, almost. We won’t point fingers.",
+   "Somebody is thinking as if this were an exam."
+  ],
+  "timeout": [
+   "Time’s up. So is our patience.",
+   "Silence is an answer too. But it’s zero points."
+  ],
+  "vote_unanimous": [
+   "Unanimous. No appeals.",
+   "{name}, there’s nothing to argue about here.",
+   "A rare case: you all agree. A pity it’s about this."
+  ],
+  "vote_split": [
+   "Opinions are divided. The friendship is holding for now.",
+   "As many versions as people. I suggest discussing it loudly.",
+   "Nobody agrees with anybody. A normal family evening."
+  ],
+  "vote_self": [
+   "{name} votes for themselves. We respect honesty.",
+   "A vote for oneself has been counted. {name} knows the truth."
+  ],
+  "hero_all_right": [
+   "Everybody got it. {name} is an open book. With pictures.",
+   "Zero mystery. It’s nice to be known."
+  ],
+  "hero_none_right": [
+   "Nobody got it. Have you people met?",
+   "{name} leads a double life. It’s official now.",
+   "So many years of friendship, and this is the result."
+  ],
+  "joker_win": [
+   "The joker worked. You can act as if that was the plan.",
+   "{name} doubles it. Cheek has paid off."
+  ],
+  "joker_lost": [
+   "The joker is gone. A minute of silence.",
+   "Double zero is still zero. Maths is cruel."
+  ],
+  "lie_success": [
+   "Almost everybody believed it. {name}, that’s a talent. A slightly scary one.",
+   "Top-quality lying. We’ll remember that."
+  ],
+  "lie_failed": [
+   "Nobody believed it. It seems the author had doubts too."
+  ],
+  "truth_nobody": [
+   "Nobody chose the truth. It’s offended.",
+   "The truth was too strange. It happens."
+  ],
+  "whose_wrong": [
+   "Somebody else entirely wrote that. Take a closer look at each other.",
+   "The author kept a straight face all this time. Bravo."
+  ],
+  "quip_knockout": [
+   "A knockout. The rival was carried out together with the chair.",
+   "No chance. Somebody is on fire tonight."
+  ],
+  "quip_tie": [
+   "A draw. The judges have gone to argue in the corridor.",
+   "Even. You’ll have to stay friends."
+  ],
+  "new_leader": [
+   "A change of power. The former leader pretends that everything is fine.",
+   "{name} takes the lead. The rest suddenly remember that it’s only a game."
+  ],
+  "last_place": [
+   "Last place is the place with the best view of everybody else.",
+   "{name} is saving their strength. Saving it very carefully."
+  ],
+  "final_start": [
+   "The final. Everybody is about to lie, and nobody will be ashamed.",
+   "The last push. You can still ruin everything."
+  ],
+  "game_end": [
+   "Friendship has won. But there’s only one first place: {name}.",
+   "The trip is over. Please leave your grudges at the exit.",
+   "Well done, everybody. Some a little more than others, but let’s not."
+  ],
+  "sync_match": [
+   "One thought for two. One of you can take a rest.",
+   "A match. You had no time to agree on it beforehand."
+  ],
+  "sync_miss": [
+   "Missed. But at least you each have thoughts of your own.",
+   "Connection lost. Try thinking louder."
+  ],
+  "sync_end": [
+   "You’re out of sync mode. From here on, understand each other without hints."
+  ]
+ }
+}
