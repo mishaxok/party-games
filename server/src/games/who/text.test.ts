@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { content } from './table.fixture.js';
+import { contents } from './table.fixture.js';
 import { cleanText, isSameAnswer, isSameText, normalizeForDisplay } from './text.js';
 
 describe('cleaning what a player has written', () => {
@@ -48,12 +48,15 @@ describe('one look for the truth and the lies', () => {
     ['«»', '«»'],
     ['.', '.'],
     ['🍕', '🍕'],
+    ["п'ять", 'п’ять'],
+    ['пʼять', 'п’ять'],
+    ["don't", 'don’t'],
   ])('%s → %s', (written, shown) => {
     expect(normalizeForDisplay(written)).toBe(shown);
   });
 
   it('changes nothing the second time', () => {
-    for (const { truth, decoys } of content.facts) {
+    for (const { truth, decoys } of Object.values(contents).flatMap(({ facts }) => facts)) {
       for (const text of [truth, ...decoys]) {
         const once = normalizeForDisplay(text);
         expect(once).not.toBe('');
@@ -99,7 +102,7 @@ describe('equal answers', () => {
   });
 
   it('no ready-made lie would be taken for the truth or for another lie', () => {
-    for (const { id, truth, accept, decoys } of content.facts) {
+    for (const { id, truth, accept, decoys } of Object.values(contents).flatMap(({ facts }) => facts)) {
       for (const [i, lie] of decoys.entries()) {
         for (const other of [truth, ...accept, ...decoys.slice(0, i)]) expect(isSameAnswer(lie, other), `${id}: ${lie} = ${other}`).toBe(false);
       }

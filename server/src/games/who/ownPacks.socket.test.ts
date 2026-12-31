@@ -8,7 +8,7 @@ import { createCompanyStore } from '../../companies/store.js';
 import { openDatabase, type Database } from '../../db/database.js';
 import { createLogger } from '../../logger.js';
 import { testCatalog } from '../spy/catalog.fixture.js';
-import { content } from './table.fixture.js';
+import { contents } from './table.fixture.js';
 
 let app: ReturnType<typeof createApp>;
 let url: string;
@@ -20,7 +20,7 @@ beforeEach(async () => {
   [logs, phones] = ['', []];
   const log = createLogger({ level: 'debug', destination: { write: (line: string) => void (logs += line) } });
   const database = (db = openDatabase(':memory:'));
-  app = createApp({ db: database, companies: createCompanyStore(database), spyCatalog: testCatalog, whoContent: content, log });
+  app = createApp({ db: database, companies: createCompanyStore(database), spyCatalog: testCatalog, whoContents: contents, log });
   await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
   url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}`;
 });

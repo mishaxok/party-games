@@ -9,8 +9,6 @@ export const ru = {
   startNew: 'Новая поездка',
   ready: 'Все в сборе? Можно ехать',
   waitHost: 'Ждём, пока хост начнёт поездку',
-  /** The questions are only in Russian: shown to those who read the site in another language. */
-  questionsLanguage: 'Вопросы пока только на русском',
 
   settings: {
     program: 'Программа',
@@ -50,6 +48,8 @@ export const ru = {
     pace: 'Темп',
     paces: { calm: 'Спокойно', normal: 'Обычно', fast: 'Быстро' } satisfies Record<WhoPace, string>,
     paceHint: 'Сколько времени даётся на ответ.',
+    questionsLanguage: 'Язык вопросов',
+    questionsLanguageHint: 'Один на всю комнату. Кнопки у каждого на своём языке.',
     votes: 'Голоса',
     votesNames: { open: 'Открытые', anonymous: 'Анонимные' },
     votesHint: { open: 'При раскрытии видно, кто за кого голосовал.', anonymous: 'Видно только, сколько голосов у каждого.' },

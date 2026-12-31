@@ -1,5 +1,6 @@
 // "Кто из нас?": constants, the settings and what a phone is sent. The rules are in docs/SPEC-who.md.
 import type { WHO } from './games.js';
+import type { PackLang } from './packLimits.js';
 import type {
   EnterResult,
   RoomActionErrorCode,
@@ -32,6 +33,10 @@ export type WhoTheme = (typeof WHO_THEMES)[number];
 export const WHO_PACE = { calm: 1.5, normal: 1, fast: 0.7 } as const;
 export const WHO_PACES = ['calm', 'normal', 'fast'] as const satisfies readonly (keyof typeof WHO_PACE)[];
 export type WhoPace = (typeof WHO_PACES)[number];
+
+/** The languages the questions are in. */
+export const WHO_LANGS = ['ru', 'uk'] as const satisfies readonly PackLang[];
+export type WhoLang = (typeof WHO_LANGS)[number];
 
 /** Cards of one stop about one player, the hero. */
 export const HEROES_PER_STOP = 2;
@@ -117,6 +122,11 @@ export interface WhoSettings {
   /** In the order of WHO_THEMES. May be too few to start (`stopsAvailable`). */
   themes: WhoTheme[];
   pace: WhoPace;
+  /**
+   * The questions, the same for the whole room: players write lies to stand beside the truth, and a
+   * truth in another language would give itself away. Everything else is in each player's own language.
+   */
+  lang: WhoLang;
   /** Votes are shown without names. Works from MIN_ANONYMOUS_PLAYERS on. */
   anonymous: boolean;
 }
@@ -507,7 +517,7 @@ export interface WhoGameView {
   ownPacks: WhoPackInfo[];
   /** Player id -> their animal (an index in WHO_AVATARS); whoever has left the trip too. */
   avatars: Record<string, number>;
-  /** What the narrator says now, in Russian like the questions; null: nothing. */
+  /** What the narrator says now, in the language of the questions; null: nothing. */
   line: string | null;
   /** Only on the 18+ level. */
   adults: AdultCheck | null;

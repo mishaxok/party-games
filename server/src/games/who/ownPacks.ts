@@ -1,10 +1,10 @@
 // The hosts' own packs of questions: copies of them live in the room, and the chosen ones are played
 // before the game's own questions. Pure; that a pack is really the host's is the socket's to check.
 import { createHash } from 'node:crypto';
-import { MAX_WHO_PACKS, questionKind, textKey, type Pack, type QuestionItem, type SettingsErrorCode, type WhoSettings } from '@party/shared';
+import { MAX_WHO_PACKS, questionKind, textKey, type Pack, type PackLang, type QuestionItem, type SettingsErrorCode, type WhoSettings } from '@party/shared';
 import type { SlotResult } from '../../core/game.js';
 import type { PlannedCard, Questions } from './plan.js';
-import { restoreSettings } from './settings.js';
+import { questionsIn, restoreSettings } from './settings.js';
 import { newWhoSlot, type WhoMemory, type WhoSlot } from './state.js';
 
 export interface OwnPack {
@@ -49,8 +49,8 @@ export function addOwnPack(slot: WhoSlot, pack: Pack): SlotResult<WhoSlot, Setti
 }
 
 /** A company's room opening again: of the chosen packs only the owner's come back, as they are now. */
-export function restoreSlot(saved: unknown, ownerPacks: readonly Pack[], kept: unknown = null): WhoSlot {
-  const settings: WhoSettings = restoreSettings(saved);
+export function restoreSlot(saved: unknown, ownerPacks: readonly Pack[], kept: unknown = null, lang: PackLang = 'ru'): WhoSlot {
+  const settings: WhoSettings = restoreSettings(saved, questionsIn(lang));
   const byId = new Map(ownerPacks.map((pack) => [pack.id, pack]));
   const packs = settings.packIds.flatMap((id) => {
     const pack = byId.get(id);

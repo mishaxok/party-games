@@ -10,7 +10,7 @@ const NOW = 1_800_000_000_000;
 const spy = spyGame(testCatalog);
 
 function lobby(count: number): SpyRoom {
-  let room = createRoom('ABCD', player('p0', 'P0'), spy.newSlot());
+  let room = createRoom('ABCD', player('p0', 'P0'), spy.newSlot('ru'));
   for (let i = 1; i < count; i++) {
     const joined = join(room, player(`p${i}`, `P${i}`));
     if (!joined.ok) throw new Error(joined.error);

@@ -1,8 +1,8 @@
-// The texts of the game: content/who/content.ru.json, read only here. The site never gets the file,
+// The texts of the game: content/who/content.<lang>.json, read only here. The site never gets the files,
 // a player sees a card when it is played. The rules of the texts are in docs/SPEC-who.md, section 10.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MIN_CONTEXT_LEVEL, textKey, WHO_LEVELS, WHO_THEMES } from '@party/shared';
+import { MIN_CONTEXT_LEVEL, textKey, WHO_LANGS, WHO_LEVELS, WHO_THEMES, type WhoLang } from '@party/shared';
 import { z } from 'zod';
 
 export const MAX_QUESTION_LENGTH = 120;
@@ -133,7 +133,7 @@ const words = z.array(text(20)).refine(different, 'two of them are the same');
 const contentSchema = z
   .strictObject({
     version: z.literal(1),
-    lang: z.literal('ru'),
+    lang: z.enum(WHO_LANGS),
     levels: z.strictObject({ 0: text(MAX_OPTION_LENGTH), 1: text(MAX_OPTION_LENGTH), 2: text(MAX_OPTION_LENGTH) }),
     stops: z.array(stopSchema).min(1),
     /** Three answers at once: the final of the evening of jokes. */
@@ -226,11 +226,57 @@ export function checkWhoContent(data: unknown): ContentCheck {
   return { ok: false, problems: result.error.issues.map((issue) => `${placeOf(data, issue.path)}: ${issue.message}`) };
 }
 
-export const whoContentFile = (contentDir: string) => join(contentDir, 'who', 'content.ru.json');
+/** The same cards in every language. */
+export type WhoContents = Readonly<Record<WhoLang, WhoContent>>;
 
-/** Throws with the file name and the problems: a mistake stops the server at startup, not a game later. */
-export function loadWhoContent(contentDir: string): WhoContent {
-  const file = whoContentFile(contentDir);
+/** Letters that a text of this language can't have: it was left untranslated. */
+const FOREIGN: Record<WhoLang, RegExp> = { ru: /[іїєґ]/iu, uk: /[ыэъё]/iu };
+
+/** Everything but the texts, by the id it belongs to: this must be the same in every language. */
+function skeletonOf({ levels, stops, triples, sync, remix, context, topics, facts, silentOn, lines }: WhoContent): Map<string, string> {
+  const bones = new Map<string, unknown>([
+    ['levels', Object.keys(levels)],
+    ['stops', stops.map(({ id }) => id)],
+    ['topics', Object.keys(topics)],
+    ['facts', facts.map(({ id }) => id)],
+  ]);
+  for (const { id, theme, level: stopLevel, intros, cards } of stops) {
+    bones.set(id, [theme, stopLevel, intros.map((intro) => 'needs' in intro), cards.map((c) => c.id)]);
+    for (const c of cards) {
+      const pictures = c.type === 'hero' && c.optionsKind ? c.options : null;
+      bones.set(c.id, [c.level, pictures, c.type === 'truthHero' && c.decoys.length, c.text.includes('{hero}')]);
+    }
+  }
+  for (const { id, level: factLevel, topic, source, decoys: lies } of facts) bones.set(id, [factLevel, topic, source, lies.length]);
+  for (const [name, prompts] of Object.entries({ triples, sync, context, warmups: remix.warmups, questions: remix.questions })) {
+    bones.set(name, prompts.map((prompt) => [prompt.id, prompt.level]));
+  }
+  // By number: `lobby` chooses by it, and a silent line must be the same line.
+  for (const event of LINE_EVENTS) bones.set(`lines.${event}`, lines[event].map((line) => line.includes('{name}')));
+  const said = LINE_EVENTS.flatMap((event) => lines[event]);
+  for (const [evening, silent] of Object.entries(silentOn)) bones.set(`silentOn.${evening}`, silent.map((line) => said.indexOf(line)));
+  return new Map([...bones].map(([id, bone]) => [id, JSON.stringify(bone)]));
+}
+
+/** What differs from the Russian content, except for the texts. */
+export function checkTranslation(original: WhoContent, translated: WhoContent): string[] {
+  const [one, other] = [skeletonOf(original), skeletonOf(translated)];
+  const ids = new Set([...one.keys(), ...other.keys()]);
+  return [...ids].filter((id) => one.get(id) !== other.get(id)).map((id) => `${id}: not as in the Russian file`);
+}
+
+/** Texts with letters of another language. */
+export function checkLetters(content: WhoContent): string[] {
+  const foreign = FOREIGN[content.lang];
+  const textsIn = (value: unknown): string[] =>
+    typeof value === 'string' ? [value] : typeof value === 'object' && value !== null ? Object.values(value).flatMap(textsIn) : [];
+  return textsIn(content).filter((value) => foreign.test(value)).map((value) => `"${value}": letters of another language`);
+}
+
+export const whoContentFile = (contentDir: string, lang: WhoLang) => join(contentDir, 'who', `content.${lang}.json`);
+
+function loadFile(contentDir: string, lang: WhoLang, original?: WhoContent): WhoContent {
+  const file = whoContentFile(contentDir, lang);
   let data: unknown;
   try {
     data = JSON.parse(readFileSync(file, 'utf8'));
@@ -238,6 +284,19 @@ export function loadWhoContent(contentDir: string): WhoContent {
     throw new Error(`${file}: ${(error as Error).message}`);
   }
   const result = checkWhoContent(data);
-  if (!result.ok) throw new Error(`${file}:\n${result.problems.map((problem) => `  ${problem}`).join('\n')}`);
+  const problems = !result.ok
+    ? result.problems
+    : [
+        ...(result.content.lang === lang ? [] : [`lang: must be "${lang}"`]),
+        ...checkLetters(result.content),
+        ...(original ? checkTranslation(original, result.content) : []),
+      ];
+  if (!result.ok || problems.length > 0) throw new Error(`${file}:\n${problems.map((problem) => `  ${problem}`).join('\n')}`);
   return result.content;
+}
+
+/** Throws with the file name and the problems: a mistake stops the server at startup, not a game later. */
+export function loadWhoContents(contentDir: string): WhoContents {
+  const ru = loadFile(contentDir, 'ru');
+  return { ru, uk: loadFile(contentDir, 'uk', ru) };
 }

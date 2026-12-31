@@ -7,6 +7,14 @@ describe('the saved settings of a company', () => {
     expect(restoreSettings(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
   });
 
+  it('without a language are of the time when the questions were only in Russian; a new company takes its host’s', () => {
+    const { lang: _, ...old } = defaultSettings();
+    expect(restoreSettings(old, 'uk').lang).toBe('ru');
+    expect(restoreSettings({ ...old, lang: 'uk' }).lang).toBe('uk');
+    expect(restoreSettings(null, 'uk').lang).toBe('uk');
+    expect(restoreSettings({ ...old, lang: 'de' }).lang).toBe('ru');
+  });
+
   it('are not trusted: a wrong field is the default one, the others stay', () => {
     const saved = JSON.parse('{"pace":"fast","level":7,"themes":["travel","moon"],"jokes":"yes","old":1,"__proto__":{"length":"long"}}');
     expect(restoreSettings(saved)).toEqual({ ...defaultSettings(), pace: 'fast' });

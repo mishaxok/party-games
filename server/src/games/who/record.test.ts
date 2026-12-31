@@ -8,7 +8,7 @@ import { whoGame } from './definition.js';
 import type { Knowing } from './knowing.js';
 import { tripRecord } from './record.js';
 import { tripOf, type WhoSlot } from './state.js';
-import { content, PLAIN, Table } from './table.fixture.js';
+import { contents, PLAIN, Table } from './table.fixture.js';
 
 const asCompany = (room: Room<WhoSlot>) => momentOf({ ...room, company: { name: 'Friends', ownerTokenHash: '' } });
 const sorted = (knowing: readonly Knowing[]) => knowing.toSorted((a, b) => a.guesserId.localeCompare(b.guesserId));
@@ -173,7 +173,7 @@ describe('the record of a trip', () => {
     const saveTrip = () => {
       throw new Error('disk full');
     };
-    const game = whoGame(content, { metrics, trips: { saveTrip } });
+    const game = whoGame(contents, { metrics, trips: { saveTrip } });
     game.onChange!(asCompany(before), asCompany(table.room), { log: silentLogger, now: 0 });
     expect(metrics.render({ rooms: 0, playersOnline: 0, roundsInProgress: 0 })).toContain('party_errors_total{kind="trip_not_saved"} 1\n');
   });

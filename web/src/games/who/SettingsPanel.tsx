@@ -6,6 +6,7 @@ import {
   MIN_ANONYMOUS_PLAYERS,
   specialCards,
   stopsNeeded,
+  WHO_LANGS,
   WHO_LENGTHS,
   WHO_LEVELS,
   WHO_PACES,
@@ -16,6 +17,7 @@ import {
   type WhoTheme,
 } from '@party/shared';
 import { useLang, useT } from '../../i18n';
+import { LANG_NAME } from '../../i18n/languages';
 import type { LobbySettingsProps } from '../../room/game';
 import type { SettingsOutcome } from '../../room/outcomes';
 import { AdultPanel } from './AdultPanel';
@@ -107,7 +109,6 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate, onAddPack }: Lo
   // With three players the points tell who voted how anyway.
   const canBeAnonymous = !isSync && room.players.length >= MIN_ANONYMOUS_PLAYERS;
 
-  const language = lang !== 'ru' && <p className="muted hint-left">{texts.questionsLanguage}</p>;
   const adultPanel = adults && <AdultPanel key={settings.level} adults={adults} />;
 
   if (!isHost) {
@@ -186,8 +187,13 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate, onAddPack }: Lo
               {text.ownPacks}: <b>{ownChosen.map(({ title, questions }) => `${title} (${questions})`).join(', ')}</b>
             </p>
           )}
+          {/* Who reads the site in this language expects the questions in it anyway. */}
+          {settings.lang !== lang && (
+            <p>
+              {text.questionsLanguage}: <b>{LANG_NAME[settings.lang]}</b>
+            </p>
+          )}
           <p className="muted hint-left">{t.settings.hostOnly}</p>
-          {language}
         </section>
         {adultPanel}
       </>
@@ -345,7 +351,14 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate, onAddPack }: Lo
             onAdd={(packId, token) => run(() => onAddPack(packId, token))}
           />
         )}
-        {language}
+        <Choice
+          label={text.questionsLanguage}
+          options={WHO_LANGS}
+          names={LANG_NAME}
+          chosen={settings.lang}
+          onChoose={(option) => void update({ lang: option })}
+          hint={text.questionsLanguageHint}
+        />
         {error && <p className="error">{error}</p>}
       </section>
       {adultPanel}

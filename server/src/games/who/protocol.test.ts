@@ -7,7 +7,7 @@ import { createApp } from '../../app.js';
 import { openDatabase } from '../../db/database.js';
 import { createLogger } from '../../logger.js';
 import { testCatalog } from '../spy/catalog.fixture.js';
-import { content } from './table.fixture.js';
+import { contents } from './table.fixture.js';
 import { playWriting, type WritingView } from './writing.fixture.js';
 
 const NAMES = ['Ann', 'Bob', 'Carl', 'Dora'];
@@ -28,7 +28,7 @@ describe('the protocol of "Кто из нас?"', () => {
     [logs, states, traffic, ids] = ['', [], [], []];
     const log = createLogger({ level: 'debug', destination: { write: (line: string) => void (logs += line) } });
     db = openDatabase(':memory:');
-    app = createApp({ db, spyCatalog: testCatalog, whoContent: content, limits: { messages: 1e6 }, log });
+    app = createApp({ db, spyCatalog: testCatalog, whoContents: contents, limits: { messages: 1e6 }, log });
     await new Promise<void>((resolve) => app.httpServer.listen(0, resolve));
     url = `http://localhost:${(app.httpServer.address() as AddressInfo).port}`;
   });
@@ -131,7 +131,7 @@ describe('the protocol of "Кто из нас?"', () => {
     await onFirstCard();
     for (const seen of traffic) {
       expect(seen).not.toMatch(/"plan"|seenCards|tallies|thinkingMs|answering|"said"|seenStops|heroCounts|lastHero|sessionToken/);
-      const shown = content.stops.flatMap((stop) => stop.cards).filter((card) => 'text' in card && !card.text.includes('{') && seen.includes(card.text));
+      const shown = contents.ru.stops.flatMap((stop) => stop.cards).filter((card) => 'text' in card && !card.text.includes('{') && seen.includes(card.text));
       expect(shown.length).toBeLessThanOrEqual(1);
     }
   });

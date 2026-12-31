@@ -57,13 +57,13 @@ export interface GameDefinition<
   View extends object,
 > {
   info: GameInfo;
-  /** The game in a room that has just opened. */
-  newSlot(): Slot;
+  /** The game in a room that has just opened. `lang`: what its host reads. */
+  newSlot(lang: PackLang): Slot;
   /**
    * The game in a company's room: its saved settings, the packs of the owner and what `toKeep` gave.
-   * What was saved is not trusted; null: nothing.
+   * What was saved is not trusted; null: nothing, then it is as new for a host who reads `lang`.
    */
-  restoreSlot(saved: unknown, ownerPacks: readonly Pack[], kept: unknown): Slot;
+  restoreSlot(saved: unknown, ownerPacks: readonly Pack[], kept: unknown, lang: PackLang): Slot;
   /** What of its memory a company's room should have when it opens again: plain JSON, no texts of players. */
   toKeep?(memory: Slot['memory']): object;
   /** The host changes the settings; `patch` may be anything. */
