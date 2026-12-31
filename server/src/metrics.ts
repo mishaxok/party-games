@@ -15,7 +15,7 @@ const TRIP_ENDS = ['full', 'early'] as const;
 export type TripEnd = (typeof TRIP_ENDS)[number];
 
 /** What can go wrong without stopping the server. */
-export const ERROR_KINDS = ['round_not_saved', 'settings_not_saved', 'http_handler'] as const;
+export const ERROR_KINDS = ['round_not_saved', 'trip_not_saved', 'settings_not_saved', 'memory_not_saved', 'http_handler'] as const;
 export type ErrorKind = (typeof ERROR_KINDS)[number];
 
 /** What was refused because somebody asked for too much (guard.ts, packs/http.ts). */

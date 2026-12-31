@@ -20,6 +20,7 @@ import { onlyHere } from './avatars.js';
 import { changeQuestion, type AboutUsData } from './cards/aboutUs.js';
 import { CARD_MODULES } from './cards/index.js';
 import type { WhoContent } from './content.js';
+import { addGuesses } from './knowing.js';
 import { endHappenings, jokerHappenings, lineFor, tableHappenings, type Happening } from './narrator.js';
 import {
   aboutUsPlan, allowedStops, anotherCard, buildPlan, cardById, dealAboutUs, dealContext, dealFact, dealFinal, dealHeroTruth, dealQuips,
@@ -89,6 +90,7 @@ export function startTrip(slot: WhoSlot, ctx: GameContext, content: Content): Wh
     jokersUsed: {},
     tallies: {},
     places: {},
+    knowing: [],
     line: null,
     said: [],
     lastPlaceSaid: false,
@@ -310,6 +312,7 @@ function goOnWith(slot: WhoSlot, trip: Trip, current: CurrentCard, ctx: GameCont
     next.jokersUsed = add(trip.jokersUsed, Object.fromEntries(current.jokers.map((id) => [id, 1])));
     if (current.points === null) next.cardsPlayed++; // its first reveal
     next.tallies = addFacts(trip.tallies, module.facts(current.data));
+    if (!trip.anonymous) next.knowing = addGuesses(trip.knowing, module.guessed?.(current.data) ?? []);
     // A minute of writing is no slow answer, and not everybody votes in a battle: only cards that ask once.
     if (!module.isShown) next.tallies = addFacts(next.tallies, factsOf(current, points));
     const nameOf = (id: string) => trip.names[id]!;

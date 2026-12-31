@@ -60,6 +60,21 @@ describe('company store', () => {
     expect(companies.settingsOf('ZZZZ', 'who')).toBeNull();
   });
 
+  it('what a game keeps: next to its settings, not touched by them', () => {
+    const { db, companies } = store();
+    companies.create(newOwnerToken(), 'ABCD', 'Пятничные');
+    expect(companies.memoryOf('ABCD', 'who')).toBeNull();
+    companies.saveSettings('ABCD', 'who', { pace: 'fast' });
+    expect(companies.memoryOf('ABCD', 'who')).toBeNull();
+    companies.saveMemory('ABCD', 'who', { seenCards: ['vote_1'] });
+    companies.saveSettings('ABCD', 'who', { pace: 'calm' });
+    expect(companies.memoryOf('ABCD', 'who')).toEqual({ seenCards: ['vote_1'] });
+    expect(companies.settingsOf('ABCD', 'who')).toEqual({ pace: 'calm' });
+    expect(() => companies.saveMemory('ZZZZ', 'who', {})).not.toThrow(); // deleted meanwhile
+    db.prepare("UPDATE company_games SET memory = '{oops'").run();
+    expect(companies.memoryOf('ABCD', 'who')).toBeNull();
+  });
+
   it('keeps the last game, and the settings of every game apart', () => {
     const { db, companies } = store();
     const owner = newOwnerToken();

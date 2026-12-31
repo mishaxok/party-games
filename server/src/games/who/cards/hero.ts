@@ -51,6 +51,8 @@ export const hero: CardModule<HeroCard, HeroData> = {
     const { guesses, right } = guessesOf(data);
     return { [data.heroId]: { guesses: guesses.length, guessed: right } };
   },
+  guessed: ({ heroId, answers }) =>
+    Object.entries(without(answers, heroId)).map(([id, guess]) => ({ guesserId: id, aboutId: heroId, isRight: guess === answers[heroId] })),
   matched(data) {
     const { guesses, right } = guessesOf(data);
     return guesses.length > 0 && right === guesses.length;

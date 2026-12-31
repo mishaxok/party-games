@@ -35,6 +35,10 @@ export interface CompanyStore {
    * Not trusted: an older version may have written them (see restoreSlot in core/game.ts).
    */
   settingsOf(code: string, game: string): unknown;
+  /** Remembers what the game wants to know next time (`toKeep` in core/game.ts). Only after `saveSettings` of the same game. */
+  saveMemory(code: string, game: string, memory: object): void;
+  /** As last saved, or null if none or unreadable. Not trusted, like the settings. */
+  memoryOf(code: string, game: string): unknown;
 }
 
 interface CompanyRow {
@@ -45,7 +49,7 @@ interface CompanyRow {
   last_game: string | null;
 }
 
-function parseSettings(json: string | null | undefined): unknown {
+function parseJson(json: string | null | undefined): unknown {
   if (json == null) return null;
   try {
     return JSON.parse(json) as unknown;
@@ -75,6 +79,8 @@ export function createCompanyStore(
     SELECT code, ?, ? FROM companies WHERE code = ?
     ON CONFLICT (company_code, game) DO UPDATE SET settings = excluded.settings
   `);
+  const updateMemory = db.prepare('UPDATE company_games SET memory = ? WHERE company_code = ? AND game = ?');
+  const selectMemory = db.prepare('SELECT memory FROM company_games WHERE company_code = ? AND game = ?');
   const insert = db.prepare(
     'INSERT INTO companies (code, name, owner_token_hash, created_at) VALUES (?, ?, ?, ?)',
   );
@@ -120,7 +126,15 @@ export function createCompanyStore(
 
     settingsOf(code, game) {
       const row = game === SPY.id ? selectSpySettings.get(code) : selectSettings.get(code, game);
-      return parseSettings((row as { settings: string | null } | undefined)?.settings);
+      return parseJson((row as { settings: string | null } | undefined)?.settings);
+    },
+
+    saveMemory(code, game, memory) {
+      updateMemory.run(JSON.stringify(memory), code, game);
+    },
+
+    memoryOf(code, game) {
+      return parseJson((selectMemory.get(code, game) as { memory: string | null } | undefined)?.memory);
     },
   };
 }

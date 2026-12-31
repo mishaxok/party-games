@@ -172,7 +172,7 @@ export function registerRooms(
     const log = logOf(room.code);
     if (before) gameIn(room.code).onChange?.(momentOf(before), momentOf(room), { log, now: Date.now() });
     else log.info({ room: room.code, company: room.company !== null }, 'room created');
-    rememberSettings(before, room);
+    rememberGame(before, room);
     rooms.set(room.code, room);
     if (!quiet) broadcast(room);
     watchDeadline(room);
@@ -203,7 +203,7 @@ export function registerRooms(
     stopClock(code);
     roomGames.set(code, game);
     rooms.set(code, next);
-    if (next.company) saveSettings(code, game.info.id, next.game);
+    if (next.company) saveGame(code, game, next.game);
     logOf(code).info({ room: code, from }, 'game switched');
     for (const player of next.players) {
       const socket = activeSocket.get(player.id);
@@ -243,13 +243,31 @@ export function registerRooms(
   }
 
   /**
-   * A company's room: its settings go to the database whenever they change, and when the room
-   * is pinned or opens again, so that it opens with them next time (savedSlot).
+   * A company's room: its settings and what its game keeps go to the database whenever they change,
+   * and when the room is pinned or opens again, so that it opens with them next time (savedSlot).
    */
-  function rememberSettings(before: GameRoom | undefined, after: GameRoom): void {
+  function rememberGame(before: GameRoom | undefined, after: GameRoom): void {
     if (!after.company) return;
-    if (before?.company && before.game.settings === after.game.settings) return;
-    saveSettings(after.code, gameIn(after.code).info.id, after.game);
+    const game = gameIn(after.code);
+    if (!before?.company) return saveGame(after.code, game, after.game);
+    if (before.game.settings !== after.game.settings) saveSettings(after.code, game.info.id, after.game);
+    if (before.game.memory !== after.game.memory) saveMemory(after.code, game, after.game);
+  }
+
+  function saveGame(code: string, game: AnyGame, slot: AnyGameSlot): void {
+    saveSettings(code, game.info.id, slot);
+    saveMemory(code, game, slot);
+  }
+
+  function saveMemory(code: string, game: AnyGame, slot: AnyGameSlot): void {
+    if (!game.toKeep) return;
+    try {
+      companies.saveMemory(code, game.info.id, game.toKeep(slot.memory));
+    } catch (error) {
+      // The game goes on: something may be shown again next time.
+      logOf(code).error({ err: error, room: code }, 'memory not saved');
+      options.metrics?.error('memory_not_saved');
+    }
   }
 
   /** The company's room plays this game now, with these settings. */
@@ -263,9 +281,10 @@ export function registerRooms(
     }
   }
 
-  /** The game as the company has it: with its saved settings, and its owner's packs among them. */
+  /** The game as the company has it: with its saved settings, its owner's packs among them, and what the game has kept. */
   function savedSlot(game: AnyGame, code: string, ownerTokenHash: string): AnyGameSlot {
-    return game.restoreSlot(companies.settingsOf(code, game.info.id), options.packs?.listOwnedByHash(ownerTokenHash) ?? []);
+    const { id } = game.info;
+    return game.restoreSlot(companies.settingsOf(code, id), options.packs?.listOwnedByHash(ownerTokenHash) ?? [], companies.memoryOf(code, id));
   }
 
   function cancelDrop(playerId: string): void {
@@ -546,7 +565,7 @@ export function registerRooms(
       if (!stored.ok) return ack({ ok: false, error: stored.error === 'CODE_TAKEN' ? 'ALREADY_PINNED' : stored.error });
       logOf(room.code).info({ room: room.code }, 'room pinned as a company');
       // The games the room has left are the company's too; the one it plays is saved after them, as the last.
-      for (const [id, { slot }] of gamesAside.get(room.code) ?? []) saveSettings(room.code, id, slot);
+      for (const [id, { slot }] of gamesAside.get(room.code) ?? []) saveGame(room.code, byId.get(id)!, slot);
       save(pinned.room);
       ack({ ok: true, ownerToken });
     });

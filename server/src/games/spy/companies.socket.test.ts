@@ -193,6 +193,8 @@ describe('companies over Socket.IO', () => {
       remove: () => false,
       saveSettings: () => {},
       settingsOf: () => null,
+      saveMemory: () => {},
+      memoryOf: () => null,
     });
     for (let i = 0; i < 5; i++) {
       const { room } = entered(await newClient().emitWithAck('room:create', { name: 'Alice', game: 'spy' }));

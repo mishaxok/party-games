@@ -1,6 +1,7 @@
 // What the game keeps in a room (`room.game`). Secret: what a player may see of it is in view.ts.
 import type { WhoMatches, WhoProgram, WhoSettings, WhoStepKind, WhoTableRow, WhoTitle } from '@party/shared';
 import type { GameSlot } from '../../core/rooms.js';
+import type { Knowing } from './knowing.js';
 import type { Points } from './scoring.js';
 import type { OwnPack } from './ownPacks.js';
 import type { TripCard, TripCardType } from './plan.js';
@@ -75,6 +76,8 @@ export interface Trip {
   /** For the titles. */
   tallies: Tallies;
   places: Places;
+  /** For the statistics of a company; stays empty if the votes are secret. Never sent. */
+  knowing: readonly Knowing[];
   /** What the narrator says on this step; null: nothing. */
   line: string | null;
   /** Lines said on this trip, before the names were put in. */

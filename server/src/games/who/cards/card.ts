@@ -4,6 +4,7 @@ import type { WhoContextCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQu
 import type { Happening } from '../narrator.js';
 import type { Points } from '../scoring.js';
 import type { CardFacts } from '../tally.js';
+import type { Guess } from '../knowing.js';
 import type { TripCard, TripCardType } from '../plan.js';
 
 /** The part of a card's view that is its own. */
@@ -62,6 +63,8 @@ export interface CardModule<Card extends TripCard, Data> {
   score(data: Data): Points;
   /** What it tells about the players: the titles are given for it. */
   facts(data: Data): Readonly<Record<string, CardFacts>>;
+  /** Cards where the players guess something true about one of them: who was right. Asked like `facts`. */
+  guessed?(data: Data): readonly Guess[];
   /** What the narrator may speak of, the rarest first; `anonymous`: nobody may be told who voted how. */
   happenings(data: Data, nameOf: (id: string) => string, anonymous: boolean): readonly Happening[];
   /** Cards of "in sync": have the two given the same answer? Asked when the answers are over. */

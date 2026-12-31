@@ -146,6 +146,10 @@ export const whose: CardModule<WhoseCard, WhoseData> = {
     const { guesses, wrong } = guessesOf(data);
     return { ...Object.fromEntries(guesses.map(({ id, isRight }) => [id, { truths: isRight ? 1 : 0 }])), [turn.authorId]: { fooled: wrong } };
   },
+  guessed(data) {
+    const turn = current(data);
+    return turn ? guessesOf(data).guesses.map(({ id, isRight }) => ({ guesserId: id, aboutId: turn.authorId, isRight })) : [];
+  },
   happenings(data, nameOf): Happening[] {
     const turn = current(data);
     const { guesses, wrong } = guessesOf(data);

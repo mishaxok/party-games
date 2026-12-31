@@ -2,6 +2,7 @@
 // (server/src/stats/queries.ts, explained in docs/STATS-SQL.md) and the page shows.
 import type { PackLang } from './packLimits.js';
 import type { SpyMode } from './spy.js';
+import type { WhoTitle } from './who.js';
 
 /**
  * Rankings by a share (a win rate, an accuracy…) leave out whoever has fewer cases than this:
@@ -35,6 +36,26 @@ export function companyStatsPath(code: string, lang?: PackLang): string {
 export interface CompanyStatsResponse {
   company: { code: string; name: string };
   stats: CompanyStats;
+}
+
+/** The same for "Кто из нас?". Nothing in it is in any language: the titles are ids. */
+export interface WhoCompanyStats {
+  /** Finished trips of the company, those cut short too. */
+  trips: number;
+  /** Everybody who has played, the most titled first, each with their most frequent titles first. */
+  players: { name: string; trips: number; titles: { title: WhoTitle; times: number }[] }[];
+  /** How often `name` guesses right about `about`, the best first; pairs with at least MIN_SAMPLE guesses. */
+  knowing: { name: string; about: string; guesses: number; guessed: number; accuracy: number }[];
+}
+
+/** GET: the statistics of the company's "Кто из нас?", for anyone who knows the code. */
+export function whoStatsPath(code: string): string {
+  return `/api/companies/${encodeURIComponent(code)}/stats/who`;
+}
+
+export interface WhoCompanyStatsResponse {
+  company: { code: string; name: string };
+  stats: WhoCompanyStats;
 }
 
 /** No company with this code (never was, or deleted), or too many wrong codes from this address. */

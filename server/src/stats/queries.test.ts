@@ -183,12 +183,12 @@ describe('statistics of a company, on prepared rounds', () => {
 });
 
 describe('docs/STATS-SQL.md', () => {
-  it('explains exactly the queries the code runs, all six', () => {
+  it('explains exactly the queries the code runs, those of both games', () => {
     const squash = (sql: string) => sql.replace(/\s+/g, ' ').trim();
     const doc = readFileSync(new URL('../../../docs/STATS-SQL.md', import.meta.url), 'utf8');
-    const code = squash(readFileSync(new URL('./queries.ts', import.meta.url), 'utf8'));
+    const code = ['./queries.ts', './whoQueries.ts'].map((file) => squash(readFileSync(new URL(file, import.meta.url), 'utf8'))).join('\n');
     const blocks = [...doc.matchAll(/```sql\n([\s\S]*?)```/g)].map((m) => squash(m[1]!));
-    expect(blocks).toHaveLength(6);
-    for (const block of blocks) expect(code, `not in queries.ts:\n${block}`).toContain(block);
+    expect(blocks).toHaveLength(10);
+    for (const block of blocks) expect(code, `not in the code:\n${block}`).toContain(block);
   });
 });

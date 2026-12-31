@@ -16,6 +16,8 @@ import { whoGame } from './games/who/definition.js';
 import { createStatsApi, type StatsApi } from './stats/http.js';
 import { createStatsQueries } from './stats/queries.js';
 import { createStatsStore, type StatsStore } from './stats/store.js';
+import { createWhoStatsQueries } from './stats/whoQueries.js';
+import { createTripStore } from './stats/whoStore.js';
 import { serveStatic } from './static.js';
 
 export interface AppOptions {
@@ -87,7 +89,7 @@ export function createApp(options: AppOptions) {
   const guard = createGuard({ log, metrics, limits: options.limits });
   const packsApi = createPacksApi(packs, log, { report: guard.report });
   const companies = options.companies ?? createCompanyStore(options.db);
-  const statsApi = createStatsApi(companies, createStatsQueries(options.db), itemTranslator(options.spyCatalog), log, guard);
+  const statsApi = createStatsApi(companies, createStatsQueries(options.db), createWhoStatsQueries(options.db), itemTranslator(options.spyCatalog), log, guard);
   const httpServer = createServer((req, res) => {
     setSecurityHeaders(res); // on every answer: pages, the API, errors
     handleHttp(req, res, options, packsApi, statsApi, guard).catch((error: unknown) => {
@@ -112,7 +114,7 @@ export function createApp(options: AppOptions) {
     connection.once('close', () => guard.disconnected(address));
   });
   const spy = spyGame(options.spyCatalog, { stats: options.stats ?? createStatsStore(options.db), metrics });
-  const rooms = registerRooms(io, options.whoContent ? [spy, whoGame(options.whoContent, { metrics })] : [spy], spy.info.id, companies, {
+  const rooms = registerRooms(io, options.whoContent ? [spy, whoGame(options.whoContent, { metrics, trips: createTripStore(options.db) })] : [spy], spy.info.id, companies, {
     reconnectGraceMs: options.reconnectGraceMs,
     log,
     packs,

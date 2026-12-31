@@ -526,6 +526,22 @@
   Ссылка «📊 Статистика компании» (StatsLink.tsx) — в лобби и на итогах комнаты-компании, в новой вкладке.
   E2E — e2e/stats.spec.ts.
 
+### Статистика «Кто из нас?» (миграция 9)
+- Таблицы, все удаляются вместе с компанией: `who_trips` (`program`, `early` — закончилась досрочно, `cards`, `ended_at`), `who_trip_players` (кто был в конце и
+  `title`; NULL — досрочная партия или «Синхрон»), `who_guesses` (`guesser_id` про `about_id`: `guesses` и `guessed`). Игроки — те же `company_players`, что у «Шпиона».
+  У программ и титулов нет CHECK: появятся новые, а изменить CHECK миграцией нельзя.
+- «Знает» — угадал ответ героя, нашёл или написал правду о герое, узнал, чей факт: `guessed` у модулей карточек → `trip.knowing` (`knowing.ts`). Голоса «Кто из нас?» и
+  «Две правды и ложь» не считаются. Голосование анонимное — `knowing` пустой: пары не хранятся даже в памяти. Клиентам `knowing` не уходит.
+- Запись: `onChange` → `tripRecord(before, after, now)` (games/who/record.ts, чистая) → `TripStore.saveTrip` (stats/whoStore.ts) одной транзакцией. Только итоги партии компании,
+  где показали хотя бы одну карточку. Ошибка — лог `trip not saved` и `party_errors_total{kind="trip_not_saved"}`, игра идёт. Вопросов и ответов в базе нет.
+- API: `GET /api/companies/КОД/stats/who` → `WhoCompanyStatsResponse` (stats/whoQueries.ts), те же правила и лимиты, что у «Шпиона». Страницы пока нет.
+
+### Память компании о показанном (миграция 9, `company_games.memory`)
+- Игра с `toKeep(memory)` хранит у компании часть своей памяти: ядро пишет её при каждом изменении, рядом с настройками (`rememberGame` в core/socket.ts), и отдаёт в
+  `restoreSlot`, когда комната открывается снова. У «Кто из нас?» это `seenCards` и `seenStops` (id карточек и остановок, до 1500 последних), подтверждения 18+ не хранятся.
+  Не записалось — лог `memory not saved` и `party_errors_total{kind="memory_not_saved"}`.
+- Id своего вопроса — `пак/хеш текста`: после удаления пака его вопросов в базе не остаётся.
+
 ### Метрики
 - `GET /metrics` на внутреннем порту 9300 (не через Cloudflare), рядом с `/status`. Текстовый формат Prometheus
   0.0.4, написан вручную без prom-client (server/src/metrics.ts, отдаёт internal.ts):

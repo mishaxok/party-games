@@ -1,6 +1,6 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { companyStatsPath, MIN_SAMPLE, type CompanyStatsResponse } from '@party/shared';
+import { companyStatsPath, MIN_SAMPLE, whoStatsPath, type CompanyStatsResponse } from '@party/shared';
 import { createApp } from '../app.js';
 import { createCompanyStore } from '../companies/store.js';
 import { openDatabase } from '../db/database.js';
@@ -77,10 +77,18 @@ describe('GET /api/companies/:code/stats', () => {
 
   it('404 for a code that is not a company, or not a code at all', async () => {
     for (const code of ['ZZZZ', 'abcd', 'AB', "A'; DROP TABLE rounds; --"]) {
-      const res = await fetch(base + companyStatsPath(code));
-      expect(res.status, code).toBe(404);
-      expect(await res.json()).toEqual({ error: 'NOT_FOUND' });
+      for (const path of [companyStatsPath(code), whoStatsPath(code)]) {
+        const res = await fetch(base + path);
+        expect(res.status, path).toBe(404);
+        expect(await res.json()).toEqual({ error: 'NOT_FOUND' });
+      }
     }
+  });
+
+  it('"Кто из нас?" has statistics of its own', async () => {
+    const res = await fetch(base + whoStatsPath('ABCD'));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ company: { code: 'ABCD', name: 'Пятничные' }, stats: { trips: 0, players: [], knowing: [] } });
   });
 
   it('only reads', async () => {

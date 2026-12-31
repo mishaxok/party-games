@@ -52,6 +52,8 @@ describe('server app', () => {
         remove: () => false,
         saveSettings: () => {},
         settingsOf: () => null,
+        saveMemory: () => {},
+        memoryOf: () => null,
       },
     });
     await new Promise<void>((resolve) => broken.httpServer.listen(0, resolve));
