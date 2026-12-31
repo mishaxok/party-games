@@ -21,6 +21,7 @@
     "e2e": "playwright test",
     "content:check": "tsc -b && node server/dist/games/who/contentCli.js",
     "content:questions": "tsc -b && node server/dist/games/who/contentCli.js write",
+    "photos:try": "tsc -b shared && npm run build:dev -w web && tsx --conditions=development server/src/photos/try.fixture.ts",
     "who:sim": "tsc -b shared && tsx --conditions=development server/src/games/who/balance.fixture.ts"
   },
   "devDependencies": {
