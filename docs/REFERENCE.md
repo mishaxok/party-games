@@ -520,7 +520,7 @@
 - API: `GET /api/companies/КОД/stats`, можно `?lang=uk|en` (server/src/stats/http.ts) → `{ company: { code, name }, stats }`; не компания или
   не код → 404 `NOT_FOUND`, не GET → 405. Видит любой, кто знает код (как и вход в комнату); неверные коды ограничены (см. «Защита от злоупотреблений»), 429 `RATE_LIMITED`.
   В лог — код и число раундов (`stats read`).
-- Страница /spy/КОД/stats (web/src/stats/StatsPage.tsx, грузится лениво): итоги (раунды, % побед шпиона), «Лучшие
+- Страница /spy/КОД/stats (web/src/stats/StatsPage.tsx и SpyStats.tsx, грузится лениво): итоги (раунды, % побед шпиона), «Лучшие
   шпионы», «Лучшие сыщики», «Под подозрением», «Сложные и лёгкие» (`hardestAndEasiest` в format.ts), «Кого
   спрашивают»; мало данных — «Пока мало данных: нужно хотя бы 3 …»; нет раундов — «Раундов пока нет» и «Играть».
   Ссылка «📊 Статистика компании» (StatsLink.tsx) — в лобби и на итогах комнаты-компании, в новой вкладке.
@@ -534,7 +534,9 @@
   «Две правды и ложь» не считаются. Голосование анонимное — `knowing` пустой: пары не хранятся даже в памяти. Клиентам `knowing` не уходит.
 - Запись: `onChange` → `tripRecord(before, after, now)` (games/who/record.ts, чистая) → `TripStore.saveTrip` (stats/whoStore.ts) одной транзакцией. Только итоги партии компании,
   где показали хотя бы одну карточку. Ошибка — лог `trip not saved` и `party_errors_total{kind="trip_not_saved"}`, игра идёт. Вопросов и ответов в базе нет.
-- API: `GET /api/companies/КОД/stats/who` → `WhoCompanyStatsResponse` (stats/whoQueries.ts), те же правила и лимиты, что у «Шпиона». Страницы пока нет.
+- API: `GET /api/companies/КОД/stats/who` → `WhoCompanyStatsResponse` (stats/whoQueries.ts), те же правила и лимиты, что у «Шпиона».
+- Страница /who/КОД/stats (web/src/stats/WhoStats.tsx): итоги (партии, титулы), «Титулы за всё время», «Кто кого лучше знает» — `Аня → Боря`, первые 10 пар и
+  «Показать все». Пара появляется с 3 догадок (`MIN_SAMPLE`). Рамка с названием компании и переключателем игр — `Frame` в StatsPage.tsx, общие части — parts.tsx.
 
 ### Память компании о показанном (миграция 9, `company_games.memory`)
 - Игра с `toKeep(memory)` хранит у компании часть своей памяти: ядро пишет её при каждом изменении, рядом с настройками (`rememberGame` в core/socket.ts), и отдаёт в

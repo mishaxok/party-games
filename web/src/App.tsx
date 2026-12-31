@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { parseGamePath } from '@party/shared';
+import { parseGamePath, type GameId } from '@party/shared';
 import { SITE_GAMES } from './games';
 import { part, usePart, type Part } from './part';
 import { PartStatus } from './PartStatus';
@@ -9,7 +9,7 @@ import { SettingsButton } from './settings/SettingsButton';
 // Loaded only when opened: players don't download the pack editor (and zod).
 const homePage: Part<ComponentType> = part('home', () => import('./home/HomePage').then((m) => m.HomePage));
 const packsPage: Part<ComponentType> = part('packs', () => import('./packs/PacksApp').then((m) => m.PacksApp));
-const statsPage: Part<ComponentType<{ code: string }>> = part('stats', () => import('./stats/StatsPage').then((m) => m.StatsPage));
+const statsPage: Part<ComponentType<{ gameId: GameId; code: string }>> = part('stats', () => import('./stats/StatsPage').then((m) => m.StatsPage));
 
 function LazyPage<Props extends object>({ page, props }: { page: Part<ComponentType<Props>>; props: Props }) {
   const { value: Loaded, failed } = usePart(page);
@@ -22,7 +22,7 @@ function LazyPage<Props extends object>({ page, props }: { page: Part<ComponentT
 }
 
 /**
- * Tiny router: / is the home page with all the games, /spy (and /spy/CODE) is the game, /spy/CODE/stats a company's statistics,
+ * Tiny router: / is the home page with all the games, /spy (and /spy/CODE) is a game, /spy/CODE/stats a company's statistics in it,
  * /packs the player's own packs.
  */
 export function App() {
@@ -45,6 +45,6 @@ function Page({ path }: { path: string }) {
     return null;
   }
   const code = decodeURIComponent(route.code);
-  if (route.stats) return <LazyPage page={statsPage} props={{ code: code.toUpperCase() }} />;
+  if (route.stats) return <LazyPage page={statsPage} props={{ gameId: route.game.id, code: code.toUpperCase() }} />;
   return <RoomApp games={SITE_GAMES} pageGame={SITE_GAMES[route.game.id]} codeFromUrl={code} />;
 }

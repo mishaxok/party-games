@@ -1,6 +1,7 @@
-import { minPlayersOf, type WhoRoomView } from '@party/shared';
+import { minPlayersOf, WHO, type WhoRoomView } from '@party/shared';
 import { useT } from '../../i18n';
 import type { GameScreenProps } from '../../room/game';
+import { StatsLink } from '../../room/StatsLink';
 import { act, startTrip, useMoves } from './actions';
 import { Avatars } from './Avatar';
 import { AdultPanel } from './AdultPanel';
@@ -60,6 +61,8 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
         <p className="muted hint">{isTripLike(program) ? texts.waitHost : texts.evening.waitHost}</p>
       )}
       {error && <p className="error">{error}</p>}
+
+      <StatsLink game={WHO} room={room} />
 
       <button type="button" onClick={onLeave}>
         {t.leaveRoom}
