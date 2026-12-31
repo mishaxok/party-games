@@ -115,6 +115,26 @@ export async function gatherInRoom([host, ...guests]: Phone[]) {
   }
 }
 
+/** "Кто из нас?" from the lobby: the shortest trip there is, to its results. */
+export async function playShortestTrip(phones: Phone[]) {
+  const host = phones[0]!.page;
+  await host.getByRole('radio', { name: 'Короткая' }).click();
+  for (const name of ['Битвы шуток', 'Правда о герое', 'Чей факт?', 'Правда или бред', 'Финал']) {
+    const setting = host.getByRole('radiogroup', { name, exact: true });
+    if (await setting.count()) await setting.getByRole('radio', { name: 'Нет' }).click();
+  }
+  await host.getByRole('button', { name: 'Поехали!' }).click();
+  const results = host.getByText('Итоги поездки');
+  const next = host.getByRole('button', { name: 'Дальше' });
+  const answers = (page: Page) => page.locator('.choice-list button');
+  await expect(async () => {
+    if (await results.isVisible()) return;
+    if (await next.isVisible()) await next.click({ timeout: 1000 });
+    else for (const { page } of phones) await answers(page).first().click({ timeout: 1000 });
+    expect(await results.isVisible()).toBe(true);
+  }).toPass({ intervals: [100], timeout: 90_000 });
+}
+
 /** Everyone's card in the round that is on now, by the player's name. */
 export async function peekCards(phones: Phone[]): Promise<Map<string, SeenCard>> {
   const cards = new Map<string, SeenCard>();

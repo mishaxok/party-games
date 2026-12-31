@@ -1,32 +1,63 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { spyRoomPath, type CompanyStats, type CompanyStatsResponse } from '@party/shared';
-import { useLang } from '../i18n';
-import { fetchCompanyStats } from './api';
-import { decimal, hardestAndEasiest, percent, type StatsItem } from './format';
+import {
+  companyStatsPath,
+  gameRoomPath,
+  gameStatsPath,
+  GAMES,
+  whoStatsPath,
+  type CompanyStatsResponse,
+  type GameId,
+  type GameInfo,
+  type WhoCompanyStatsResponse,
+} from '@party/shared';
+import { SITE_GAMES } from '../games';
+import { useLang, useT } from '../i18n';
+import { fetchStats } from './api';
+import { SpyStats } from './SpyStats';
 import { useStatsTexts } from './texts';
-import type { StatsTexts } from './texts/ru';
+import { WhoStats } from './WhoStats';
 
-type State =
-  | { kind: 'loading' }
-  | { kind: 'not-found' }
-  | { kind: 'offline' }
-  | { kind: 'ready'; data: CompanyStatsResponse };
+type State<Data> = { kind: 'loading' } | { kind: 'not-found' } | { kind: 'offline' } | { kind: 'ready'; data: Data };
 
-/** /spy/CODE/stats: what a company's rounds say about its players (SPEC 4), made for a phone. */
-export function StatsPage({ code }: { code: string }) {
-  const t = useStatsTexts();
+/** /spy/CODE/stats and /who/CODE/stats: a company's statistics, those of one game at a time, made for a phone. */
+export function StatsPage({ gameId, code }: { gameId: GameId; code: string }) {
   const lang = useLang();
-  const [state, setState] = useState<State>({ kind: 'loading' });
+  const game = SITE_GAMES[gameId].info;
+  if (gameId === 'who') {
+    return (
+      <Frame<WhoCompanyStatsResponse> game={game} code={code} from={whoStatsPath(code)}>
+        {({ stats }) => <WhoStats code={code} stats={stats} />}
+      </Frame>
+    );
+  }
+  return (
+    <Frame<CompanyStatsResponse> game={game} code={code} from={companyStatsPath(code, lang)}>
+      {({ stats }) => <SpyStats code={code} stats={stats} />}
+    </Frame>
+  );
+}
+
+interface FrameProps<Data> {
+  game: GameInfo;
+  code: string;
+  /** Where the server has them. */
+  from: string;
+  children: (data: Data) => ReactNode;
+}
+
+function Frame<Data extends { company: { name: string } }>({ game, code, from, children }: FrameProps<Data>) {
+  const t = useStatsTexts();
+  const [state, setState] = useState<State<Data>>({ kind: 'loading' });
 
   useEffect(() => {
     let current = true;
-    fetchCompanyStats(code, lang)
+    fetchStats<Data>(from)
       .then((data) => current && setState(data === 'NOT_FOUND' ? { kind: 'not-found' } : { kind: 'ready', data }))
       .catch(() => current && setState({ kind: 'offline' }));
     return () => {
       current = false;
     };
-  }, [code, lang]);
+  }, [from]);
 
   useEffect(() => {
     document.title = state.kind === 'ready' ? `${t.title} · ${state.data.company.name}` : t.title;
@@ -34,7 +65,7 @@ export function StatsPage({ code }: { code: string }) {
 
   return (
     <main className="app stats">
-      <a className="back-link" href={spyRoomPath(code)}>
+      <a className="back-link" href={gameRoomPath(game, code)}>
         {t.back(code)}
       </a>
       {state.kind === 'loading' && <p className="muted hint">{t.counting}</p>}
@@ -50,138 +81,32 @@ export function StatsPage({ code }: { code: string }) {
           <p className="error">{t.offline}</p>
         </>
       )}
-      {state.kind === 'ready' && <Stats name={state.data.company.name} code={code} stats={state.data.stats} />}
+      {state.kind === 'ready' && (
+        <>
+          <h1>📊 {state.data.company.name}</h1>
+          <GameSwitch current={game} code={code} />
+          {children(state.data)}
+        </>
+      )}
     </main>
   );
 }
 
-function Stats({ name, code, stats }: { name: string; code: string; stats: CompanyStats }) {
-  const t = useStatsTexts();
-  const lang = useLang();
-  if (stats.rounds === 0) {
-    return (
-      <>
-        <h1>📊 {name}</h1>
-        <section className="card stats-empty">
-          <p className="stats-empty-icon" aria-hidden="true">🎲</p>
-          <h2>{t.noRounds}</h2>
-          <p className="muted">{t.noRoundsAbout(code)}</p>
-          <a className="button primary" href={spyRoomPath(code)}>
-            {t.play}
-          </a>
-        </section>
-      </>
-    );
-  }
-
-  const { hardest, easiest } = hardestAndEasiest(stats.items);
+/** A company plays more than one game: each has a page of its own. */
+function GameSwitch({ current, code }: { current: GameInfo; code: string }) {
+  const t = useT();
   return (
-    <>
-      <h1>📊 {name}</h1>
-      <section className="card stats-summary" aria-label={t.summary}>
-        <div>
-          <b className="stats-big">{stats.rounds}</b>
-          <span className="muted">{t.roundsPlayed(stats.rounds)}</span>
-        </div>
-        <div>
-          <b className="stats-big">{percent(stats.spyWinRate ?? 0)}</b>
-          <span className="muted">{t.spyWins}</span>
-        </div>
-      </section>
-
-      <Section
-        icon="🕵️"
-        {...head(t.spies)}
-        rows={stats.spies.map((s) => ({ name: s.name, value: percent(s.winRate), detail: t.outOf(s.wins, s.rounds) }))}
-      />
-      <Section
-        icon="🔎"
-        {...head(t.detectives)}
-        rows={stats.detectives.map((d) => ({ name: d.name, value: percent(d.accuracy), detail: t.outOf(d.onSpy, d.votes) }))}
-      />
-      <Section
-        icon="🤨"
-        {...head(t.suspects)}
-        rows={stats.suspects.map((s) => ({
-          name: s.name,
-          value: decimal(s.perRound, lang),
-          detail: t.suspects.detail(s.votesAgainst, s.rounds),
-        }))}
-      />
-      <section className="card" aria-label={t.items.title}>
-        <h2>🧩 {t.items.title}</h2>
-        <p className="muted hint-left">{t.items.about}</p>
-        {stats.items.length === 0 ? (
-          <NotEnough need={t.items.need} />
-        ) : (
-          <>
-            <h3>{t.items.forSpy}</h3>
-            <Rows rows={hardest.map((item) => itemRow(t, item))} />
-            {easiest.length > 0 && (
-              <>
-                <h3>{t.items.forCivilians}</h3>
-                <Rows rows={easiest.map((item) => itemRow(t, item))} />
-              </>
-            )}
-          </>
-        )}
-      </section>
-      <Section
-        icon="🎤"
-        {...head(t.asked)}
-        rows={stats.asked.map((a) => ({
-          name: a.name,
-          value: percent(a.share),
-          detail: t.asked.detail(a.timesAsked),
-        }))}
-      />
-    </>
-  );
-}
-
-interface Row {
-  name: string;
-  value: string;
-  detail: string;
-}
-
-/** The heading part of a section's texts. */
-const head = ({ title, about, need }: { title: string; about: string; need?: string }) => ({ title, about, need });
-
-function itemRow(t: StatsTexts, item: StatsItem): Row {
-  return {
-    name: item.mode === 'words' ? t.items.word(item.item) : item.item,
-    value: percent(item.spyWinRate),
-    detail: t.outOf(item.spyWins, item.rounds),
-  };
-}
-
-function Section(props: { icon: string; title: string; about: string; need?: string; rows: Row[] }) {
-  return (
-    <section className="card" aria-label={props.title}>
-      <h2>
-        {props.icon} {props.title}
-      </h2>
-      <p className="muted hint-left">{props.about}</p>
-      {props.rows.length > 0 ? <Rows rows={props.rows} /> : <NotEnough need={props.need} />}
-    </section>
-  );
-}
-
-function Rows({ rows }: { rows: Row[] }) {
-  return (
-    <ol className="stats-list">
-      {rows.map((row) => (
-        <li key={row.name}>
-          <span className="stats-name">{row.name}</span>
-          <b className="stats-value">{row.value}</b>
-          <span className="muted stats-detail">{row.detail}</span>
-        </li>
+    <nav className="segmented" aria-label={useStatsTexts().games}>
+      {GAMES.map((game) => (
+        <a
+          key={game.id}
+          className={game.id === current.id ? 'button primary' : 'button'}
+          aria-current={game.id === current.id ? 'page' : undefined}
+          href={gameStatsPath(game, code)}
+        >
+          {SITE_GAMES[game.id].name(t)}
+        </a>
       ))}
-    </ol>
+    </nav>
   );
-}
-
-function NotEnough({ need }: { need?: ReactNode }): ReactNode {
-  return <p className="muted">{useStatsTexts().notEnough}{need ? `: ${need}` : ''}.</p>;
 }
