@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { openPhone, peekCard, test, typeName, type SeenCard } from './phones';
+import { openPhone, peekCard, test, trafficWithoutPack, typeName, type SeenCard } from './phones';
 
 // Words mode: civilians share a word, the spy knows only its category and types a guess.
 const WORD_PACKS = [
@@ -46,12 +46,10 @@ test('a round of words: the spy reads the category and types the word', async ({
   expect(civilians.every((c) => c.role === '')).toBe(true); // no roles with words
   expect(WORD_PACKS).toContain(spyCard.category);
 
-  // The word never reaches the spy's phone before the results. The list of packs is public, and a
-  // few words are pack names too ("Counter-Strike" has its own pack): leave those names out.
-  const packName = `"name":${JSON.stringify(word)},"wordCount":`;
-  const traffic = spy.frames.join('\n');
+  // The word never reaches the spy's phone before the results.
+  const traffic = trafficWithoutPack(spy, word);
   expect(traffic).toContain('"isSpy":true'); // we do see this phone's traffic
-  expect(traffic.replaceAll(packName, '')).not.toContain(word);
+  expect(traffic).not.toContain(word);
 
   // The spy types it in lower case.
   await spy.page.getByRole('button', { name: /Я шпион — назвать слово/ }).click();

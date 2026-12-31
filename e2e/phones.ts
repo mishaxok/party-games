@@ -66,6 +66,13 @@ export async function openPhone(browser: Browser, name: string): Promise<Phone> 
   return { name, page, frames };
 }
 
+/**
+ * What the server has sent to this phone, without the pack called like the word. The list of packs is
+ * public, and a few words are names of packs too ("Minecraft" has a pack of its own): that is no leak.
+ */
+export const trafficWithoutPack = ({ frames }: Phone, word: string) =>
+  frames.join('\n').replaceAll(`"name":${JSON.stringify(word)},"wordCount":`, '');
+
 export const rules = (page: Page) => page.getByRole('dialog', { name: 'Как играть' });
 
 /** Opens the rules with the "?" button, reads them to the end and closes. */

@@ -1,5 +1,5 @@
 import { expect, type Browser } from '@playwright/test';
-import { gatherInRoom, openPhone, peekCard, peekCards, playerRow, test, type SeenCard } from './phones';
+import { gatherInRoom, openPhone, peekCard, peekCards, playerRow, test, trafficWithoutPack, type SeenCard } from './phones';
 
 // The spy is voted out but may still win: one try to name the word, 45 seconds.
 
@@ -40,7 +40,7 @@ test('caught, but the spy names the word and wins; a reload keeps the try', asyn
   await spy.page.reload();
   await expect(spy.page.getByText('Тебя вычислили. Одна попытка!')).toBeVisible();
   await spy.page.getByLabel('Твой ответ').fill(word.toLowerCase());
-  for (const frame of spy.frames) expect(frame).not.toContain(word); // not before the answer
+  expect(trafficWithoutPack(spy, word)).not.toContain(word); // not before the answer
   await spy.page.getByRole('button', { name: 'Назвать', exact: true }).click();
 
   for (const { page } of phones) {
@@ -52,7 +52,7 @@ test('caught, but the spy names the word and wins; a reload keeps the try', asyn
 test('caught, and the last try is wrong: the civilians win', async ({ browser }) => {
   const { phones, spy, word } = await caughtSpy(browser);
   await spy.page.getByLabel('Твой ответ').fill('Абракадабра');
-  for (const frame of spy.frames) expect(frame).not.toContain(word);
+  expect(trafficWithoutPack(spy, word)).not.toContain(word);
   await spy.page.getByRole('button', { name: 'Назвать', exact: true }).click();
 
   for (const { page } of phones) {
