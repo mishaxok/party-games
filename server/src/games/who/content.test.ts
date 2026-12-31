@@ -92,10 +92,10 @@ describe('a mistake in the content is named, with its card', () => {
     ['a line less', (d) => d.lines.lobby.pop(), 'lines.lobby'],
     ['another silent line', (d) => (d.silentOn.sync = [d.lines.lobby[0]]), 'silentOn.sync'],
   ])('a translation is the same but for the texts: %s', (_, spoil, id) => {
-    const { ru, uk } = loadWhoContents(`${root}content`);
+    const { ru, uk, en } = loadWhoContents(`${root}content`);
     const spoilt = structuredClone(uk);
     spoil(spoilt);
-    expect(checkTranslation(ru, uk)).toEqual([]);
+    for (const translated of [uk, en]) expect(checkTranslation(ru, translated)).toEqual([]);
     expect(checkTranslation(ru, spoilt)).toContain(`${id}: not as in the Russian file`);
   });
 

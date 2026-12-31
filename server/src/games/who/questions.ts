@@ -53,7 +53,7 @@ const EVENT_NAMES: Record<LineEvent, string> = {
   sync_end: 'Конец «Синхрона»',
 };
 
-const TITLES: Record<WhoLang, string> = { ru: '', uk: ': українською' };
+const TITLES: Record<WhoLang, string> = { ru: '', uk: ': українською', en: ': in English' };
 
 export const questionsFile = (lang: WhoLang) => (lang === 'ru' ? 'docs/QUESTIONS.md' : `docs/QUESTIONS.${lang}.md`);
 

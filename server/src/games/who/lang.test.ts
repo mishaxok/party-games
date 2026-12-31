@@ -32,14 +32,15 @@ describe('the language of the questions', () => {
     expect(table.view().game.settings.lang).toBe('uk');
   });
 
-  it.each(WHO_PROGRAMS)('every text of an evening is in it: %s', (program) => {
-    const table = new Table(program === 'sync' ? 2 : 4, { program, length: 'long', lang: 'uk' });
+  const evenings = WHO_PROGRAMS.flatMap((program) => (['uk', 'en'] as const).map((lang) => [program, lang] as const));
+  it.each(evenings)('every text of an evening is in it: %s, %s', (program, lang) => {
+    const table = new Table(program === 'sync' ? 2 : 4, { program, length: 'long', lang });
     expect(table.start()).toBe('ok');
     const shown = shownOn(table);
     const russian = new Set(longTexts('ru'));
-    for (const text of longTexts('uk')) russian.delete(text);
+    for (const text of longTexts(lang)) russian.delete(text);
     expect([...russian].filter((text) => shown.includes(text))).toEqual([]);
-    expect(longTexts('uk').some((text) => shown.includes(text))).toBe(true);
+    expect(longTexts(lang).some((text) => shown.includes(text))).toBe(true);
   });
 
   it('what the room has seen in one language is not new in another', () => {

@@ -67,6 +67,8 @@ test('"Кто из нас?": the questions are in the language of the host, the 
   await expect(ru!.getByText('Язык вопросов: Українська')).toBeVisible();
   await languages.getByRole('radio', { name: 'Русский' }).click();
   await expect(ru!.getByText('Язык вопросов')).toBeHidden(); // it is the language of the site anyway
+  await languages.getByRole('radio', { name: 'English' }).click();
+  await expect(ru!.getByText('Язык вопросов: English')).toBeVisible();
   await languages.getByRole('radio', { name: 'Українська' }).click();
 
   await uk!.getByRole('radio', { name: 'Синхрон' }).click();

@@ -230,7 +230,7 @@ export function checkWhoContent(data: unknown): ContentCheck {
 export type WhoContents = Readonly<Record<WhoLang, WhoContent>>;
 
 /** Letters that a text of this language can't have: it was left untranslated. */
-const FOREIGN: Record<WhoLang, RegExp> = { ru: /[іїєґ]/iu, uk: /[ыэъё]/iu };
+const FOREIGN: Record<WhoLang, RegExp> = { ru: /[іїєґ]/iu, uk: /[ыэъё]/iu, en: /\p{Script=Cyrillic}/u };
 
 /** Everything but the texts, by the id it belongs to: this must be the same in every language. */
 function skeletonOf({ levels, stops, triples, sync, remix, context, topics, facts, silentOn, lines }: WhoContent): Map<string, string> {
@@ -298,5 +298,5 @@ function loadFile(contentDir: string, lang: WhoLang, original?: WhoContent): Who
 /** Throws with the file name and the problems: a mistake stops the server at startup, not a game later. */
 export function loadWhoContents(contentDir: string): WhoContents {
   const ru = loadFile(contentDir, 'ru');
-  return { ru, uk: loadFile(contentDir, 'uk', ru) };
+  return { ru, uk: loadFile(contentDir, 'uk', ru), en: loadFile(contentDir, 'en', ru) };
 }
