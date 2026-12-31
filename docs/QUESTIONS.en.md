@@ -1175,6 +1175,31 @@ Something you take on a hike · Food you eat at night · A reason to be late · 
 - 🔴 How do you feel about nudist beaches? `context.21`
 - 🔴 What do you think of tequila? `context.22`
 
+## Повтори лицо
+
+Все делают селфи с таким лицом, потом выбирают лучшее.
+
+- 🟢 😱 The bill arrives with one more zero than you had in mind `mimic.1`
+- 🟢 😬 You wave happily to a friend. It is not your friend `mimic.2`
+- 🟢 😌 The first second at home with your shoes off `mimic.3`
+- 🟢 🥶 The hot water runs out in the middle of a shower `mimic.4`
+- 🟢 😋 The last piece of cake, and nobody is looking `mimic.5`
+- 🟢 🤥 Saying “I’m on my way” from under a blanket `mimic.6`
+- 🟢 🙃 You are given the same blanket for the third time. Look happy `mimic.7`
+- 🟢 🤔 The mechanic explains the problem. The only word you get is “expensive” `mimic.8`
+- 🟢 😤 Somebody ate your food from the fridge. And they are in this room `mimic.9`
+- 🟢 🤩 There is a forgotten banknote in your old jacket `mimic.10`
+- 🟢 🫣 The voice message is sent. To the wrong chat `mimic.11`
+- 🟢 🥹 The cat comes to sit on you for the first time in a year `mimic.12`
+- 🟡 😇 The boss asks who did this `mimic.13`
+- 🟡 🥴 The morning after “just one drink” `mimic.14`
+- 🟡 😳 Your ex is at the same party. And is coming over `mimic.15`
+- 🟡 🤐 A friend shows you a new tattoo and wants an honest opinion `mimic.16`
+- 🟡 🫠 An hour into the meeting you notice that your camera has been on `mimic.17`
+- 🔴 🥵 The date is going great. And then your mother calls `mimic.18`
+- 🔴 😶 Your mother helps you move and opens that very box `mimic.19`
+- 🔴 😮 In the morning the neighbour from behind the wall says hello and winks `mimic.20`
+
 ## Реплики рассказчика
 
 `{name}` — имя игрока.

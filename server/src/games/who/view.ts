@@ -66,6 +66,8 @@ function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: str
         if (!battle?.outcome || !trip.anonymous) return view;
         return { ...view, battle: { ...battle, outcome: { ...battle.outcome, votes: null } } };
       }
+      case 'mimic':
+        return view.outcome && trip.anonymous ? { ...view, outcome: { ...view.outcome, votes: null } } : view;
       case 'context':
         return view.outcome && trip.anonymous ? { ...view, outcome: { ...view.outcome, votes: null } } : view;
       case 'twoTruths': {

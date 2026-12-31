@@ -1,6 +1,6 @@
 // What a card is for the trip. Time, "Next", other questions and the queue of heroes are the trip's
 // (trip.ts): a card knows only what is asked, what may be answered and what is shown.
-import type { WhoContextCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
+import type { WhoContextCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoMimicCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
 import type { Happening } from '../narrator.js';
 import type { Points } from '../scoring.js';
 import type { CardFacts } from '../tally.js';
@@ -15,6 +15,7 @@ export type CardView =
   | Omit<WhoFinalCard, keyof CommonView>
   | Omit<WhoWhoseCard, keyof CommonView>
   | Omit<WhoSyncCard, keyof CommonView>
+  | Omit<WhoMimicCard, keyof CommonView>
   /** Their texts are not the card's: they come later, or are not the same for everybody. */
   | (Omit<WhoHeroTruthCard, keyof CommonView> & Pick<WhoHeroTruthCard, 'text'>)
   | (Omit<WhoTruthCard, keyof CommonView> & Pick<WhoTruthCard, 'text'>)
@@ -47,6 +48,12 @@ export interface CardModule<Card extends TripCard, Data> {
   submit(data: Data, playerId: string, answer: unknown): Data | null;
   /** Cards where players write (writing.ts): what is typed so far, `texts` as the phone sent it. null: it can't be that. */
   draft?(data: Data, playerId: string, texts: unknown): Data | null;
+  /** Cards where players take photos: a new one, by its id. null: it is not wanted now. */
+  takePhoto?(data: Data, playerId: string, photoId: string): Data | null;
+  /** Ids of the photos it still needs: the others are deleted, and all of them with the card. */
+  photos?(data: Data): readonly string[];
+  /** Does answering take the players out of the page now? Then a lost connection is no reason not to wait for them. */
+  isAway?(data: Data): boolean;
   /** The answers are over: what was typed but not sent counts now. */
   endStep?(data: Data): Data;
   /**

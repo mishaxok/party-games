@@ -23,7 +23,7 @@ import type { WhoContent } from './content.js';
 import { addGuesses } from './knowing.js';
 import { endHappenings, jokerHappenings, lineFor, tableHappenings, type Happening } from './narrator.js';
 import {
-  aboutUsPlan, allowedStops, anotherCard, buildPlan, cardById, dealAboutUs, dealContext, dealFact, dealFinal, dealHeroTruth, dealQuips,
+  aboutUsPlan, allowedStops, anotherCard, buildPlan, cardById, dealAboutUs, dealContext, dealFact, dealFinal, dealHeroTruth, dealMimic, dealQuips,
   dealRemix, dealRound, dealTopics, dealWhose, FINAL_STOP,
   jokesPlan, liesPlan, nextHero, questionAboutUs, syncCard, syncPlan, type Questions, type TripCard,
 } from './plan.js';
@@ -43,7 +43,7 @@ export const WAITING_LINE_MS = 10_000;
 const CLOCK_SLACK_MS = 500;
 
 type Result = SlotResult<WhoSlot, WhoErrorCode>;
-type Content = Pick<WhoContent, 'lines' | 'triples' | 'facts' | 'topics' | 'silentOn' | 'sync' | 'remix' | 'context'> & Questions;
+type Content = Pick<WhoContent, 'lines' | 'triples' | 'facts' | 'topics' | 'silentOn' | 'sync' | 'remix' | 'context' | 'mimic'> & Questions;
 
 const refuse = (error: WhoErrorCode): Result => ({ ok: false, error });
 const withTrip = (slot: WhoSlot, trip: Trip): WhoSlot => ({ ...slot, state: { phase: 'playing', trip } });
@@ -203,6 +203,7 @@ function openCard(slot: WhoSlot, trip: Trip, index: number, ctx: GameContext, co
   if (type === 'truthWorld') return showCard(slot, opened, dealFact(content, id, ctx.players.length, ctx.random), ctx);
   if (type === 'remix') return showCard(slot, opened, dealRemix(content, id, slot.settings.level, known, ctx.players, ctx.random), ctx);
   if (type === 'context') return showCard(slot, opened, dealContext(content, id, slot.settings.level, known, ctx.players, ctx.random), ctx);
+  if (type === 'mimic') return showCard(slot, opened, dealMimic(content, id, slot.settings.level, known, ctx.random), ctx);
   if (type === 'sync') return showCard(slot, opened, syncCard(content, id), ctx);
   const planned = cardById(content, id);
   if (planned.type === 'truthHero') return showCard(slot, opened, dealHeroTruth(planned, ctx.players.length, ctx.random), ctx);
@@ -357,6 +358,7 @@ function isChoiceOver({ step }: Trip, { card, data, cancelled }: CurrentCard, ct
   const module = CARD_MODULES[card.type];
   const waiting = module.waitsFor(data).filter((id) => !module.hasAnswered(data, id));
   if (waiting.length === 0) return true;
+  if (module.isAway?.(data)) return false; // they come back with the photo
   const needed = module.cannotDoWithout(data);
   if (needed !== null && waiting.includes(needed) && isMissing(needed, ctx)) return true;
   // Nobody at all is here: let the time run, they may all be in the same tunnel.
@@ -371,7 +373,9 @@ function settle(slot: WhoSlot, ctx: GameContext, content: Content): WhoSlot {
   const enough = minPlayersOf(before.program);
   if (ctx.players.length < enough) return finish(slot, before, ctx, content, true);
   const here = ctx.players.filter((p) => p.offlineSince === null).length;
-  const fewSince = here < enough ? (before.fewSince ?? ctx.now) : null;
+  // Taking a photo they are away from the page, not from the game.
+  const areAway = before.step.kind === 'choice' && before.current !== null && CARD_MODULES[before.current.card.type].isAway?.(before.current.data);
+  const fewSince = here < enough && !areAway ? (before.fewSince ?? ctx.now) : null;
   if (fewSince !== null && ctx.now >= fewSince + WAIT_PLAYERS_MS) return finish(slot, before, ctx, content, true);
   const trip: Trip = { ...before, fewSince, at: ctx.now };
   if (trip.step.kind === 'choice' && trip.current && isChoiceOver(trip, trip.current, ctx)) {
@@ -392,7 +396,7 @@ export function deadlineOf(slot: WhoSlot, ctx: GameContext): number | null {
   const moments: number[] = [];
   if (step.endsAt !== null) moments.push(step.endsAt);
   if (fewSince !== null) moments.push(fewSince + WAIT_PLAYERS_MS);
-  if (step.kind === 'choice' && current) {
+  if (step.kind === 'choice' && current && !CARD_MODULES[current.card.type].isAway?.(current.data)) {
     const module = CARD_MODULES[current.card.type];
     for (const { id, offlineSince } of ctx.players) {
       if (offlineSince !== null && !module.hasAnswered(current.data, id)) moments.push(offlineSince + WAIT_OFFLINE_MS);
@@ -412,8 +416,8 @@ export function playerLeft(slot: WhoSlot, ctx: GameContext, playerId: string, co
   const trip = tripOf(slot);
   if (!trip) return { ...slot, memory: slot.state ? memory : { ...memory, avatars: onlyHere(memory.avatars, ctx) } };
   let { current } = trip;
-  // A card that has shown something may still ask for more.
-  if (current && (trip.step.kind === 'choice' || CARD_MODULES[current.card.type].goOn)) {
+  // A card that has shown something may still ask for more, or show a photo of theirs.
+  if (current && (trip.step.kind === 'choice' || CARD_MODULES[current.card.type].goOn || CARD_MODULES[current.card.type].photos)) {
     const data: unknown = CARD_MODULES[current.card.type].playerLeft(current.data, playerId);
     const jokers = current.jokers.filter((id) => id !== playerId);
     current = data === 'cancelled' ? { ...current, jokers, cancelled: true } : { ...current, jokers, data };
@@ -463,6 +467,23 @@ export function draft(slot: WhoSlot, ctx: GameContext, playerId: string, step: u
   const after = settle(withTrip(slot, { ...trip, current: { ...current, data } }), ctx, content);
   const quiet = !module.hasAnswered(current.data, playerId) && tripOf(after)?.step.id === step;
   return { ok: true, slot: after, quiet };
+}
+
+/** A photo of this player has come, not through the socket: it doesn't say for which step. */
+export function takePhoto(slot: WhoSlot, ctx: GameContext, playerId: string, photoId: string, content: Content): Result {
+  const trip = tripOf(slot);
+  if (!trip) return refuse('NO_GAME');
+  const { current } = trip;
+  if (trip.step.kind !== 'choice' || !current) return refuse('STEP_OVER');
+  const data: unknown = CARD_MODULES[current.card.type].takePhoto?.(current.data, playerId, photoId) ?? null;
+  if (data === null) return refuse('INVALID_ACTION');
+  return { ok: true, slot: settle(withTrip(slot, hurry({ ...trip, current: { ...current, data } }, ctx, content)), ctx, content) };
+}
+
+/** The photos on the card in play: with the next card, and with the trip, they are gone. */
+export function photosOf(slot: WhoSlot): readonly string[] {
+  const current = tripOf(slot)?.current;
+  return current ? (CARD_MODULES[current.card.type].photos?.(current.data) ?? []) : [];
 }
 
 /** Everybody waits for one player, and not for the first second: a line once a stop. It never says for whom. */

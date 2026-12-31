@@ -11,7 +11,7 @@ import { parseWhoMove, type WhoMove } from './moves.js';
 import { tripRecord } from './record.js';
 import { catalogOf, changeSettings, confirmAdult, defaultSettings, questionsIn } from './settings.js';
 import { newWhoSlot, tripOf, type WhoSlot } from './state.js';
-import { answer, backToLobby, canStart, deadlineOf, draft, lookAgain, next, playerLeft, sayIsSame, startTrip, swapCard } from './trip.js';
+import { answer, backToLobby, canStart, deadlineOf, draft, lookAgain, next, photosOf, playerLeft, sayIsSame, startTrip, swapCard, takePhoto } from './trip.js';
 import { whoLobbyView, whoView, type WhoLobbyView, type WhoPlayView } from './view.js';
 
 export type WhoDefinition = GameDefinition<WhoSlot, WhoMove, WhoErrorCode, WhoCatalogInfo, WhoLobbyView, WhoPlayView>;
@@ -60,6 +60,10 @@ export function whoGame(contents: WhoContents, { metrics, trips }: WhoServices):
         case 'toLobby':
           return backToLobby(slot, ctx, playerId);
       }
+    },
+    photos: {
+      take: (slot, playerId, photoId, ctx) => takePhoto(slot, ctx, playerId, photoId, playedIn(slot)),
+      needed: photosOf,
     },
     deadline: deadlineOf,
     phase: (state) => state.phase,
