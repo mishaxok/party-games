@@ -18,7 +18,8 @@
   Внутренний порт 9300 (`INTERNAL_PORT`, server/src/internal.ts, не публикуется через Cloudflare):
   `GET /status` → `{"rooms","roundsInProgress","playersOnline"}` для скриптов деплоя, `GET /metrics` — для
   Prometheus (см. «Метрики»).
-- Логи: pino (server/src/logger.ts), JSON-строки в stdout (`docker logs party`); в dev (без
+- Логи: pino (server/src/logger.ts), JSON-строки в stdout. В проде их хранит системный журнал (journald, compose.yaml), деплой их не стирает:
+  `journalctl CONTAINER_NAME=party -o cat` — все, `docker logs party` — только от текущего контейнера; в dev (без
   `NODE_ENV=production`) — читаемые строки. `LOG_FORMAT=json|pretty`, `LOG_LEVEL` (по умолчанию info).
   Пишем старт/остановку, комнаты и раунды (код комнаты, числа, исход), ошибки. Никогда — имена, токены,
   локации, догадки, тексты игроков: logger.test.ts проводит раунд и проверяет это; ключи `name`, `token`,
@@ -161,7 +162,7 @@
 - Отказы считает `party_blocked_total{kind}`; в логе — строка `too many requests, refused` не чаще раза в минуту на вид.
 - Телефону — `TOO_MANY_TRIES`; сохранённую сессию он при этом не стирает.
 - SQL: значения только через `?`. db/injection.test.ts падает, если вставить их в текст запроса.
-- compose.yaml: 512 МБ памяти, 2 ядра, 200 процессов, лог до 30 МБ — чтобы атака на сайт не положила домашний сервер.
+- compose.yaml: 512 МБ памяти, 2 ядра, 200 процессов; размер лога ограничивает journald — чтобы атака на сайт не положила домашний сервер.
 - E2E: каждый тест ходит со своего адреса (`homeHeaders` в e2e/phones.ts), иначе они упрутся в лимиты.
 
 ## Деплой
