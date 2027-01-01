@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Drawing, SavedSession } from '@party/shared';
-import { loadDrawing, loadPhoto, type PhotoOutcome } from './api';
+import type { Drawing, SavedSession, Warp } from '@party/shared';
+import { loadDrawing, loadPhoto, loadWarp, type PhotoOutcome } from './api';
 import { useAlbum } from './PhotoAlbum';
 import { usePhotoTexts } from './texts';
 
@@ -106,6 +106,15 @@ export function RoomPhoto({ id, label, children }: RoomPhotoProps) {
 export function RoomDrawing({ id, children }: { id: string; children: (drawing: Drawing) => ReactNode }) {
   return (
     <Loaded id={id} known={useAlbum().drawings} load={loadDrawing} words={usePhotoTexts().drawing}>
+      {children}
+    </Loaded>
+  );
+}
+
+/** What somebody has done to their face, by its id. */
+export function RoomWarp({ id, children }: { id: string; children: (warp: Warp) => ReactNode }) {
+  return (
+    <Loaded id={id} known={useAlbum().warps} load={loadWarp} words={usePhotoTexts()}>
       {children}
     </Loaded>
   );

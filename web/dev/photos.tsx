@@ -1,11 +1,13 @@
-// A page to try the photos and the drawings over them on a real phone, without a trip around them: `npm run photos:try`.
+// A page to try the photos, the drawings over them and the stretching on a real phone, without a trip around them: `npm run photos:try`.
 // Not a part of the site: `npm run build` doesn't see it. The server: server/src/photos/try.fixture.ts.
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Drawing, DrawingEntry, SavedSession } from '@party/shared';
+import type { Drawing, DrawingEntry, SavedSession, Warp, WarpEntry } from '@party/shared';
 import { Avatars } from '../src/games/who/Avatar';
 import { DrawingPad } from '../src/games/who/DrawingPad';
 import { Portrait } from '../src/games/who/Portrait';
+import { Stretched } from '../src/games/who/Stretched';
+import { StretchPad } from '../src/games/who/StretchPad';
 import { PhotoAlbum } from '../src/photos/PhotoAlbum';
 import { PhotoTaker } from '../src/photos/PhotoTaker';
 import type { AnyRoom } from '../src/room/game';
@@ -16,7 +18,7 @@ import '../src/index.css';
 import '../src/settings/themes.css';
 
 /** As try.fixture.ts shows its room. */
-type TryRoom = AnyRoom & { game: { photos: Record<string, string>; entry: DrawingEntry; drawings: Record<string, Drawing> } };
+type TryRoom = AnyRoom & { game: { photos: Record<string, string>; entry: DrawingEntry; drawings: Record<string, Drawing>; face: WarpEntry; faces: Record<string, Warp> } };
 
 /** The first phone opens a room; its code goes into the address for the others. A reload comes back to the same place. */
 async function enter() {
@@ -71,12 +73,13 @@ function TryPhotos() {
 
   if (problem) return <p className="error">{problem}</p>;
   if (!room || !session) return null;
-  const { photos, entry, drawings } = room.game;
+  const { photos, entry, drawings, face, faces } = room.game;
   const photo = photos[session.playerId] ?? null;
 
-  async function send(drawing: Drawing) {
+  const draft = async (work: Drawing | Warp) => (await sendMove({ type: 'draft', texts: work } as { type: string })).ok;
+  async function send(work: Drawing | Warp) {
     setBusy(true);
-    const { ok } = await sendMove({ type: 'answer', answer: drawing } as { type: string });
+    const { ok } = await sendMove({ type: 'answer', answer: work } as { type: string });
     setBusy(false);
     return ok;
   }
@@ -96,7 +99,19 @@ function TryPhotos() {
             step={STEP}
             busy={busy}
             connected={connected}
-            onDraft={async (drawing) => (await sendMove({ type: 'draft', texts: drawing } as { type: string })).ok}
+            onDraft={draft}
+            onSend={send}
+          />
+          <StretchPad
+            key={`face ${photo}`}
+            entry={face}
+            playerId={session.playerId}
+            photo={photo}
+            label="Your face"
+            step={STEP}
+            busy={busy}
+            connected={connected}
+            onDraft={draft}
             onSend={send}
           />
           <PhotoTaker sent={photo} connected={connected} />
@@ -106,6 +121,7 @@ function TryPhotos() {
               <section key={id} className="card">
                 <h2>{name}</h2>
                 <Portrait playerId={id} photo={photos[id] ?? null} label={name} drawing={drawings[id] ?? []} />
+                {faces[id] && <Stretched playerId={id} photo={photos[id] ?? null} label={`${name}, stretched`} warp={faces[id]} />}
               </section>
             ))}
         </PhotoAlbum>

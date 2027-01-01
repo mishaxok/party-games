@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { WHO_NO_PHOTO, type WhoMimicCard, type WhoStep } from '@party/shared';
 import { PhotoTaker } from '../../photos/PhotoTaker';
 import { RoomPhoto } from '../../photos/Picture';
@@ -28,25 +29,14 @@ export function MimicStep({ card, names, step, playerId, connected, line }: Prop
           {pictures && (
             <>
               <p className="muted hint">{text.choose}</p>
-              <ul className="photo-list">
-                {pictures.map(({ authorId, photo }) => {
-                  const isOwn = authorId === playerId;
-                  const name = names[authorId] ?? '';
-                  return (
-                    <li key={authorId} className={mine === authorId ? 'selected' : ''}>
-                      {photo && <RoomPhoto id={photo} label={name} />}
-                      {/* Its area is the whole tile, the photo too (index.css). */}
-                      <button type="button" aria-pressed={mine === authorId} disabled={busy || !connected || !canVote || isOwn} onClick={() => void send(authorId)}>
-                        <Avatar id={authorId} />
-                        <span>
-                          {name}
-                          {isOwn && <span className="small"> ({text.yours})</span>}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <FaceVote
+                faces={pictures.map(({ authorId, photo }) => ({ authorId, picture: photo && <RoomPhoto id={photo} label={names[authorId] ?? ''} /> }))}
+                names={names}
+                playerId={playerId}
+                mine={mine}
+                canVote={canVote && connected && !busy}
+                onVote={(authorId) => void send(authorId)}
+              />
             </>
           )}
         </>
@@ -77,5 +67,40 @@ export function Selfie({ entry, hint, busy, connected, send }: SelfieProps) {
         </button>
       )}
     </>
+  );
+}
+
+interface FaceVoteProps {
+  faces: { authorId: string; picture: ReactNode }[];
+  names: Record<string, string>;
+  playerId: string;
+  /** Whose face this player has chosen. */
+  mine: string | null;
+  canVote: boolean;
+  onVote: (authorId: string) => void;
+}
+
+/** Tiles with the faces and the names: any but one's own can be chosen. */
+export function FaceVote({ faces, names, playerId, mine, canVote, onVote }: FaceVoteProps) {
+  const text = useWhoTexts().mimic;
+  return (
+    <ul className="photo-list">
+      {faces.map(({ authorId, picture }) => {
+        const isOwn = authorId === playerId;
+        return (
+          <li key={authorId} className={mine === authorId ? 'selected' : ''}>
+            {picture}
+            {/* Its area is the whole tile, the photo too (index.css). */}
+            <button type="button" aria-pressed={mine === authorId} disabled={!canVote || isOwn} onClick={() => onVote(authorId)}>
+              <Avatar id={authorId} />
+              <span>
+                {names[authorId] ?? ''}
+                {isOwn && <span className="small"> ({text.yours})</span>}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

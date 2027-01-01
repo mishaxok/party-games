@@ -1,6 +1,6 @@
 // Talking to /api/photos and /api/drawings (server/src/photos/http.ts). The key to the photos is the player's place in the
 // room; it goes in a header, so a photo can't be an <img src>: Picture.tsx draws it.
-import { DRAWINGS_API, PHOTOS_API, photoAuthorization, type PhotoErrorCode, type PhotoResponse, type Drawing, type SavedSession } from '@party/shared';
+import { DRAWINGS_API, PHOTOS_API, photoAuthorization, type PhotoErrorCode, type PhotoResponse, type Drawing, type SavedSession, type Warp } from '@party/shared';
 
 export type PhotoProblem = PhotoErrorCode | 'NETWORK';
 export type PhotoOutcome<T> = { ok: true; value: T } | { ok: false; problem: PhotoProblem };
@@ -30,6 +30,10 @@ export const sendPhoto = (session: SavedSession, photo: Blob): Promise<PhotoOutc
 
 export const loadPhoto = (session: SavedSession, id: string): Promise<PhotoOutcome<Blob>> =>
   request(session, `${PHOTOS_API}/${encodeURIComponent(id)}`, {}, (res) => res.blob());
+
+/** What was done to a face comes from the same place: the card knows which of the two an id is. */
+export const loadWarp = (session: SavedSession, id: string): Promise<PhotoOutcome<Warp>> =>
+  request(session, `${DRAWINGS_API}/${encodeURIComponent(id)}`, {}, async (res) => (await res.json()) as Warp);
 
 export const loadDrawing = (session: SavedSession, id: string): Promise<PhotoOutcome<Drawing>> =>
   request(session, `${DRAWINGS_API}/${encodeURIComponent(id)}`, {}, async (res) => (await res.json()) as Drawing);

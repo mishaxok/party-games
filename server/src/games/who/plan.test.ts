@@ -46,7 +46,7 @@ describe('buildPlan', () => {
           const settings = settingsOf({ length, jokes, whose, heroTruth, facts, remix, context });
           const special = chosenSpecialCards(settings, players);
           const plan = buildPlan(content, settings, nothingSeen, random, players);
-          const isCamera = (type: string) => type === 'mimic' || type === 'doodle';
+          const isCamera = (type: string) => (CAMERA_CARDS as readonly string[]).includes(type);
           expect(plan.map((stop) => stop.cards.map(({ type }) => (isCamera(type) ? 'camera' : type)))).toEqual(
             special.map((card, i) => [...(card ? ['vote', 'vote', 'hero', 'hero'] : ['vote', 'vote', 'vote', 'hero', 'hero']), ...(cameraStops(settings).includes(i) ? ['camera'] : []), ...(card ? [card] : [])]),
           );
@@ -57,13 +57,18 @@ describe('buildPlan', () => {
     }
   });
 
-  it('cards with a camera: one of the two on a normal trip, both on a long one, in any order', () => {
+  it('cards with a camera: one of the three on a normal trip, two on a long one, in any order', () => {
     const random = seeded(3);
     const dealt = (patch: Partial<WhoSettings>) =>
-      Array.from({ length: 40 }, () => buildPlan(content, settingsOf(patch), nothingSeen, random, 4).flatMap(({ cards }) => cards.map(({ type }) => type)).filter((type) => type === 'mimic' || type === 'doodle').join());
+      Array.from({ length: 40 }, () => buildPlan(content, settingsOf(patch), nothingSeen, random, 4).flatMap(({ cards }) => cards.map(({ type }) => type)).filter((type) => (CAMERA_CARDS as readonly string[]).includes(type)).join());
     expect(new Set(dealt({ length: 'short' }))).toEqual(new Set(['']));
-    expect(new Set(dealt({ length: 'normal' }))).toEqual(new Set(['mimic', 'doodle']));
-    expect(new Set(dealt({ length: 'long' }))).toEqual(new Set(['mimic,doodle', 'doodle,mimic']));
+    expect(new Set(dealt({ length: 'normal' }))).toEqual(new Set(['mimic', 'doodle', 'warp']));
+    expect(new Set(dealt({ length: 'long' }))).toEqual(new Set(['mimic,doodle', 'doodle,mimic', 'mimic,warp', 'warp,mimic', 'doodle,warp', 'warp,doodle']));
+    // What the room has had comes last, the latest at the very end.
+    const after = (seenCards: string[], length: 'normal' | 'long') =>
+      new Set(Array.from({ length: 20 }, () => buildPlan(content, settingsOf({ length }), { seenCards, seenStops: [] }, random, 4).flatMap(({ cards }) => cards.map(({ type }) => type)).filter((type) => (CAMERA_CARDS as readonly string[]).includes(type)).join()));
+    expect(after(['mimic.1', 'doodle.1'], 'normal')).toEqual(new Set(['warp']));
+    expect(after(['warp.2', 'doodle.1', 'mimic.1', 'doodle.3'], 'long')).toEqual(new Set(['warp,mimic']));
     for (const length of ['normal', 'long'] as const) expect(new Set(dealt({ length, camera: false }))).toEqual(new Set(['']));
     // With no special cards it is the last of its stop.
     const plain = buildPlan(content, settingsOf({ ...PLAIN, camera: true }), nothingSeen, random, 4);
@@ -112,7 +117,7 @@ describe('buildPlan', () => {
     const random = seeded(5);
     const friends = Array.from({ length: 200 }, () => buildPlan(content, settingsOf({ level: 1 }), nothingSeen, random, 4))
       .flat()
-      .flatMap((stop) => stop.cards.filter(({ type }) => type !== 'truthWorld' && type !== 'mimic' && type !== 'doodle').map((card) => cardById(content, card.id).level));
+      .flatMap((stop) => stop.cards.filter(({ type }) => type !== 'truthWorld' && !(CAMERA_CARDS as readonly string[]).includes(type)).map((card) => cardById(content, card.id).level));
     const share = friends.filter((level) => level === 1).length / friends.length;
     expect(share).toBeGreaterThan(0.6);
     expect(share).toBeLessThan(0.85);
@@ -174,6 +179,7 @@ describe('the queue of heroes', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const table = new Table(count, { length: 'long', level: 0 }, seed);
       table.start();
+      const hasDoodle = table.trip.plan.some(({ cards }) => cards.some(({ type }) => type === 'doodle'));
       const heroes: string[] = [];
       let last: string | null = null; // some cards ask twice
       while (table.view().phase === 'playing') {
@@ -183,7 +189,8 @@ describe('the queue of heroes', () => {
         if (table.trip.step.kind === 'choice') table.answerAll();
         else expect(table.next()).toBe('ok'); // or this would never end
       }
-      expect(heroes).toHaveLength(15);
+      // "Finish the friend" has a hero, too, but not every long trip has that card.
+      expect(heroes).toHaveLength(hasDoodle ? 15 : 14);
       heroes.forEach((hero, i) => expect(hero).not.toBe(heroes[i - 1]));
       const times = table.ids.map((id) => heroes.filter((hero) => hero === id).length);
       expect(Math.max(...times) - Math.min(...times)).toBeLessThanOrEqual(1);

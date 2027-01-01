@@ -1,7 +1,7 @@
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { openPhone, test, typeName, type Phone } from './phones';
 
-// Selfies and drawings on several phones: "Повтори лицо" and "Дорисуй друга", both on a long trip, and the final "По кругу".
+// Selfies and drawings on several phones: "Повтори лицо", "Дорисуй друга" and "Растяни лицо" on a trip, and the final "По кругу".
 
 const choice = (page: Page) => page.locator('.choice-list button');
 const onAll = (phones: Phone[], check: (page: Page) => Promise<void>) => Promise.all(phones.map(({ page }) => check(page)));
@@ -22,16 +22,18 @@ async function gather(browser: Browser, names: string[]): Promise<Phone[]> {
   return phones;
 }
 
-/** What the camera app would give back: a picture of one colour, bigger than the site sends. */
-async function takePhoto(page: Page, colour: string) {
-  const base64 = await page.evaluate((fill) => {
+/** What the camera app would give back: a picture of one colour, maybe with another right half, bigger than the site sends. */
+async function takePhoto(page: Page, colour: string, right = colour) {
+  const base64 = await page.evaluate(([fill, other]) => {
     const canvas = document.createElement('canvas');
     [canvas.width, canvas.height] = [900, 1200];
     const pen = canvas.getContext('2d')!;
-    pen.fillStyle = fill;
+    pen.fillStyle = fill!;
     pen.fillRect(0, 0, 900, 1200);
+    pen.fillStyle = other!;
+    pen.fillRect(450, 0, 450, 1200);
     return canvas.toDataURL('image/jpeg').split(',')[1]!;
-  }, colour);
+  }, [colour, right]);
   await page.locator('input[type=file]').setInputFiles({ name: 'selfie.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(base64, 'base64') });
 }
 
@@ -43,10 +45,10 @@ const colourOf = (page: Page, label: string) =>
     return r! > 200 ? 'red' : g! > 100 ? 'green' : b! > 200 ? 'blue' : 'other';
   });
 
-type Kind = 'mimic' | 'doodle';
+type Kind = 'mimic' | 'doodle' | 'warp';
 const nextButton = (page: Page) => page.getByRole('button', { name: 'Дальше' });
 
-/** A long trip with no special cards: both cards with a camera, at the second and the fourth stop, in any order. */
+/** A long trip with no special cards and no final: two of the cards with a camera, at the second and the fourth stop. */
 async function setOff(phones: Phone[]): Promise<void> {
   const [host, guest] = phones;
   const setting = (name: string) => host!.page.getByRole('radiogroup', { name });
@@ -62,38 +64,45 @@ async function setOff(phones: Phone[]): Promise<void> {
     const off = setting(other).getByRole('radio', { name: 'Нет' });
     if (await off.count()) await off.click(); // three players have fewer of them
   }
+  await setting('Финал').getByRole('radio', { name: 'Нет' }).click();
   await host!.page.getByRole('button', { name: 'Поехали!' }).click();
 }
 
-/** Through the questions of the stops to the two cards with a camera, and plays each of them. */
-async function rideTo(phones: Phone[], play: Record<Kind, () => Promise<void>>): Promise<void> {
+/** Every question of a stop, then its card with a camera, if it has one. Returns which. */
+async function rideStop(phones: Phone[], stop: number, stops: number, play: Record<Kind, () => Promise<void>>): Promise<Kind | null> {
   const next = nextButton(phones[0]!.page);
+  const total = stop === 2 || (stop === 4 && stops === 6) ? 6 : 5;
+  await onAll(phones, (page) => expect(page.getByText(`Остановка ${stop} из ${stops}`)).toBeVisible());
+  await next.click();
+  for (let card = 1; card <= 5; card++) {
+    await onAll(phones, async (page) => {
+      await expect(page.getByText(`Вопрос ${card} из ${total}`)).toBeVisible();
+      await choice(page).first().click();
+    });
+    await next.click();
+  }
+  let kind: Kind | null = null;
+  if (total === 6) {
+    await onAll(phones, (page) => expect(page.getByText('Вопрос 6 из 6')).toBeVisible());
+    const { page } = phones[0]!;
+    kind = (await page.locator('.mimic-face').count()) ? 'mimic' : (await page.getByText('сейчас ты будешь его растягивать').count()) ? 'warp' : 'doodle';
+    await play[kind]();
+    await next.click();
+  }
+  await expect(phones[0]!.page.getByText('Остановка позади')).toBeVisible();
+  return kind;
+}
+
+/** A long trip up to its second card with a camera. */
+async function rideTo(phones: Phone[], play: Record<Kind, () => Promise<void>>): Promise<Kind[]> {
   const played: Kind[] = [];
   for (const stop of [1, 2, 3, 4]) {
-    const total = stop % 2 === 0 ? 6 : 5;
-    await onAll(phones, (page) => expect(page.getByText(`Остановка ${stop} из 6`)).toBeVisible());
-    await next.click();
-    for (let card = 1; card <= 5; card++) {
-      await onAll(phones, async (page) => {
-        await expect(page.getByText(`Вопрос ${card} из ${total}`)).toBeVisible();
-        await choice(page).first().click();
-      });
-      await next.click();
-    }
-    if (total === 6) {
-      await onAll(phones, (page) => expect(page.getByText('Вопрос 6 из 6')).toBeVisible());
-      const kind = (await phones[0]!.page.locator('.mimic-face').count()) ? 'mimic' : 'doodle';
-      played.push(kind);
-      // Said until the first photo of this phone, so surely at the first of the two cards.
-      const note = async () => (await Promise.all(phones.map(({ page }) => page.getByText('Фото увидят только игроки этой комнаты').count()))).some(Boolean);
-      if (played.length === 1) await expect.poll(note).toBe(true);
-      await play[kind]();
-      await next.click();
-    }
-    await expect(phones[0]!.page.getByText('Остановка позади')).toBeVisible();
-    if (stop < 4) await next.click();
+    const kind = await rideStop(phones, stop, 6, play);
+    if (kind) played.push(kind);
+    if (stop < 4) await nextButton(phones[0]!.page).click();
   }
-  expect(played.sort()).toEqual(['doodle', 'mimic']);
+  expect(new Set(played).size).toBe(2);
+  return played;
 }
 
 const send = (page: Page) => page.getByRole('button', { name: 'Отправить' }).click();
@@ -245,11 +254,116 @@ async function playDoodle(phones: Phone[]): Promise<void> {
   await expect(hero.page.getByText(`Твои очки: +${750 * friends.length}`)).toBeVisible();
 }
 
-test('selfies and drawings on a long trip: the votes, reloads, the best ones', async ({ browser }) => {
-  test.setTimeout(120_000);
+/** Is it red this far from the left, in the middle of the height? */
+const isRedAt = (canvas: Locator, x: number) =>
+  canvas.evaluate((element, share) => {
+    const { width, height } = element as HTMLCanvasElement;
+    const [r, , b] = (element as HTMLCanvasElement).getContext('2d')!.getImageData(Math.round(width * share), height >> 1, 1, 1).data;
+    return r! > 200 && b! < 60;
+  }, x);
+/** With the finger down for a moment: across the picture, or on one place if `from` is `to`. */
+async function touch(page: Page, from: number, to: number): Promise<void> {
+  const box = (await canvasOf(page).boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * from, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * to, y, { steps: 8 });
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+}
+
+async function playWarp(phones: Phone[]): Promise<void> {
+  const [host, ...others] = phones;
+  const shy = others.at(-1)!;
+  await takePhoto(host!.page, 'red', 'blue');
+  await send(host!.page);
+  await expect(host!.page.getByText('Фото отправлено')).toBeVisible();
+  for (const { page } of others) {
+    if (page === shy.page) await page.getByRole('button', { name: 'Без фото' }).click();
+    else {
+      await takePhoto(page, 'green');
+      await send(page);
+    }
+  }
+
+  const ready = (page: Page) => page.getByRole('button', { name: 'Готово' });
+  await onAll(phones, async (page) => {
+    await expect(canvasOf(page)).toHaveAttribute('height', '720');
+    await expect(ready(page)).toBeDisabled();
+  });
+  // The red half goes to the right with the finger; "back to normal" and "undo"; a reload in the middle.
+  const { page } = host!;
+  await expect.poll(() => isRedAt(canvasOf(page), 0.4)).toBe(true);
+  expect(await isRedAt(canvasOf(page), 0.55)).toBe(false);
+  await touch(page, 0.45, 0.65);
+  await expect.poll(() => isRedAt(canvasOf(page), 0.55)).toBe(true);
+  await page.getByRole('button', { name: 'Вернуть как было' }).click();
+  await expect.poll(() => isRedAt(canvasOf(page), 0.55)).toBe(false);
+  await page.getByRole('button', { name: 'Отменить' }).click();
+  await expect.poll(() => isRedAt(canvasOf(page), 0.55)).toBe(true);
+  await page.waitForTimeout(1500); // a draft leaves once a second
+  await page.reload();
+  await expect.poll(() => isRedAt(canvasOf(page), 0.55)).toBe(true);
+
+  for (const [i, phone] of phones.entries()) {
+    if (i > 0) {
+      await phone.page.getByRole('button', { name: i === 1 ? 'Раздуть' : 'Закрутить' }).click();
+      await touch(phone.page, 0.4, 0.4);
+    }
+    // In sight without scrolling, and not behind the bar below.
+    const [button, bar] = [(await ready(phone.page).boundingBox())!, (await phone.page.locator('.action-bar').boundingBox())!];
+    expect(button.y + button.height).toBeLessThanOrEqual(bar.y);
+    await ready(phone.page).click();
+    if (i < phones.length - 1) await expect(phone.page.getByText('Лицо отправлено')).toBeVisible();
+  }
+
+  // The same faces on all the phones, under their names.
+  const tile = (on: Page, name: string) => on.locator('.photo-list li').filter({ has: on.getByRole('img', { name, exact: true }) });
+  await onAll(phones, async (on) => {
+    await expect(on.locator('.photo-list canvas')).toHaveCount(phones.length);
+    await expect.poll(() => isRedAt(tile(on, host!.name).locator('canvas'), 0.55)).toBe(true);
+  });
+  await expect(tile(page, host!.name).getByRole('button')).toBeDisabled();
+  for (const phone of others) await tile(phone.page, host!.name).click({ position: { x: 60, y: 60 } });
+  await tile(page, others[0]!.name).click({ position: { x: 60, y: 60 } });
+  await onAll(phones, async (on) => {
+    await expect(on.locator('.photo-list .leader')).toHaveCount(1);
+    await expect(on.locator('.photo-list .leader')).toContainText(host!.name);
+    await expect.poll(() => isRedAt(on.locator('.photo-list .leader canvas'), 0.55)).toBe(true);
+  });
+  await expect(page.getByText(`Твои очки: +${750 * others.length}`)).toBeVisible();
+}
+
+test('all the cards with a camera on two trips: the votes, reloads, the best ones', async ({ browser }) => {
+  test.setTimeout(180_000);
   const phones = await gather(browser, ['Миша', 'Аня', 'Олег', 'Ира']); // one of them leaves on the way
   await setOff(phones);
-  await rideTo(phones, { mimic: () => playMimic(phones), doodle: () => playDoodle(phones) });
+  // Said until the first photo of this phone, so surely at the first of the cards.
+  let said = false;
+  const first = async (play: (phones: Phone[]) => Promise<void>) => {
+    const note = async () => (await Promise.all(phones.map(({ page }) => page.getByText('Фото увидят только игроки этой комнаты').count()))).some(Boolean);
+    if (!said) await expect.poll(note).toBe(true);
+    said = true;
+    await play(phones);
+  };
+  const play = { mimic: () => first(playMimic), doodle: () => first(playDoodle), warp: () => first(playWarp) };
+  const played = await rideTo(phones, play);
+  const { page } = phones[0]!;
+  const next = nextButton(page);
+  for (const stop of [5, 6]) {
+    await next.click();
+    await rideStop(phones, stop, 6, play);
+  }
+  await next.click();
+
+  // The next trip of this room, a normal one, has the card that is still new to it.
+  await page.getByRole('button', { name: 'В лобби' }).click();
+  await page.getByRole('radio', { name: 'Обычная' }).click();
+  await page.getByRole('button', { name: 'Новая поездка' }).click();
+  await rideStop(phones, 1, 4, play);
+  await next.click();
+  played.push((await rideStop(phones, 2, 4, play))!);
+  expect(played.sort()).toEqual(['doodle', 'mimic', 'warp']);
 });
 
 test('without a single photo: no faces to choose from, and the drawings are on the animal', async ({ browser }) => {
@@ -286,6 +400,19 @@ test('without a single photo: no faces to choose from, and the drawings are on t
       await onAll(phones, async (page) => {
         await expect(page.locator('.photo-list canvas')).toHaveCount(3);
         await page.locator('.photo-list li').filter({ hasNotText: 'твой' }).first().click({ position: { x: 60, y: 60 } });
+      });
+      await onAll(phones, (page) => expect(page.getByText('Твои очки:')).toBeVisible());
+    },
+    warp: async () => {
+      for (const { page } of phones) await skip(page);
+      for (const { page } of phones) {
+        await expect(canvasOf(page)).toHaveAttribute('width', '720');
+        await touch(page, 0.4, 0.7);
+        await page.getByRole('button', { name: 'Готово' }).click();
+      }
+      await onAll(phones, async (page) => {
+        await expect(page.locator('.photo-list canvas')).toHaveCount(3);
+        await page.locator('.photo-list li').filter({ hasNotText: 'твоё' }).first().click({ position: { x: 60, y: 60 } });
       });
       await onAll(phones, (page) => expect(page.getByText('Твои очки:')).toBeVisible());
     },

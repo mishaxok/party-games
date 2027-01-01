@@ -1,5 +1,5 @@
 // A player's photo, or their animal if there is none, with a drawing over it. With a `pen` it can be drawn on.
-import { useContext, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { DRAWING_COLORS, DRAWING_WIDTHS, unpackPoints, WHO_AVATARS, type Drawing, type DrawingLine } from '@party/shared';
 import { RoomPhoto } from '../../photos/Picture';
 import { avatarColor, Avatars } from './Avatar';
@@ -33,11 +33,12 @@ interface Props extends SheetProps {
 
 export function Portrait({ playerId, photo, ...sheet }: Props) {
   const avatar = useContext(Avatars)[playerId] ?? 0;
-  if (photo === null) return <AnimalSheet avatar={avatar} {...sheet} />;
+  const show = (background: Background | null) => <Sheet background={background} {...sheet} />;
+  if (photo === null) return <AnimalBackground avatar={avatar}>{show}</AnimalBackground>;
   return (
-    <RoomPhoto id={photo} label={sheet.label}>
-      {(blob) => <PhotoSheet photo={blob} {...sheet} />}
-    </RoomPhoto>
+    <PhotoBackground id={photo} label={sheet.label}>
+      {show}
+    </PhotoBackground>
   );
 }
 
@@ -46,10 +47,22 @@ const SIDE = 1080;
 /** …of those only to look at: a dozen of them are on the screen at once. */
 const SMALL_SIDE = 720;
 
-type Background = ImageBitmap | HTMLCanvasElement;
+/** What lies under everything else. */
+export type Background = ImageBitmap | HTMLCanvasElement;
 const NOTHING: Drawing = [];
 
-function PhotoSheet({ photo, ...sheet }: SheetProps & { photo: Blob }) {
+/** null: on its way. */
+type Show = (background: Background | null) => ReactNode;
+
+export function PhotoBackground({ id, label, children }: { id: string; label: string; children: Show }) {
+  return (
+    <RoomPhoto id={id} label={label}>
+      {(blob) => <Decoded photo={blob}>{children}</Decoded>}
+    </RoomPhoto>
+  );
+}
+
+function Decoded({ photo, children }: { photo: Blob; children: Show }) {
   const [background, setBackground] = useState<ImageBitmap | null>(null);
   useEffect(() => {
     let picture: ImageBitmap | null = null;
@@ -68,10 +81,10 @@ function PhotoSheet({ photo, ...sheet }: SheetProps & { photo: Blob }) {
       picture?.close();
     };
   }, [photo]);
-  return <Sheet background={background} {...sheet} />;
+  return children(background);
 }
 
-function AnimalSheet({ avatar, ...sheet }: SheetProps & { avatar: number }) {
+export function AnimalBackground({ avatar, children }: { avatar: number; children: Show }) {
   const [background, setBackground] = useState<HTMLCanvasElement | null>(null);
   useEffect(() => {
     const canvas = document.createElement('canvas');
@@ -88,7 +101,7 @@ function AnimalSheet({ avatar, ...sheet }: SheetProps & { avatar: number }) {
     pen.fillText(animal, (SIDE + left - right) / 2, (SIDE + up - down) / 2);
     setBackground(canvas);
   }, [avatar]);
-  return <Sheet background={background} {...sheet} />;
+  return children(background);
 }
 
 function paint(canvas: HTMLCanvasElement, background: Background, ...layers: Drawing[]): void {
