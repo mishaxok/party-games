@@ -100,7 +100,7 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
           <SyncStep card={card} step={step} connected={connected} line={line} />
         ) : card.type === 'whose' ? (
           <WhoseStep card={card} names={names} step={step} now={now} playerId={playerId} connected={connected} line={line} />
-        ) : card.type === 'doodle' ? (
+        ) : card.type === 'passItOn' ? null /* the site can't choose this final yet */ : card.type === 'doodle' ? (
           <DoodleStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />
         ) : card.type === 'mimic' ? (
           <MimicStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />

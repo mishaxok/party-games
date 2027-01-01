@@ -4,7 +4,7 @@ import type { GameContext, Viewer } from '../../core/game.js';
 import type { CardView } from './cards/card.js';
 import { CARD_MODULES } from './cards/index.js';
 import type { WhoContent } from './content.js';
-import { allowedStops, FINAL_STOP } from './plan.js';
+import { allowedStops, FINAL_ID } from './plan.js';
 import { lobbyLine } from './narrator.js';
 import type { Points } from './scoring.js';
 import { adultsOf } from './settings.js';
@@ -68,6 +68,8 @@ function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: str
       }
       case 'mimic':
         return view.outcome && trip.anonymous ? { ...view, outcome: { ...view.outcome, votes: null } } : view;
+      case 'passItOn':
+        return view.outcome && trip.anonymous ? { ...view, outcome: { ...view.outcome, votes: null } } : view;
       case 'doodle':
         return view.outcome && trip.anonymous ? { ...view, outcome: { ...view.outcome, votes: null } } : view;
       case 'context':
@@ -115,8 +117,11 @@ export function whoView(slot: WhoSlot, { playerId }: Viewer, ctx: GameContext, c
   return { trip: trip && tripView(slot, trip, playerId, ctx, content), results };
 }
 
-function resultsView({ program, early, stops, cards, table, titles, matches }: Finished): WhoResults {
-  return { program, early, stops, cards, table, titles, matches };
+function resultsView({ program, early, stops, cards, table, titles, matches, portraits }: Finished): WhoResults {
+  return {
+    program, early, stops, cards, table, titles, matches,
+    portraits: portraits.map(({ ownerId, photo, drawings }) => ({ ownerId, photo, drawings: drawings.map(({ id }) => id) })),
+  };
 }
 
 function tripView(slot: WhoSlot, trip: Trip, playerId: string | null, ctx: GameContext, content: WhoContent): WhoTrip {
@@ -124,7 +129,7 @@ function tripView(slot: WhoSlot, trip: Trip, playerId: string | null, ctx: GameC
   const title = content.stops.find(({ id }) => id === plan[position.stop]!.id)?.title ?? null;
   return {
     program: trip.program,
-    stop: { number: position.stop + 1, total: plan.filter(({ id }) => id !== FINAL_STOP.id).length, title, times: timesOf(trip), isFinal: isFinal(trip) },
+    stop: { number: position.stop + 1, total: plan.filter(({ id }) => id !== FINAL_ID).length, title, times: timesOf(trip), isFinal: isFinal(trip) },
     anonymous: trip.anonymous,
     table: step.kind === 'table' && trip.program !== 'sync' ? tableOf(trip, ctx) : null,
     matches: step.kind === 'table' && trip.program === 'sync' ? trip.stopMatches : null,

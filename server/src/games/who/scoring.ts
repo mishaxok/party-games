@@ -37,6 +37,10 @@ export const FINAL = {
   long: { found: 4500, fooling: 2250 },
 } as const satisfies Record<WhoLength, object>;
 
+/** "Pass it on", for each of the three votes: times the number of the drawings, as for a photo, and never more than three times this. */
+export const PASS = { short: 450, normal: 700, long: 1050 } as const satisfies Record<WhoLength, number>;
+const PASS_MOST = 3;
+
 /** The last stop counts double if there is no final to end with. */
 export const LAST_STOP = 2;
 export const JOKER = 2;
@@ -60,6 +64,9 @@ export function contextPoints(count: number, votes: number, pairs: number): { au
 
 /** For a selfie or a drawing: its share of the votes. */
 export const photoPoints = (count: number, votes: number, photos: number): number => Math.min(POINTS.photoMost, share(POINTS.photo * photos, count, votes));
+
+export const passPoints = (length: WhoLength, count: number, votes: number, drawings: number): number =>
+  Math.min(PASS[length] * PASS_MOST, share(PASS[length] * drawings, count, votes));
 
 /** What the card brings in the end: `points` are rounded already, only then they are multiplied. */
 export function multiply(points: Points, jokers: readonly string[], times: number): Points {

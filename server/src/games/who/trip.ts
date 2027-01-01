@@ -7,6 +7,7 @@ import {
   WHO_PACE,
   maxPlayersOf,
   minPlayersOf,
+  finalOf,
   stopsNeeded,
   type Drawing,
   type WhoErrorCode,
@@ -24,8 +25,8 @@ import type { WhoContent } from './content.js';
 import { addGuesses } from './knowing.js';
 import { endHappenings, jokerHappenings, lineFor, tableHappenings, type Happening } from './narrator.js';
 import {
-  aboutUsPlan, allowedStops, anotherCard, buildPlan, cardById, dealAboutUs, dealContext, dealDoodle, dealFact, dealFinal, dealHeroTruth, dealMimic, dealQuips,
-  dealRemix, dealRound, dealTopics, dealWhose, FINAL_STOP,
+  aboutUsPlan, allowedStops, anotherCard, buildPlan, cardById, dealAboutUs, dealContext, dealDoodle, dealFact, dealFinal, dealHeroTruth, dealMimic, dealPassItOn, dealQuips,
+  dealRemix, dealRound, dealTopics, dealWhose, FINAL_ID, finalStop,
   jokesPlan, liesPlan, nextHero, questionAboutUs, syncCard, syncPlan, type Questions, type TripCard,
 } from './plan.js';
 import { add, JOKER, JOKERS, LAST_STOP, multiply, ranking, type Points } from './scoring.js';
@@ -106,7 +107,8 @@ function planOf({ settings, memory }: WhoSlot, ctx: GameContext, content: Conten
   switch (settings.program) {
     case 'trip': {
       const stops = buildPlan(content, settings, memory, ctx.random, ctx.players.length);
-      return settings.final ? [...stops, FINAL_STOP] : stops;
+      const final = finalOf(settings);
+      return final ? [...stops, finalStop(final)] : stops;
     }
     case 'jokes':
       return jokesPlan();
@@ -201,6 +203,7 @@ function openCard(slot: WhoSlot, trip: Trip, index: number, ctx: GameContext, co
     const length = trip.program === 'trip' ? slot.settings.length : 'normal';
     return showCard(slot, opened, dealFinal(length, fromLast(trip, ctx), ctx.random), ctx);
   }
+  if (type === 'passItOn') return showCard(slot, opened, dealPassItOn(slot.settings.length, ctx.players, ctx.random), ctx);
   if (type === 'truthWorld') return showCard(slot, opened, dealFact(content, id, ctx.players.length, ctx.random), ctx);
   if (type === 'remix') return showCard(slot, opened, dealRemix(content, id, slot.settings.level, known, ctx.players, ctx.random), ctx);
   if (type === 'context') return showCard(slot, opened, dealContext(content, id, slot.settings.level, known, ctx.players, ctx.random), ctx);
@@ -254,12 +257,14 @@ export function timesOf(trip: Trip): number {
 /** Of an evening: its final. Of a trip: the final, or, without it, the last stop, which counts double, and jokers can't make it four times. */
 export const isLastStop = ({ position, plan }: Trip) => position.stop === plan.length - 1;
 
-/** "Two truths and a lie", after all the stops of a trip or after an evening of lies about us. */
-export const isFinal = ({ position, plan }: Trip) => plan[position.stop]!.id === FINAL_STOP.id;
+/** "Two truths and a lie" or "pass it on", after all the stops of a trip, or the first of them after an evening of lies about us. */
+export const isFinal = ({ position, plan }: Trip) => plan[position.stop]!.id === FINAL_ID;
 
 /** The narrator's line about the first of these that has one left, if any. */
 function say(trip: Trip, happenings: readonly Happening[], ctx: GameContext, { lines, silentOn }: Content): Trip {
-  const silent = trip.program === 'trip' ? trip.said : [...trip.said, ...silentOn[trip.program]];
+  const isPassing = trip.plan[trip.position.stop]!.cards.some(({ type }) => type === 'passItOn');
+  const outOfPlace = trip.program === 'trip' ? (isPassing ? silentOn.passItOn : []) : silentOn[trip.program];
+  const silent = [...trip.said, ...outOfPlace];
   const line = lineFor(lines, happenings, silent, ctx.random);
   return line ? { ...trip, line: line.text, said: [...trip.said, line.template] } : trip;
 }
@@ -279,7 +284,7 @@ function finish(slot: WhoSlot, trip: Trip, ctx: GameContext, content: Content, e
   if (trip.program === 'sync') {
     const { matches } = withMatch(trip);
     const { line } = say({ ...trip, line: null }, [{ event: 'sync_end', name: null }], ctx, content);
-    return { ...slot, state: { phase: 'results', finished: { program: trip.program, early, stops, cards: trip.cardsPlayed, table: [], titles: {}, matches, line } } };
+    return { ...slot, state: { phase: 'results', finished: { program: trip.program, early, stops, cards: trip.cardsPlayed, table: [], titles: {}, matches, portraits: [], line } } };
   }
   const table = tableOf(trip, ctx);
   // The last table is in `places` already, unless the trip has ended in the middle of a stop.
@@ -287,7 +292,8 @@ function finish(slot: WhoSlot, trip: Trip, ctx: GameContext, content: Content, e
   const left = (id: string) => JOKERS[slot.settings.length] - (trip.jokersUsed[id] ?? 0);
   const titles = giveTitles(deedsOf(table.map((row) => row.playerId), trip.tallies, places, left), trip);
   const { line } = say({ ...trip, line: null }, endHappenings(table), ctx, content);
-  return { ...slot, state: { phase: 'results', finished: { program: trip.program, early, stops, cards: trip.cardsPlayed, table, titles, matches: null, line } } };
+  const portraits = trip.current ? (CARD_MODULES[trip.current.card.type].keepsakes?.(trip.current.data) ?? []) : [];
+  return { ...slot, state: { phase: 'results', finished: { program: trip.program, early, stops, cards: trip.cardsPlayed, table, titles, matches: null, portraits, line } } };
 }
 
 /** Everybody has answered, or the time is over: the answers are shown. */
@@ -416,7 +422,12 @@ export function lookAgain(slot: WhoSlot, ctx: GameContext, content: Content): Wh
 export function playerLeft(slot: WhoSlot, ctx: GameContext, playerId: string, content: Content): WhoSlot {
   const memory = { ...slot.memory, adults: slot.memory.adults.filter((id) => id !== playerId) };
   const trip = tripOf(slot);
-  if (!trip) return { ...slot, memory: slot.state ? memory : { ...memory, avatars: onlyHere(memory.avatars, ctx) } };
+  if (!trip) {
+    if (slot.state?.phase !== 'results') return { ...slot, memory: { ...memory, avatars: onlyHere(memory.avatars, ctx) } };
+    // Their photo goes with them from the results, too.
+    const portraits = slot.state.finished.portraits.map((portrait) => (portrait.ownerId === playerId ? { ...portrait, photo: null } : portrait));
+    return { ...slot, memory, state: { ...slot.state, finished: { ...slot.state.finished, portraits } } };
+  }
   let { current } = trip;
   // A card that has shown something may still ask for more, or show a photo of theirs.
   if (current && (trip.step.kind === 'choice' || CARD_MODULES[current.card.type].goOn || CARD_MODULES[current.card.type].photos)) {
@@ -482,16 +493,22 @@ export function takePhoto(slot: WhoSlot, ctx: GameContext, playerId: string, pho
   return { ok: true, slot: settle(withTrip(slot, hurry({ ...trip, current: { ...current, data } }, ctx, content)), ctx, content) };
 }
 
-/** A drawing on the card in play, if the players may see it now. */
-export function drawingOn(slot: WhoSlot, id: string): Drawing | null {
+/** What the final has left for the results. */
+const portraitsOf = ({ state }: WhoSlot) => (state?.phase === 'results' ? state.finished.portraits : []);
+
+/** A drawing on the card in play or in the results, if this player may see it now. */
+export function drawingOn(slot: WhoSlot, id: string, playerId: string): Drawing | null {
+  const kept = portraitsOf(slot).flatMap(({ drawings }) => drawings).find((one) => one.id === id);
+  if (kept) return kept.drawing;
   const current = tripOf(slot)?.current;
-  return current ? (CARD_MODULES[current.card.type].drawing?.(current.data, id) ?? null) : null;
+  return current ? (CARD_MODULES[current.card.type].drawing?.(current.data, id, playerId) ?? null) : null;
 }
 
-/** The photos on the card in play: with the next card, and with the trip, they are gone. */
+/** The photos on the card in play, gone with the next card, and those in the results. */
 export function photosOf(slot: WhoSlot): readonly string[] {
   const current = tripOf(slot)?.current;
-  return current ? (CARD_MODULES[current.card.type].photos?.(current.data) ?? []) : [];
+  if (!current) return portraitsOf(slot).flatMap(({ photo }) => photo ?? []);
+  return CARD_MODULES[current.card.type].photos?.(current.data) ?? [];
 }
 
 /** Everybody waits for one player, and not for the first second: a line once a stop. It never says for whom. */

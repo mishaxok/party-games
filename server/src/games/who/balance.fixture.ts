@@ -1,8 +1,8 @@
-// npm run who:sim [trips]  Plays trips by chance and prints what the points come to: after a change in
+// npm run who:sim [trips] [final]  Plays trips by chance and prints what the points come to: after a change in
 // scoring.ts, is the final still worth waiting for? The target is 15–22% of all the points (docs/SPEC-who.md, 13).
 // A fixture, so that it is type-checked but never gets into the build.
-import { WHO_LENGTHS, type Drawing, type WhoLength } from '@party/shared';
-import { FINAL_STOP } from './plan.js';
+import { WHO_FINALS, WHO_LENGTHS, type Drawing, type WhoFinal, type WhoLength } from '@party/shared';
+import { FINAL_ID } from './plan.js';
 import type { Points } from './scoring.js';
 import { tripOf } from './state.js';
 import { seeded, Table } from './table.fixture.js';
@@ -52,6 +52,9 @@ function anyAnswer(table: Table, playerId: string, alike: number, random: Random
     case 'doodle':
       if (card.stage === 'photo') return table.someAnswer(playerId);
       return card.canVote ? oneOf(card.drawings!.length, card.own) : null;
+    case 'passItOn':
+      if (card.stage !== 'voting') return table.someAnswer(playerId);
+      return card.canVote ? oneOf(card.portraits!.length, card.own) : null;
     case 'sync':
       return null; // not on a trip
     case 'twoTruths':
@@ -67,16 +70,16 @@ function leadersOf(points: Points, ids: readonly string[]): string[] {
 }
 
 /** One trip with all the cards. `newLeader`: whoever wins was not even among the first before the final. */
-export function playTrip(players: number, length: WhoLength, alike: number, seed: number) {
+export function playTrip(players: number, length: WhoLength, alike: number, seed: number, finalCard: WhoFinal = 'twoTruths') {
   const random = seeded(seed * 7919 + players);
-  const table = new Table(players, { length }, seed);
+  const table = new Table(players, { length, finalCard }, seed);
   if (table.start() !== 'ok') throw new Error('the trip does not start');
   let beforeFinal: Points = {};
   let points: Points = {};
   while (tripOf(table.room.game)) {
     const { step, scores, plan, position } = table.trip;
     points = scores;
-    if (plan[position.stop]!.id !== FINAL_STOP.id) beforeFinal = scores;
+    if (plan[position.stop]!.id !== FINAL_ID) beforeFinal = scores;
     if (step.kind !== 'choice') {
       if (table.next() !== 'ok') throw new Error('"Next" does not work');
       continue;
@@ -104,13 +107,13 @@ export function playTrip(players: number, length: WhoLength, alike: number, seed
   };
 }
 
-function print(trips: number): void {
+function print(trips: number, finalCard: WhoFinal): void {
   for (const [model, alike] of Object.entries(MODELS)) {
     console.log(`\n${model}: the same answer in ${alike * 100}% of the votes and guesses, ${trips} trips each`);
     console.log('length  players  points of a player  the final  a new leader');
     for (const length of WHO_LENGTHS) {
       for (const players of PLAYERS) {
-        const played = Array.from({ length: trips }, (_, i) => playTrip(players, length, alike, i + 1));
+        const played = Array.from({ length: trips }, (_, i) => playTrip(players, length, alike, i + 1, finalCard));
         const sum = (count: (trip: (typeof played)[number]) => number) => played.reduce((all, trip) => all + count(trip), 0);
         const total = sum((trip) => trip.total);
         const percent = (part: number, whole: number) => `${((100 * part) / whole).toFixed(0)}%`;
@@ -129,5 +132,7 @@ function print(trips: number): void {
 if (import.meta.main) {
   const trips = Number(process.argv[2] ?? 100);
   if (!Number.isInteger(trips) || trips < 1) throw new Error('How many trips? A whole number from 1');
-  print(trips);
+  const finalCard = WHO_FINALS.find((one) => one === (process.argv[3] ?? 'twoTruths'));
+  if (!finalCard) throw new Error(`Which final? ${WHO_FINALS.join(' or ')}`);
+  print(trips, finalCard);
 }

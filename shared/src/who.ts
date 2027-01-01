@@ -81,6 +81,19 @@ const CAMERA_STOPS = { short: [], normal: [1], long: [1, 3] } as const satisfies
 /** Which card is at which of these stops is chance: a normal trip has one of them, a long one both. */
 export const cameraStops = ({ length, camera }: Pick<WhoSettings, 'length' | 'camera'>): readonly number[] => (camera ? CAMERA_STOPS[length] : []);
 
+/** How a trip may end: "two truths and a lie", or "pass it on", portraits that everybody draws on. */
+export const WHO_FINALS = ['twoTruths', 'passItOn'] as const;
+export type WhoFinal = (typeof WHO_FINALS)[number];
+/** "Pass it on": a portrait is passed so many times, each time to draw this. */
+export const WHO_PASSES = ['hat', 'pet', 'background'] as const;
+export type WhoPass = (typeof WHO_PASSES)[number];
+/** The final of this program; null: it has none of these. Portraits need the camera. */
+export function finalOf({ program, final, finalCard, camera }: Pick<WhoSettings, 'program' | 'final' | 'finalCard' | 'camera'>): WhoFinal | null {
+  if (program === 'aboutUs') return 'twoTruths';
+  if (program !== 'trip' || !final) return null;
+  return finalCard === 'passItOn' && !camera ? 'twoTruths' : finalCard;
+}
+
 /** "Next" is the host's at once, everybody's after this. */
 export const NEXT_FOR_ALL_MS = 15_000;
 /** "Another question" can be asked for this long after the card has appeared. */
@@ -108,7 +121,7 @@ export function stopsNeeded({ program, length }: Pick<WhoSettings, 'program' | '
 
 export interface WhoSettings {
   program: WhoProgram;
-  /** Battles of jokes on a trip. `length`, `themes`, `whose`, `facts`, `heroTruth`, `remix`, `context`, `camera`, `final` and this are only for the trip. */
+  /** Battles of jokes on a trip. `length`, `themes`, `whose`, `facts`, `heroTruth`, `remix`, `context`, `camera`, `final`, `finalCard` and this are only for the trip. */
   jokes: boolean;
   /** "Whose fact is it" on a trip, from MIN_WHOSE_PLAYERS on: see `specialCards`. */
   whose: boolean;
@@ -124,8 +137,10 @@ export interface WhoSettings {
   camera: boolean;
   /** The host's own packs of questions that are played, of those in the room (`ownPacks`). Their questions come first. */
   packIds: string[];
-  /** "Two truths and a lie" after the last stop of a trip. Without it the last stop counts double. */
+  /** One more card after the last stop of a trip. Without it the last stop counts double. */
   final: boolean;
+  /** Which one: see `finalOf`. */
+  finalCard: WhoFinal;
   length: WhoLength;
   /** Not for an evening of strange facts: they are for any table. */
   level: WhoLevel;
@@ -501,7 +516,48 @@ export interface WhoDoodleCard extends WhoCardBase {
   } | null;
 }
 
-export type WhoCard = WhoDoodleCard | WhoMimicCard | WhoSyncCard | WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoRemixCard | WhoContextCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
+/** A selfie and what is drawn on it, one drawing over another. */
+export interface WhoPortrait {
+  ownerId: string;
+  /** null: there is none, or its owner has left. Then it is their animal. */
+  photo: string | null;
+  /** The ids of the drawings, for DRAWINGS_API; the first one lies under the others. */
+  drawings: string[];
+}
+
+/**
+ * The final "pass it on": everybody takes a selfie (`selfie`), or doesn't; then draws on the portraits of others,
+ * another one each time (`portrait`, `entry`); then the best drawing of each pass is chosen (`portraits`).
+ */
+export interface WhoPassCard extends WhoCardBase {
+  type: 'passItOn';
+  /** On a reveal it is 'voting', too. */
+  stage: 'photo' | 'drawing' | 'voting';
+  /** What is drawn or chosen now; null: the photos are being taken, or (on the reveal) there was nothing to choose from. */
+  pass: WhoPass | null;
+  /** As in `WhoMimicCard`. */
+  selfie: { photo: string | null; skipped: boolean } | null;
+  /** The one you draw on, for your phone only, with what is on it already. With three players the last one is your own. */
+  portrait: WhoPortrait | null;
+  /** What you have added to it. */
+  entry: DrawingEntry | null;
+  /** To choose from: those with a drawing of this pass. */
+  portraits: WhoPortrait[] | null;
+  /** The number of the portrait with your drawing of this pass. */
+  own: number | null;
+  canVote: boolean;
+  /** Your vote: the number of the portrait. */
+  mine: number | null;
+  /** On a reveal, each by the number of the portrait: whose drawing it is, how many votes it has. */
+  outcome: {
+    authors: string[];
+    counts: number[];
+    /** Voter id -> the number of the portrait; null on a trip with anonymous votes. */
+    votes: Record<string, number> | null;
+  } | null;
+}
+
+export type WhoCard = WhoPassCard | WhoDoodleCard | WhoMimicCard | WhoSyncCard | WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoRemixCard | WhoContextCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
 
 /** What you are writing on a card, for your phone only: it is there again after a reload. */
 export interface WhoTextEntry {
@@ -570,6 +626,8 @@ export interface WhoResults {
   titles: Record<string, WhoTitle>;
   /** "In sync" has this instead of the table and the titles. */
   matches: WhoMatches | null;
+  /** After the final "pass it on": what has come of it. Gone with the results. */
+  portraits: WhoPortrait[];
 }
 
 /** The game as one player sees it. */

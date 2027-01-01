@@ -165,8 +165,8 @@ const contentSchema = z
     doodle: z.array(doodleSchema),
     topics: z.record(z.string(), text(MAX_OPTION_LENGTH)),
     facts: z.array(factSchema),
-    /** Lines that would be out of place on an evening: those about the trip, about lies when everybody jokes, or about points when there are none. */
-    silentOn: z.strictObject({ jokes: z.array(z.string()), lies: z.array(z.string()), aboutUs: z.array(z.string()), sync: z.array(z.string()) }),
+    /** Lines that would be out of place on an evening: those about the trip, about lies when everybody jokes, about points when there are none; or in the final "pass it on", where nobody lies. */
+    silentOn: z.strictObject({ jokes: z.array(z.string()), lies: z.array(z.string()), aboutUs: z.array(z.string()), sync: z.array(z.string()), passItOn: z.array(z.string()) }),
     lines: z.record(z.enum(LINE_EVENTS), z.array(template(MAX_QUESTION_LENGTH, { name: [0, 1] })).min(1)),
   })
   .superRefine(({ stops, triples, sync, remix, context, mimic, doodle, topics, facts, lines, silentOn }, ctx) => {

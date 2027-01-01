@@ -1,6 +1,6 @@
 // What a card is for the trip. Time, "Next", other questions and the queue of heroes are the trip's
 // (trip.ts): a card knows only what is asked, what may be answered and what is shown.
-import type { Drawing, WhoContextCard, WhoDoodleCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoMimicCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
+import type { Drawing, WhoContextCard, WhoDoodleCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoMimicCard, WhoPassCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
 import type { Happening } from '../narrator.js';
 import type { Points } from '../scoring.js';
 import type { CardFacts } from '../tally.js';
@@ -17,6 +17,7 @@ export type CardView =
   | Omit<WhoSyncCard, keyof CommonView>
   | Omit<WhoMimicCard, keyof CommonView>
   | Omit<WhoDoodleCard, keyof CommonView>
+  | Omit<WhoPassCard, keyof CommonView>
   /** Their texts are not the card's: they come later, or are not the same for everybody. */
   | (Omit<WhoHeroTruthCard, keyof CommonView> & Pick<WhoHeroTruthCard, 'text'>)
   | (Omit<WhoTruthCard, keyof CommonView> & Pick<WhoTruthCard, 'text'>)
@@ -27,6 +28,14 @@ type CommonView = Pick<
   WhoVoteCard,
   'number' | 'total' | 'text' | 'swapped' | 'swapUntil' | 'answered' | 'cancelled' | 'joker' | 'points' | 'jokers' | 'isMatch'
 >;
+
+/** A photo and the drawings on it. */
+export interface Portrait {
+  ownerId: string;
+  /** null: there is none, or its owner has left. */
+  photo: string | null;
+  drawings: readonly { id: string; drawing: Drawing }[];
+}
 
 export interface CardModule<Card extends TripCard, Data> {
   type: TripCardType;
@@ -53,8 +62,8 @@ export interface CardModule<Card extends TripCard, Data> {
   takePhoto?(data: Data, playerId: string, photoId: string): Data | null;
   /** Ids of the photos it still needs: the others are deleted, and all of them with the card. */
   photos?(data: Data): readonly string[];
-  /** Cards where players draw: what the view has told only the id of. null: nobody may see such a drawing now. */
-  drawing?(data: Data, id: string): Drawing | null;
+  /** Cards where players draw: what the view has told only the id of. null: this player may see no such drawing now. */
+  drawing?(data: Data, id: string, playerId: string): Drawing | null;
   /** Does answering take the players out of the page now? Then a lost connection is no reason not to wait for them. */
   isAway?(data: Data): boolean;
   /** The answers are over: what was typed but not sent counts now. */
@@ -75,6 +84,8 @@ export interface CardModule<Card extends TripCard, Data> {
   facts(data: Data): Readonly<Record<string, CardFacts>>;
   /** Cards where the players guess something true about one of them: who was right. Asked like `facts`. */
   guessed?(data: Data): readonly Guess[];
+  /** The last card of a trip: what of it stays for the results. */
+  keepsakes?(data: Data): readonly Portrait[];
   /** What the narrator may speak of, the rarest first; `anonymous`: nobody may be told who voted how. */
   happenings(data: Data, nameOf: (id: string) => string, anonymous: boolean): readonly Happening[];
   /** Cards of "in sync": have the two given the same answer? Asked when the answers are over. */
