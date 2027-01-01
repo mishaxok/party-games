@@ -72,6 +72,8 @@ function cardView(slot: WhoSlot, trip: Trip, current: CurrentCard, playerId: str
         return view.outcome && trip.anonymous ? { ...view, outcome: { ...view.outcome, votes: null } } : view;
       case 'doodle':
         return view.outcome && trip.anonymous ? { ...view, outcome: { ...view.outcome, votes: null } } : view;
+      case 'warp':
+        return view.outcome && trip.anonymous ? { ...view, outcome: { ...view.outcome, votes: null } } : view;
       case 'context':
         return view.outcome && trip.anonymous ? { ...view, outcome: { ...view.outcome, votes: null } } : view;
       case 'twoTruths': {

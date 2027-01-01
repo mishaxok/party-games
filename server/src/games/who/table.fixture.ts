@@ -1,7 +1,7 @@
 // Players at a table with a clock of their own: does what the core does (core/socket.ts), but the
 // time goes only when told to, so 15 seconds in a test take none.
 import { fileURLToPath } from 'node:url';
-import { packPoints, WHO_NO_PHOTO, type Drawing, type WhoAction, type WhoErrorCode, type WhoRoomView, type WhoSettings } from '@party/shared';
+import { PLAIN_WARP, WHO_NO_PHOTO, packPoints, type Artwork, type Drawing, type WhoAction, type WhoErrorCode, type WhoRoomView, type WhoSettings, type Warp } from '@party/shared';
 import { asHost, contextOf, leaveRoom, startGame, tellGame, viewOf, welcome } from '../../core/game.js';
 import { createRoom, newPlayer, setConnected, type Room } from '../../core/rooms.js';
 import { createMetrics } from '../../metrics.js';
@@ -20,6 +20,9 @@ export const who = whoGame(contents, { metrics: createMetrics() });
 export const PLAIN = { jokes: false, whose: false, heroTruth: false, facts: false, remix: false, context: false, camera: false } as const satisfies Partial<WhoSettings>;
 
 /** Players p1 (the host), p2, p3… called P1, P2, P3… */
+/** A changed face, another one for every number up to 20. */
+export const warpBy = (n: number): Warp => packPoints([{ x: (n + 1) / 25, y: 0.5 }]) + PLAIN_WARP.slice(4);
+
 export class Table {
   room: Room<WhoSlot>;
   now = 1_000_000;
@@ -84,7 +87,7 @@ export class Table {
     return who.photos!.needed(this.room.game);
   }
   /** A drawing by its id, as /api/drawings gives it; null: there is none to see. */
-  drawing(id: string, playerId = 'p1'): Drawing | null {
+  drawing(id: string, playerId = 'p1'): Artwork | null {
     return (who.drawing!(this.room.game, id, playerId) ?? null) as Drawing | null;
   }
   next(playerId = 'p1', step = this.trip.step.id): string {
@@ -139,6 +142,11 @@ export class Table {
       if (card.stage === 'drawing') return [[0, 1, packPoints([{ x: this.ids.indexOf(playerId) / 20, y: 0.5 }])]];
       return card.canVote ? card.drawings!.findIndex((_, i) => i !== card.own) : null;
     }
+    if (card.type === 'warp') {
+      if (card.stage === 'photo') return WHO_NO_PHOTO;
+      if (card.stage === 'warping') return warpBy(this.ids.indexOf(playerId));
+      return card.canVote ? card.faces!.find(({ authorId }) => authorId !== playerId)!.authorId : null;
+    }
     if (card.type === 'passItOn') {
       if (card.stage === 'photo') return WHO_NO_PHOTO;
       if (card.stage === 'drawing') return [[0, 1, packPoints([{ x: this.ids.indexOf(playerId) / 20, y: 0.5 }])]];
@@ -166,7 +174,7 @@ export class Table {
   /** `answer`: the same for everybody; jokes and lies are never the same. */
   answerAll(answer?: string | number): void {
     const { id } = this.trip.step;
-    const isWritten = ['quip', 'remix', 'context', 'truthHero', 'truthWorld', 'twoTruths', 'aboutUs', 'whose', 'sync', 'mimic', 'doodle', 'passItOn'].includes(this.trip.current!.card.type);
+    const isWritten = ['quip', 'remix', 'context', 'truthHero', 'truthWorld', 'twoTruths', 'aboutUs', 'whose', 'sync', 'mimic', 'doodle', 'warp', 'passItOn'].includes(this.trip.current!.card.type);
     for (const player of this.ids) {
       if (this.trip.step.id !== id) return;
       const own = isWritten || answer === undefined ? this.someAnswer(player) : answer;
@@ -182,7 +190,7 @@ export class Table {
     }
   }
   /** To the next card of the type, with nobody having answered yet. */
-  toCard(type: 'vote' | 'hero' | 'quip' | 'remix' | 'context' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'mimic' | 'doodle' | 'passItOn'): void {
+  toCard(type: 'vote' | 'hero' | 'quip' | 'remix' | 'context' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'mimic' | 'doodle' | 'warp' | 'passItOn'): void {
     this.playUntil((trip) => trip.step.kind === 'choice' && trip.current!.card.type === type);
   }
   /** To the end of the trip. */

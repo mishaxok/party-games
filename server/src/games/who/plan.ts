@@ -14,6 +14,7 @@ import type { FinalCard } from './cards/twoTruths.js';
 import type { HeroTruthCard } from './cards/truthHero.js';
 import type { DealtFact, FactCard } from './cards/truthWorld.js';
 import type { SyncCard } from './cards/sync.js';
+import type { WarpCard } from './cards/warp.js';
 import type { WhoseCard } from './cards/whose.js';
 import { optionsAtMost } from './bluffs.js';
 import type { PlannedStop, WhoMemory } from './state.js';
@@ -21,11 +22,11 @@ import type { PlannedStop, WhoMemory } from './state.js';
 type Random = () => number;
 
 /** The cards this version can play. */
-export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'remix' | 'context' | 'mimic' | 'doodle' | 'passItOn';
+export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'remix' | 'context' | 'mimic' | 'doodle' | 'warp' | 'passItOn';
 /** As it is in the content, at the stops. */
 export type PlannedCard = Extract<StopCard, { type: TripCardType }>;
 /** As it is played: the jokes come several at once, each with its authors; the facts belong to no stop. */
-export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' | 'whose' }> | QuipCard | HeroTruthCard | FactCard | FinalCard | AboutUsCard | WhoseCard | SyncCard | RemixCard | ContextCard | MimicCard | DoodleCard | PassCard;
+export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' | 'whose' }> | QuipCard | HeroTruthCard | FactCard | FinalCard | AboutUsCard | WhoseCard | SyncCard | RemixCard | ContextCard | MimicCard | DoodleCard | WarpCard | PassCard;
 
 /** Where the questions of the stops come from; `own`: those of the hosts' packs, which come first. */
 export type Questions = Pick<WhoContent, 'stops'> & { own?: readonly PlannedCard[] };
@@ -305,15 +306,21 @@ export function dealMimic({ mimic }: Pick<WhoContent, 'mimic'>, id: string, leve
   return { type: 'mimic', id, ids: [situation!.id], emoji: situation!.emoji, text: situation!.text };
 }
 
-/** "Finish the friend": one topic for everybody. */
 /** The ids of a card's drawings begin with it. */
 const newSeed = (random: Random): string => Math.floor(random() * 2 ** 32).toString(36);
 
+/** "Finish the friend": one topic for everybody. */
 export function dealDoodle({ doodle }: Pick<WhoContent, 'doodle'>, id: string, level: WhoLevel, known: Known, players: Players, random: Random): DoodleCard {
   const [topic] = choosePrompts(doodle, 1, level, known, random);
   return {
     type: 'doodle', id, ids: [topic!.id], text: topic!.text, places: shuffle(players.map((player) => player.id), random), seed: newSeed(random),
   };
+}
+
+/** "Stretch your face": one task for everybody. */
+export function dealWarp({ warp }: Pick<WhoContent, 'warp'>, id: string, level: WhoLevel, known: Known, random: Random): WarpCard {
+  const [task] = choosePrompts(warp, 1, level, known, random);
+  return { type: 'warp', id, ids: [task!.id], text: task!.text, seed: newSeed(random) };
 }
 
 /** "In other people's words": a warm-up for everybody and a question for every battle. They belong to no stop. */

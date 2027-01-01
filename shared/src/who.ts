@@ -1,6 +1,7 @@
 // "Кто из нас?": constants, the settings and what a phone is sent. The rules are in docs/SPEC-who.md.
 import type { Drawing, DrawingEntry } from './drawing.js';
 import type { WHO } from './games.js';
+import type { Warp, WarpEntry } from './warp.js';
 import type { PackLang } from './packLimits.js';
 import type {
   EnterResult,
@@ -516,6 +517,28 @@ export interface WhoDoodleCard extends WhoCardBase {
   } | null;
 }
 
+/**
+ * "Stretch your face": everybody takes a selfie (`selfie`), or doesn't, pulls and squeezes it, or their animal
+ * (`entry`), for the same task (`text`), then the best face is chosen. What was done to them comes from DRAWINGS_API, too.
+ */
+export interface WhoWarpCard extends WhoCardBase {
+  type: 'warp';
+  /** On the reveal it is 'voting', too. */
+  stage: 'photo' | 'warping' | 'voting';
+  /** As in `WhoMimicCard`. */
+  selfie: { photo: string | null; skipped: boolean } | null;
+  /** Yours, while you change it; null: you have none. */
+  photo: string | null;
+  entry: WarpEntry | null;
+  /** There may be less than two, then nobody votes. `photo`: null if there is none, or its author has left; `warp`: its id. */
+  faces: { authorId: string; photo: string | null; warp: string }[] | null;
+  canVote: boolean;
+  /** Your vote: whose face. */
+  mine: string | null;
+  /** On the reveal, as in `WhoMimicCard`. */
+  outcome: WhoMimicCard['outcome'];
+}
+
 /** A selfie and what is drawn on it, one drawing over another. */
 export interface WhoPortrait {
   ownerId: string;
@@ -557,7 +580,7 @@ export interface WhoPassCard extends WhoCardBase {
   } | null;
 }
 
-export type WhoCard = WhoPassCard | WhoDoodleCard | WhoMimicCard | WhoSyncCard | WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoRemixCard | WhoContextCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
+export type WhoCard = WhoWarpCard | WhoPassCard | WhoDoodleCard | WhoMimicCard | WhoSyncCard | WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoRemixCard | WhoContextCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
 
 /** What you are writing on a card, for your phone only: it is there again after a reload. */
 export interface WhoTextEntry {
@@ -658,9 +681,9 @@ export type WhoEnterResult = EnterResult<WhoRoomView, WhoCatalogInfo>;
 /** What a player may do (the event game:action). `step` is the id of the step it is meant for. */
 export type WhoAction =
   /** A player's id, WHO_NO_PHOTO, the number of an option, the texts, the numbers of the words, or a drawing; `joker`: with your joker on it. Can be changed until the step ends. */
-  | { type: 'answer'; step: string; answer: string | number | string[] | number[] | Drawing; joker?: boolean }
+  | { type: 'answer'; step: string; answer: string | number | string[] | number[] | Drawing | Warp; joker?: boolean }
   /** What is typed or drawn so far: it counts if the time runs out. After an answer: you are changing it. */
-  | { type: 'draft'; step: string; texts: string[] | number[] | Drawing }
+  | { type: 'draft'; step: string; texts: string[] | number[] | Drawing | Warp }
   | { type: 'next'; step: string }
   /** Another question instead of this one: once a trip for each player. */
   | { type: 'swap'; step: string }

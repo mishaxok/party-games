@@ -67,7 +67,7 @@ function cardRows(card: StopCard): string[] {
 }
 
 /** The whole file. Every block is followed by an empty line. */
-export function questionsText({ lang, stops, facts, topics, triples, sync, remix, context, mimic, doodle, lines }: WhoContent): string {
+export function questionsText({ lang, stops, facts, topics, triples, sync, remix, context, mimic, doodle, warp, lines }: WhoContent): string {
   const cardCount = stops.reduce((sum, stop) => sum + stop.cards.length, 0);
   const file = `content/who/content.${lang}.json`;
   const blocks: string[] = [
@@ -114,6 +114,7 @@ export function questionsText({ lang, stops, facts, topics, triples, sync, remix
   blocks.push('## Вырвано из контекста', 'К ответам на эти вопросы другие придумывают нелепые заголовки.', context.map((prompt) => row(prompt)).join('\n'));
   blocks.push('## Повтори лицо', 'Все делают селфи с таким лицом, потом выбирают лучшее.', mimic.map((prompt) => row({ ...prompt, text: `${prompt.emoji} ${prompt.text}` })).join('\n'));
   blocks.push('## Дорисуй друга', 'Все рисуют на эту тему поверх фото героя, потом выбирают лучший рисунок.', doodle.map((prompt) => row(prompt)).join('\n'));
+  blocks.push('## Растяни лицо', 'Все растягивают и сжимают своё селфи под это задание, потом выбирают лучшее лицо.', warp.map((prompt) => row(prompt)).join('\n'));
   blocks.push('## Реплики рассказчика', '`{name}` — имя игрока.');
   for (const [event, name] of Object.entries(EVENT_NAMES)) {
     blocks.push(`**${name}** \`${event}\``, lines[event as LineEvent].map((line) => `- ${line}`).join('\n'));

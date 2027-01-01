@@ -38,6 +38,8 @@ export function CardReveal({ card, ...props }: Props<WhoCard>) {
       return <DoodleReveal card={card} {...props} />;
     case 'passItOn':
       return <PassReveal card={card} {...props} />;
+    case 'warp':
+      return null; // no trip deals it yet
     case 'twoTruths':
       return <FinalReveal card={card} {...props} />;
     case 'sync':

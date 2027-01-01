@@ -1225,6 +1225,31 @@ Something you take on a hike · Food you eat at night · A reason to be late · 
 - 🟡 {hero} after a week without the internet `doodle.19`
 - 🟡 {hero} in a passport photo that nobody must ever see `doodle.20`
 
+## Растяни лицо
+
+Все растягивают и сжимают своё селфи под это задание, потом выбирают лучшее лицо.
+
+- 🟢 Your face when the heating bill arrives `warp.1`
+- 🟢 Your face when the lemon is sourer than promised `warp.2`
+- 🟢 Your face when you need to sneeze but can’t `warp.3`
+- 🟢 Your face when you step on a toy brick `warp.4`
+- 🟢 Your face when the dentist says “this won’t hurt” `warp.5`
+- 🟢 Your face when you eat soup that is still boiling `warp.6`
+- 🟢 Your face when a hurricane blows right at you `warp.7`
+- 🟢 Your face when a bee lands on your nose `warp.8`
+- 🟢 Your face when you blow up the tenth balloon in a row `warp.9`
+- 🟢 Your face when the lift goes down too fast `warp.10`
+- 🟢 Your face when the cat wants breakfast at five in the morning `warp.11`
+- 🟢 Your face when the front camera turns on `warp.12`
+- 🟢 Your face when you try not to laugh in class `warp.13`
+- 🟢 Your face when you see the price without the discount `warp.14`
+- 🟡 Your face when the alarm rings after three hours of sleep `warp.15`
+- 🟡 Your face when the boss writes “got a minute?” on a Friday evening `warp.16`
+- 🟡 Your face when an ex likes your old photo `warp.17`
+- 🟡 Your face when you check your balance after a holiday `warp.18`
+- 🟡 Your face when you remember last night’s karaoke `warp.19`
+- 🟡 Your face when the bill comes on a date and nobody says a word `warp.20`
+
 ## Реплики рассказчика
 
 `{name}` — имя игрока.

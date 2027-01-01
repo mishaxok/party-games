@@ -4443,6 +4443,108 @@
    "text": "{hero} in a passport photo that nobody must ever see"
   }
  ],
+ "warp": [
+  {
+   "id": "warp.1",
+   "level": 0,
+   "text": "Your face when the heating bill arrives"
+  },
+  {
+   "id": "warp.2",
+   "level": 0,
+   "text": "Your face when the lemon is sourer than promised"
+  },
+  {
+   "id": "warp.3",
+   "level": 0,
+   "text": "Your face when you need to sneeze but can’t"
+  },
+  {
+   "id": "warp.4",
+   "level": 0,
+   "text": "Your face when you step on a toy brick"
+  },
+  {
+   "id": "warp.5",
+   "level": 0,
+   "text": "Your face when the dentist says “this won’t hurt”"
+  },
+  {
+   "id": "warp.6",
+   "level": 0,
+   "text": "Your face when you eat soup that is still boiling"
+  },
+  {
+   "id": "warp.7",
+   "level": 0,
+   "text": "Your face when a hurricane blows right at you"
+  },
+  {
+   "id": "warp.8",
+   "level": 0,
+   "text": "Your face when a bee lands on your nose"
+  },
+  {
+   "id": "warp.9",
+   "level": 0,
+   "text": "Your face when you blow up the tenth balloon in a row"
+  },
+  {
+   "id": "warp.10",
+   "level": 0,
+   "text": "Your face when the lift goes down too fast"
+  },
+  {
+   "id": "warp.11",
+   "level": 0,
+   "text": "Your face when the cat wants breakfast at five in the morning"
+  },
+  {
+   "id": "warp.12",
+   "level": 0,
+   "text": "Your face when the front camera turns on"
+  },
+  {
+   "id": "warp.13",
+   "level": 0,
+   "text": "Your face when you try not to laugh in class"
+  },
+  {
+   "id": "warp.14",
+   "level": 0,
+   "text": "Your face when you see the price without the discount"
+  },
+  {
+   "id": "warp.15",
+   "level": 1,
+   "text": "Your face when the alarm rings after three hours of sleep"
+  },
+  {
+   "id": "warp.16",
+   "level": 1,
+   "text": "Your face when the boss writes “got a minute?” on a Friday evening"
+  },
+  {
+   "id": "warp.17",
+   "level": 1,
+   "text": "Your face when an ex likes your old photo"
+  },
+  {
+   "id": "warp.18",
+   "level": 1,
+   "text": "Your face when you check your balance after a holiday"
+  },
+  {
+   "id": "warp.19",
+   "level": 1,
+   "text": "Your face when you remember last night’s karaoke"
+  },
+  {
+   "id": "warp.20",
+   "level": 1,
+   "text": "Your face when the bill comes on a date and nobody says a word"
+  }
+ ],
  "topics": {
   "animals": "Animals",
   "science": "Scientists have fun",

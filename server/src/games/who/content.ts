@@ -163,17 +163,19 @@ const contentSchema = z
     mimic: z.array(situationSchema),
     /** "Finish the friend". */
     doodle: z.array(doodleSchema),
+    /** "Stretch your face". */
+    warp: z.array(promptSchema),
     topics: z.record(z.string(), text(MAX_OPTION_LENGTH)),
     facts: z.array(factSchema),
     /** Lines that would be out of place on an evening: those about the trip, about lies when everybody jokes, about points when there are none; or in the final "pass it on", where nobody lies. */
     silentOn: z.strictObject({ jokes: z.array(z.string()), lies: z.array(z.string()), aboutUs: z.array(z.string()), sync: z.array(z.string()), passItOn: z.array(z.string()) }),
     lines: z.record(z.enum(LINE_EVENTS), z.array(template(MAX_QUESTION_LENGTH, { name: [0, 1] })).min(1)),
   })
-  .superRefine(({ stops, triples, sync, remix, context, mimic, doodle, topics, facts, lines, silentOn }, ctx) => {
+  .superRefine(({ stops, triples, sync, remix, context, mimic, doodle, warp, topics, facts, lines, silentOn }, ctx) => {
     const problem = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
-    const lists = { triples: 'triple', sync: 'sync', mimic: 'mimic', doodle: 'doodle', facts: 'fact' } as const;
+    const lists = { triples: 'triple', sync: 'sync', mimic: 'mimic', doodle: 'doodle', warp: 'warp', facts: 'fact' } as const;
     for (const [list, prefix] of Object.entries(lists)) {
-      for (const [i, { id }] of { triples, sync, mimic, doodle, facts }[list as keyof typeof lists].entries()) {
+      for (const [i, { id }] of { triples, sync, mimic, doodle, warp, facts }[list as keyof typeof lists].entries()) {
         if (!isNumbered(id, prefix)) problem([list, i], `the id must be ${prefix}.<number>`);
       }
     }
@@ -200,7 +202,7 @@ const contentSchema = z
       once(stop.id, ['stops', s]);
       for (const [i, { id }] of stop.cards.entries()) once(id, ['stops', s, 'cards', i]);
     }
-    for (const [list, items] of Object.entries({ triples, sync, context, mimic, doodle, facts })) {
+    for (const [list, items] of Object.entries({ triples, sync, context, mimic, doodle, warp, facts })) {
       for (const [i, { id }] of items.entries()) once(id, [list, i]);
     }
     for (const list of ['warmups', 'questions'] as const) {
@@ -243,7 +245,7 @@ export type WhoContents = Readonly<Record<WhoLang, WhoContent>>;
 const FOREIGN: Record<WhoLang, RegExp> = { ru: /[іїєґ]/iu, uk: /[ыэъё]/iu, en: /\p{Script=Cyrillic}/u };
 
 /** Everything but the texts, by the id it belongs to: this must be the same in every language. */
-function skeletonOf({ levels, stops, triples, sync, remix, context, mimic, doodle, topics, facts, silentOn, lines }: WhoContent): Map<string, string> {
+function skeletonOf({ levels, stops, triples, sync, remix, context, mimic, doodle, warp, topics, facts, silentOn, lines }: WhoContent): Map<string, string> {
   const bones = new Map<string, unknown>([
     ['levels', Object.keys(levels)],
     ['stops', stops.map(({ id }) => id)],
@@ -258,7 +260,7 @@ function skeletonOf({ levels, stops, triples, sync, remix, context, mimic, doodl
     }
   }
   for (const { id, level: factLevel, topic, source, decoys: lies } of facts) bones.set(id, [factLevel, topic, source, lies.length]);
-  for (const [name, prompts] of Object.entries({ triples, sync, context, doodle, warmups: remix.warmups, questions: remix.questions })) {
+  for (const [name, prompts] of Object.entries({ triples, sync, context, doodle, warp, warmups: remix.warmups, questions: remix.questions })) {
     bones.set(name, prompts.map((prompt) => [prompt.id, prompt.level]));
   }
   bones.set('mimic', mimic.map(({ id, level: situationLevel, emoji }) => [id, situationLevel, emoji]));

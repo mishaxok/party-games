@@ -1,7 +1,7 @@
 // What a game is for the core, and everything the core does with it. The core knows who is in the
 // room and who is the host; the rules are the game's (games/<id>/definition.ts). Pure, like rooms.ts.
 import type {
-  Drawing,
+  Artwork,
   GameInfo,
   Pack,
   PackLang,
@@ -96,7 +96,7 @@ export interface GameDefinition<
    * A drawing of the players, by the id the view has told: a room full of them is too much for every
    * message. Any player of the room may ask for any id: null if this one may not see it now.
    */
-  drawing?(slot: Slot, id: string, playerId: string): Drawing | null;
+  drawing?(slot: Slot, id: string, playerId: string): Artwork | null;
   /**
    * When to send `timeout` (server time, ms), or null: never. A moment fixed by the state, not
    * counted from `ctx.now`: for one deadline the core sends one `timeout`.
