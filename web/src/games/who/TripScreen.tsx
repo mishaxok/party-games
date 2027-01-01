@@ -18,6 +18,7 @@ import { CardReveal } from './Reveal';
 import { QuipStep } from './Quip';
 import { RemixStep } from './Remix';
 import { revealSeconds, TruthStep } from './Truth';
+import { WarpStep } from './Warp';
 import { WhoseStep } from './Whose';
 import { StepTimer } from './StepTimer';
 import { isTripLike } from './hint';
@@ -106,7 +107,9 @@ function Step({ trip, passesItOn, line, playerId, isHost, connected }: StepProps
           <WhoseStep card={card} names={names} step={step} now={now} playerId={playerId} connected={connected} line={line} />
         ) : card.type === 'passItOn' ? (
           <PassStep card={card} names={names} step={step} connected={connected} line={line} />
-        ) : card.type === 'warp' ? null /* no trip deals it yet */ : card.type === 'doodle' ? (
+        ) : card.type === 'warp' ? (
+          <WarpStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />
+        ) : card.type === 'doodle' ? (
           <DoodleStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />
         ) : card.type === 'mimic' ? (
           <MimicStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />

@@ -160,10 +160,11 @@ it('whoever is in the camera is waited for till the time is over, whoever stretc
   expect(card(table).stage).toBe('voting');
 });
 
-it('no trip has it yet: the site can’t show it', () => {
-  for (let seed = 1; seed <= 20; seed++) {
-    const table = new Table(4, { ...PLAIN, camera: true, length: 'long' }, seed);
-    table.start();
-    expect(table.trip.plan.flatMap(({ cards }) => cards).map(({ type }) => type)).not.toContain('warp');
-  }
+it('a trip deals it after the other cards with a camera', () => {
+  const table = new Table(4, { ...PLAIN, camera: true, final: false });
+  table.room.game.memory.seenCards.push('mimic.1', 'doodle.1');
+  table.start();
+  table.toCard('warp');
+  expect(content.warp.map(({ text }) => text)).toContain(card(table).text);
+  table.finish();
 });

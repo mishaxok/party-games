@@ -137,6 +137,7 @@ describe('looking for the truth', () => {
 
   it('the reveal: who has written what, who has believed it, the points', () => {
     const table = choosing();
+    const { truths } = table.trip.tallies.p1!;
     table.answer('p1', truthAt(table));
     for (const id of ['p2', 'p3', 'p4']) table.answer(id, at(table, 'lie of p1'));
     const { outcome, points } = card(table, 'p2');
@@ -145,7 +146,7 @@ describe('looking for the truth', () => {
     expect(outcome!.counts[at(table, 'lie of p1')]).toBe(3);
     // The last stop: twice as much.
     expect(points).toEqual({ p1: 5000, p2: 0, p3: 0, p4: 0 });
-    expect(table.trip.tallies.p1).toMatchObject({ fooled: 3, truths: 1 });
+    expect(table.trip.tallies.p1).toMatchObject({ fooled: 3, truths: truths + 1 });
     expect(content.lines.lie_success.map((line) => line.replace('{name}', 'P1'))).toContain(table.view().game.line);
     expect(table.next()).toBe('ok');
     expect(step(table).kind).toBe('table');

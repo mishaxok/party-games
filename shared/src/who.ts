@@ -76,10 +76,10 @@ export function chosenSpecialCards(settings: Pick<WhoSettings, 'length' | 'level
 }
 
 /** Cards that ask for photos. */
-export const CAMERA_CARDS = ['mimic', 'doodle'] as const;
+export const CAMERA_CARDS = ['mimic', 'doodle', 'warp'] as const;
 /** The stops (from 0) that have one of them, before the special card and not instead of it. A short trip stays short. */
 const CAMERA_STOPS = { short: [], normal: [1], long: [1, 3] } as const satisfies Record<WhoLength, readonly number[]>;
-/** Which card is at which of these stops is chance: a normal trip has one of them, a long one both. */
+/** Which card is at which of these stops is chance, but those the room hasn't had for longest come first. */
 export const cameraStops = ({ length, camera }: Pick<WhoSettings, 'length' | 'camera'>): readonly number[] => (camera ? CAMERA_STOPS[length] : []);
 
 /** How a trip may end: "two truths and a lie", or "pass it on", portraits that everybody draws on. */

@@ -1,7 +1,7 @@
 // Who answered what. What moves here is only CSS (index.css, "the reveal"): everything is on the
 // page at once, and a phone set to less motion shows it at once too.
 import type { ReactNode } from 'react';
-import type { WhoCard, WhoContextCard, WhoDoodleCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoMimicCard, WhoPassCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
+import type { WhoCard, WhoContextCard, WhoDoodleCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoMimicCard, WhoPassCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWarpCard, WhoWhoseCard } from '@party/shared';
 import { RoomPhoto } from '../../photos/Picture';
 import { Avatar } from './Avatar';
 import { Chosen } from './Chosen';
@@ -10,6 +10,7 @@ import { Doodle } from './Doodle';
 import { FullPortrait } from './PassItOn';
 import { JokeText } from './Quip';
 import { revealOrder, TURN_SECONDS } from './Truth';
+import { StretchedFace } from './Warp';
 import { useWhoTexts } from './texts';
 
 interface Props<Card> {
@@ -39,7 +40,7 @@ export function CardReveal({ card, ...props }: Props<WhoCard>) {
     case 'passItOn':
       return <PassReveal card={card} {...props} />;
     case 'warp':
-      return null; // no trip deals it yet
+      return <WarpReveal card={card} {...props} />;
     case 'twoTruths':
       return <FinalReveal card={card} {...props} />;
     case 'sync':
@@ -260,22 +261,41 @@ function PassReveal({ card, names, playerId }: Props<WhoPassCard>) {
   );
 }
 
+function MimicReveal({ card, ...props }: Props<WhoMimicCard>) {
+  const text = useWhoTexts().mimic;
+  const faces = (card.pictures ?? []).map(({ authorId, photo }) => ({
+    authorId,
+    picture: photo ? <RoomPhoto id={photo} label={props.names[authorId] ?? ''} /> : <p className="photo photo-empty muted">{text.gone}</p>,
+  }));
+  return <FacesReveal card={card} faces={faces} text={text} {...props} />;
+}
+
+function WarpReveal({ card, ...props }: Props<WhoWarpCard>) {
+  const faces = (card.faces ?? []).map((face) => ({ authorId: face.authorId, picture: <StretchedFace face={face} label={props.names[face.authorId] ?? ''} /> }));
+  return <FacesReveal card={card} faces={faces} text={useWhoTexts().warp} {...props} />;
+}
+
+interface FacesProps extends Props<WhoMimicCard | WhoWarpCard> {
+  faces: { authorId: string; picture: ReactNode }[];
+  text: { noRival: string; nothing: string };
+}
+
 /** The best face is big, the others are under it by their votes. */
-function MimicReveal({ card, names, playerId }: Props<WhoMimicCard>) {
-  const { mimic: text, game } = useWhoTexts();
-  const { pictures, outcome } = card;
-  if (!pictures?.length || !outcome) return <p className="muted hint">{text.nothing}</p>;
+function FacesReveal({ card, names, playerId, faces, text }: FacesProps) {
+  const { game } = useWhoTexts();
+  const { outcome } = card;
+  if (faces.length === 0 || !outcome) return <p className="muted hint">{text.nothing}</p>;
   const { counts, voted, votes } = outcome;
   const countOf = (id: string) => counts[id] ?? 0;
-  const most = Math.max(...pictures.map(({ authorId }) => countOf(authorId)));
+  const most = Math.max(...faces.map(({ authorId }) => countOf(authorId)));
   const isBest = (id: string) => most > 0 && countOf(id) === most;
   return (
     <>
       {!voted && <p className="turn">{text.noRival}</p>}
       <ul className="photo-list">
-        {pictures.toSorted((a, b) => countOf(b.authorId) - countOf(a.authorId)).map(({ authorId, photo }) => (
+        {faces.toSorted((a, b) => countOf(b.authorId) - countOf(a.authorId)).map(({ authorId, picture }) => (
           <li key={authorId} className={isBest(authorId) || !voted ? 'leader' : ''}>
-            {photo ? <RoomPhoto id={photo} label={names[authorId] ?? ''} /> : <p className="photo photo-empty muted">{text.gone}</p>}
+            {picture}
             <span className="reveal-name">
               <Avatar id={authorId} />
               <b>{names[authorId]}</b>

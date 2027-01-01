@@ -991,6 +991,17 @@ button.quiet.leave {
   height: 15px;
 }
 
+.stretch-tools {
+  flex-wrap: wrap;
+}
+
+.stretch-tools button {
+  min-width: max-content;
+  padding: 0 4px;
+  border-color: var(--border);
+  font-size: 0.95rem;
+}
+
 /* ---- the reveal ---- */
 .reveal li {
   flex-direction: column;

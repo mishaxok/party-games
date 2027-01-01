@@ -213,6 +213,6 @@ it('a trip deals it a situation the room has not seen, and the host can turn the
 
   const other = new Table(4, { ...PLAIN });
   other.start();
-  expect(other.trip.plan.flatMap(({ cards }) => cards).map(({ type }) => type)).not.toEqual(expect.arrayContaining([expect.stringMatching(/mimic|doodle/)]));
+  expect(other.trip.plan.flatMap(({ cards }) => cards).map(({ type }) => type)).not.toEqual(expect.arrayContaining([expect.stringMatching(/mimic|doodle|warp/)]));
   expect(other.change({ camera: 'yes' })).not.toBe('ok');
 });

@@ -138,7 +138,9 @@ export function buildPlan(
   const facts = content.facts.filter(({ level }) => level <= settings.level);
   const used = new Set<string>();
   const special = chosenSpecialCards(settings, players);
-  const withCamera = shuffle(CAMERA_CARDS, random);
+  // Those the room hasn't had for longest come first: their questions are remembered in the order they were played.
+  const lastPlayed = (type: string) => seen.seenCards.findLastIndex((id) => id.startsWith(`${type}.`));
+  const withCamera = shuffle(CAMERA_CARDS, random).sort((a, b) => lastPlayed(a) - lastPlayed(b));
   return chooseStops(allowedStops(content, settings), settings, seen.seenStops, random).map((stop, i) => {
     const last = special[i];
     const types: TripCardType[] = [...(last ? CARDS_OF_A_STOP : CARDS_OF_A_PLAIN_STOP)];
@@ -147,8 +149,8 @@ export function buildPlan(
     if (camera) types.push(camera);
     if (last) types.push(last);
     const cards: PlannedStop['cards'] = types.map((type) => {
-      // Its questions are chosen when it begins (`dealRemix`, `dealContext`, `dealMimic`, `dealDoodle`): only then it is known for how many.
-      if (type === 'remix' || type === 'context' || type === 'mimic' || type === 'doodle') return { type, id: `${stop.id}.${type}` };
+      // Its questions are chosen when it begins (`dealRemix`, `dealContext`, `dealMimic`, `dealDoodle`, `dealWarp`): only then it is known for how many.
+      if (type === 'remix' || type === 'context' || type === 'mimic' || type === 'doodle' || type === 'warp') return { type, id: `${stop.id}.${type}` };
       const left = facts.filter(({ id }) => !used.has(id));
       const card = type === 'truthWorld'
         ? (pickFresh(left, seen.seenCards, settings.level, random) ?? pickOldest(left, seen.seenCards))

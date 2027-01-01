@@ -20,12 +20,12 @@ describe('texts on a card', () => {
   const kind = () => table.trip.step.kind;
 
   it('a draft comes back to its author only, and is not an answer yet', () => {
-    expect(draft('p1', ' кот ', '')).toBe('ok');
-    expect(card('p1').entry).toEqual({ texts: ['кот', ''], ready: false, maxLength: 40 });
+    expect(draft('p1', ' мурлыка ', '')).toBe('ok');
+    expect(card('p1').entry).toEqual({ texts: ['мурлыка', ''], ready: false, maxLength: 40 });
     expect(card('p1').answered.count).toBe(0);
     expect(card('p2').entry).toEqual({ texts: ['', ''], ready: false, maxLength: 40 });
     expect(card(null).entry).toBeNull();
-    for (const other of ['p2', null]) expect(JSON.stringify(table.view(other))).not.toContain('кот');
+    for (const other of ['p2', null]) expect(JSON.stringify(table.view(other))).not.toContain('мурлыка');
   });
 
   it('the time is over: the last draft counts, and half of the texts too', () => {
