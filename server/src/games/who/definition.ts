@@ -11,7 +11,7 @@ import { parseWhoMove, type WhoMove } from './moves.js';
 import { tripRecord } from './record.js';
 import { catalogOf, changeSettings, confirmAdult, defaultSettings, questionsIn } from './settings.js';
 import { newWhoSlot, tripOf, type WhoSlot } from './state.js';
-import { answer, backToLobby, canStart, deadlineOf, draft, lookAgain, next, photosOf, playerLeft, sayIsSame, startTrip, swapCard, takePhoto } from './trip.js';
+import { answer, backToLobby, canStart, deadlineOf, draft, drawingOn, lookAgain, next, photosOf, playerLeft, sayIsSame, startTrip, swapCard, takePhoto } from './trip.js';
 import { whoLobbyView, whoView, type WhoLobbyView, type WhoPlayView } from './view.js';
 
 export type WhoDefinition = GameDefinition<WhoSlot, WhoMove, WhoErrorCode, WhoCatalogInfo, WhoLobbyView, WhoPlayView>;
@@ -65,6 +65,7 @@ export function whoGame(contents: WhoContents, { metrics, trips }: WhoServices):
       take: (slot, playerId, photoId, ctx) => takePhoto(slot, ctx, playerId, photoId, playedIn(slot)),
       needed: photosOf,
     },
+    drawing: drawingOn,
     deadline: deadlineOf,
     phase: (state) => state.phase,
     // A phone that comes back finds its place and its points, however long it was away.

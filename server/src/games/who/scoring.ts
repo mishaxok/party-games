@@ -17,7 +17,7 @@ export const POINTS = {
   context: 750,
   /** …but never more. */
   contextMost: 2250,
-  /** "Make this face": times the number of the photos, for the same reason. */
+  /** "Make this face" and "finish the friend": times the number of the photos or drawings, for the same reason. */
   photo: 750,
   photoMost: 2250,
   /** "Whose fact is it": for finding every author. */
@@ -58,7 +58,7 @@ export function contextPoints(count: number, votes: number, pairs: number): { au
   return { author, victim: share(author, 1, 2) };
 }
 
-/** For a selfie: its share of the votes. */
+/** For a selfie or a drawing: its share of the votes. */
 export const photoPoints = (count: number, votes: number, photos: number): number => Math.min(POINTS.photoMost, share(POINTS.photo * photos, count, votes));
 
 /** What the card brings in the end: `points` are rounded already, only then they are multiplied. */

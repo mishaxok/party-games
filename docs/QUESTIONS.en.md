@@ -1200,6 +1200,31 @@ Something you take on a hike · Food you eat at night · A reason to be late · 
 - 🔴 😶 Your mother helps you move and opens that very box `mimic.19`
 - 🔴 😮 In the morning the neighbour from behind the wall says hello and winks `mimic.20`
 
+## Дорисуй друга
+
+Все рисуют на эту тему поверх фото героя, потом выбирают лучший рисунок.
+
+- 🟢 {hero} on holiday `doodle.1`
+- 🟢 {hero} in fifty years `doodle.2`
+- 🟢 {hero} on a magazine cover `doodle.3`
+- 🟢 {hero} on a Monday morning `doodle.4`
+- 🟢 {hero} in outer space `doodle.5`
+- 🟢 {hero} in the Stone Age `doodle.6`
+- 🟢 {hero} at a cat’s birthday party `doodle.7`
+- 🟢 {hero} goes fishing, and something huge is biting `doodle.8`
+- 🟢 {hero} after meeting aliens `doodle.9`
+- 🟢 {hero} is a superhero. What is the superpower? `doodle.10`
+- 🟢 {hero} is a pirate captain `doodle.11`
+- 🟢 {hero} is a rock star on stage `doodle.12`
+- 🟢 {hero} is a magician, and the trick has gone wrong `doodle.13`
+- 🟢 {hero} is the main villain of a cartoon `doodle.14`
+- 🟡 {hero} at the fridge at three in the morning `doodle.15`
+- 🟡 {hero} on the morning after the office party `doodle.16`
+- 🟡 {hero} on a first date, and everything is going wrong `doodle.17`
+- 🟡 {hero} is wanted by the police. What for? `doodle.18`
+- 🟡 {hero} after a week without the internet `doodle.19`
+- 🟡 {hero} in a passport photo that nobody must ever see `doodle.20`
+
 ## Реплики рассказчика
 
 `{name}` — имя игрока.

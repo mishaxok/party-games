@@ -8,6 +8,7 @@ import {
   maxPlayersOf,
   minPlayersOf,
   stopsNeeded,
+  type Drawing,
   type WhoErrorCode,
   type WhoMatches,
   type WhoProgram,
@@ -23,7 +24,7 @@ import type { WhoContent } from './content.js';
 import { addGuesses } from './knowing.js';
 import { endHappenings, jokerHappenings, lineFor, tableHappenings, type Happening } from './narrator.js';
 import {
-  aboutUsPlan, allowedStops, anotherCard, buildPlan, cardById, dealAboutUs, dealContext, dealFact, dealFinal, dealHeroTruth, dealMimic, dealQuips,
+  aboutUsPlan, allowedStops, anotherCard, buildPlan, cardById, dealAboutUs, dealContext, dealDoodle, dealFact, dealFinal, dealHeroTruth, dealMimic, dealQuips,
   dealRemix, dealRound, dealTopics, dealWhose, FINAL_STOP,
   jokesPlan, liesPlan, nextHero, questionAboutUs, syncCard, syncPlan, type Questions, type TripCard,
 } from './plan.js';
@@ -43,7 +44,7 @@ export const WAITING_LINE_MS = 10_000;
 const CLOCK_SLACK_MS = 500;
 
 type Result = SlotResult<WhoSlot, WhoErrorCode>;
-type Content = Pick<WhoContent, 'lines' | 'triples' | 'facts' | 'topics' | 'silentOn' | 'sync' | 'remix' | 'context' | 'mimic'> & Questions;
+type Content = Pick<WhoContent, 'lines' | 'triples' | 'facts' | 'topics' | 'silentOn' | 'sync' | 'remix' | 'context' | 'mimic' | 'doodle'> & Questions;
 
 const refuse = (error: WhoErrorCode): Result => ({ ok: false, error });
 const withTrip = (slot: WhoSlot, trip: Trip): WhoSlot => ({ ...slot, state: { phase: 'playing', trip } });
@@ -204,6 +205,7 @@ function openCard(slot: WhoSlot, trip: Trip, index: number, ctx: GameContext, co
   if (type === 'remix') return showCard(slot, opened, dealRemix(content, id, slot.settings.level, known, ctx.players, ctx.random), ctx);
   if (type === 'context') return showCard(slot, opened, dealContext(content, id, slot.settings.level, known, ctx.players, ctx.random), ctx);
   if (type === 'mimic') return showCard(slot, opened, dealMimic(content, id, slot.settings.level, known, ctx.random), ctx);
+  if (type === 'doodle') return showCard(slot, opened, dealDoodle(content, id, slot.settings.level, known, ctx.players, ctx.random), ctx);
   if (type === 'sync') return showCard(slot, opened, syncCard(content, id), ctx);
   const planned = cardById(content, id);
   if (planned.type === 'truthHero') return showCard(slot, opened, dealHeroTruth(planned, ctx.players.length, ctx.random), ctx);
@@ -478,6 +480,12 @@ export function takePhoto(slot: WhoSlot, ctx: GameContext, playerId: string, pho
   const data: unknown = CARD_MODULES[current.card.type].takePhoto?.(current.data, playerId, photoId) ?? null;
   if (data === null) return refuse('INVALID_ACTION');
   return { ok: true, slot: settle(withTrip(slot, hurry({ ...trip, current: { ...current, data } }, ctx, content)), ctx, content) };
+}
+
+/** A drawing on the card in play, if the players may see it now. */
+export function drawingOn(slot: WhoSlot, id: string): Drawing | null {
+  const current = tripOf(slot)?.current;
+  return current ? (CARD_MODULES[current.card.type].drawing?.(current.data, id) ?? null) : null;
 }
 
 /** The photos on the card in play: with the next card, and with the trip, they are gone. */

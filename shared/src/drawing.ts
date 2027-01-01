@@ -13,6 +13,9 @@ export const DRAWING_LIMITS = {
 /** The biggest drawing as JSON. It follows from the limits (drawing.test.ts); a message to the server may be 32 KB. */
 export const MAX_DRAWING_BYTES = 12 * 1024;
 
+/** GET /api/drawings/:id, with the same key as the photos (`photoAuthorization`): a drawing of your room as JSON. The room's state has only the ids. */
+export const DRAWINGS_API = '/api/drawings';
+
 /** Shares of the picture's width and height, from 0 to 1. */
 export interface DrawingPoint {
   x: number;

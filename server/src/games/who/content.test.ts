@@ -69,6 +69,7 @@ describe('a mistake in the content is named, with its card', () => {
     ['a misspelt field', (d) => (cardOf(d, HERO).optionKind = 'emoji'), /^night-train\.hero\.1: .*optionKind/],
     ['an unknown theme', (d) => (d.stops[0].theme = 'space'), /^night-train theme: /],
     ['a word for a face', (d) => (d.mimic[0].emoji = 'smile'), /^mimic\.1 emoji: must be a picture/],
+    ['a drawing of nobody', (d) => (d.doodle[0].text = 'В отпуске'), /^doodle\.1 text: \{hero\} must be there 1 times/],
     ['an event without lines', (d) => delete d.lines.game_end, /^lines\.game_end: /],
     ['an unknown event', (d) => (d.lines.game_over = ['Всё.']), /^lines: .*game_over/],
   ])('%s', (_, spoil, problem) => {
