@@ -74,11 +74,12 @@ export function chosenSpecialCards(settings: Pick<WhoSettings, 'length' | 'level
   return all.map((_, stop) => [...all.slice(stop), ...all.slice(0, stop)].find((card) => settings[SPECIAL_SETTING[card]]) ?? null);
 }
 
-/**
- * "Make this face" is one more card, not instead of a special one: at the second stop (from 0), before
- * the special card. A short trip stays short. null: this trip has none.
- */
-export const mimicStop = ({ length, camera }: Pick<WhoSettings, 'length' | 'camera'>): number | null => (camera && length !== 'short' ? 1 : null);
+/** Cards that ask for photos. */
+export const CAMERA_CARDS = ['mimic', 'doodle'] as const;
+/** The stops (from 0) that have one of them, before the special card and not instead of it. A short trip stays short. */
+const CAMERA_STOPS = { short: [], normal: [1], long: [1, 3] } as const satisfies Record<WhoLength, readonly number[]>;
+/** Which card is at which of these stops is chance: a normal trip has one of them, a long one both. */
+export const cameraStops = ({ length, camera }: Pick<WhoSettings, 'length' | 'camera'>): readonly number[] => (camera ? CAMERA_STOPS[length] : []);
 
 /** "Next" is the host's at once, everybody's after this. */
 export const NEXT_FOR_ALL_MS = 15_000;
@@ -119,7 +120,7 @@ export interface WhoSettings {
   remix: boolean;
   /** "Out of context" on a long trip, not with parents: see `specialCards`. */
   context: boolean;
-  /** Cards that ask for photos: "make this face" on a trip, see `mimicStop`. */
+  /** The cards of a trip that ask for photos, see `cameraStops`. */
   camera: boolean;
   /** The host's own packs of questions that are played, of those in the room (`ownPacks`). Their questions come first. */
   packIds: string[];

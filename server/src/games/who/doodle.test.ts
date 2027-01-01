@@ -3,7 +3,7 @@ import { packPoints, WHO_NO_PHOTO, type Drawing, type WhoDoodleCard, type WhoSet
 import { photoPoints } from './scoring.js';
 import { content, PLAIN, Table } from './table.fixture.js';
 
-/** At the first stop, before the others: no trip has the card of its own yet. */
+/** At the first stop, before the others: the camera itself is off. */
 function posing(players = 4, settings: Partial<WhoSettings> = {}): Table {
   const table = new Table(players, { ...PLAIN, final: false, ...settings });
   expect(table.start()).toBe('ok');
@@ -205,4 +205,17 @@ describe('the camera is another app', () => {
     table.wait(16_000);
     expect(card(table).stage).toBe('voting');
   });
+});
+
+it('a long trip deals it, with a hero whose turn it is', () => {
+  const table = new Table(4, { ...PLAIN, camera: true, length: 'long' });
+  table.start();
+  table.toCard('doodle');
+  const hero = heroOf(table);
+  const before = table.trip.heroCounts[hero] ?? 0;
+  expect(before).toBe(Math.min(...table.ids.map((id) => table.trip.heroCounts[id] ?? 0)));
+  table.playUntil((trip) => trip.step.kind === 'reveal' && trip.current!.card.type === 'doodle');
+  expect(table.trip.heroCounts[hero]).toBe(before + 1);
+  expect(table.trip.cardsPlayed).toBeGreaterThan(0);
+  table.finish();
 });

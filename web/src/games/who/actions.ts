@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { WHO, type WhoAction, type WhoErrorCode } from '@party/shared';
+import { WHO, type Drawing, type WhoAction, type WhoErrorCode } from '@party/shared';
 import { useT, type Texts } from '../../i18n';
 import { withNumber } from '../../i18n/plural';
 import type { MoveOutcome } from '../../room/outcomes';
@@ -12,8 +12,8 @@ type Outcome = MoveOutcome<WhoErrorCode>;
 export const act = (action: WhoAction): Promise<Outcome> => sendMove<WhoErrorCode>(action);
 export const startTrip = (): Promise<Outcome> => startGame();
 
-/** What is typed so far. false: it never got there (no connection, or the phone isn't back in the room yet). */
-export async function sendDraft(step: string, texts: string[] | number[]): Promise<boolean> {
+/** What is typed or drawn so far. false: it never got there (no connection, or the phone isn't back in the room yet). */
+export async function sendDraft(step: string, texts: string[] | number[] | Drawing): Promise<boolean> {
   const outcome = await act({ type: 'draft', step, texts });
   return outcome.ok || (outcome.error !== 'NO_RESPONSE' && outcome.error !== 'NOT_IN_ROOM');
 }

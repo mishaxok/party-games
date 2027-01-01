@@ -1,13 +1,13 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { openPhone, test, typeName, type Phone } from './phones';
 
-// "Повтори лицо" on several phones: selfies, one of the players without, the vote, the best face.
+// The cards with a camera on several phones, both on a long trip: "Повтори лицо" and "Дорисуй друга".
 
 const choice = (page: Page) => page.locator('.choice-list button');
 const onAll = (phones: Phone[], check: (page: Page) => Promise<void>) => Promise.all(phones.map(({ page }) => check(page)));
 
-async function gather(browser: Browser): Promise<Phone[]> {
-  const phones = await Promise.all(['Миша', 'Аня', 'Олег', 'Ира'].map((name) => openPhone(browser, name)));
+async function gather(browser: Browser, names: string[]): Promise<Phone[]> {
+  const phones = await Promise.all(names.map((name) => openPhone(browser, name)));
   const [host, ...guests] = phones;
   await host!.page.goto('/who');
   await typeName(host!.page, host!.name);
@@ -43,27 +43,35 @@ const colourOf = (page: Page, label: string) =>
     return r! > 200 ? 'red' : g! > 100 ? 'green' : b! > 200 ? 'blue' : 'other';
   });
 
-test('make this face: selfies, one plays without, a reload, the vote, the best face', async ({ browser }) => {
-  test.setTimeout(90_000);
-  const phones = await gather(browser);
-  const [host, guest, third, shy] = phones;
-  const setting = (name: string) => host!.page.getByRole('radiogroup', { name });
-  const next = host!.page.getByRole('button', { name: 'Дальше' });
+type Kind = 'mimic' | 'doodle';
+const nextButton = (page: Page) => page.getByRole('button', { name: 'Дальше' });
 
+/** A long trip with no special cards: both cards with a camera, at the second and the fourth stop, in any order. */
+async function setOff(phones: Phone[]): Promise<void> {
+  const [host, guest] = phones;
+  const setting = (name: string) => host!.page.getByRole('radiogroup', { name });
   await host!.page.getByRole('radio', { name: 'Короткая' }).click();
   await expect(setting('Камера')).toHaveCount(0); // a short trip has no such card
-  await host!.page.getByRole('radio', { name: 'Обычная' }).click();
+  await host!.page.getByRole('radio', { name: 'Длинная' }).click();
   await expect(setting('Камера').getByRole('radio', { name: 'Есть' })).toBeChecked();
   await setting('Камера').getByRole('radio', { name: 'Нет' }).click();
   await expect(guest!.page.getByText('Камера: Нет')).toBeVisible();
   await setting('Камера').getByRole('radio', { name: 'Есть' }).click();
   await expect(guest!.page.getByText('Камера: Есть')).toBeVisible();
-  for (const other of ['Чей факт?', 'Битвы шуток', 'Правда о герое', 'Правда или бред']) await setting(other).getByRole('radio', { name: 'Нет' }).click();
+  for (const other of ['Чей факт?', 'Битвы шуток', 'Правда о герое', 'Правда или бред', 'Чужими словами', 'Вырвано из контекста']) {
+    const off = setting(other).getByRole('radio', { name: 'Нет' });
+    if (await off.count()) await off.click(); // three players have fewer of them
+  }
   await host!.page.getByRole('button', { name: 'Поехали!' }).click();
+}
 
-  // To the second stop, and through its questions.
-  for (const [stop, total] of [[1, 5], [2, 6]] as const) {
-    await onAll(phones, (page) => expect(page.getByText(`Остановка ${stop} из 4`)).toBeVisible());
+/** Through the questions of the stops to the two cards with a camera, and plays each of them. */
+async function rideTo(phones: Phone[], play: Record<Kind, () => Promise<void>>): Promise<void> {
+  const next = nextButton(phones[0]!.page);
+  const played: Kind[] = [];
+  for (const stop of [1, 2, 3, 4]) {
+    const total = stop % 2 === 0 ? 6 : 5;
+    await onAll(phones, (page) => expect(page.getByText(`Остановка ${stop} из 6`)).toBeVisible());
     await next.click();
     for (let card = 1; card <= 5; card++) {
       await onAll(phones, async (page) => {
@@ -72,13 +80,45 @@ test('make this face: selfies, one plays without, a reload, the vote, the best f
       });
       await next.click();
     }
-    if (stop === 1) await next.click(); // the table
+    if (total === 6) {
+      await onAll(phones, (page) => expect(page.getByText('Вопрос 6 из 6')).toBeVisible());
+      const kind = (await phones[0]!.page.locator('.mimic-face').count()) ? 'mimic' : 'doodle';
+      played.push(kind);
+      // Said until the first photo of this phone, so surely at the first of the two cards.
+      const note = async () => (await Promise.all(phones.map(({ page }) => page.getByText('Фото увидят только игроки этой комнаты').count()))).some(Boolean);
+      if (played.length === 1) await expect.poll(note).toBe(true);
+      await play[kind]();
+      await next.click();
+    }
+    await expect(phones[0]!.page.getByText('Остановка позади')).toBeVisible();
+    if (stop < 4) await next.click();
   }
+  expect(played.sort()).toEqual(['doodle', 'mimic']);
+}
 
-  await onAll(phones, (page) => expect(page.getByText('Вопрос 6 из 6')).toBeVisible());
+const send = (page: Page) => page.getByRole('button', { name: 'Отправить' }).click();
+const canvasOf = (page: Page) => page.getByRole('img', { name: 'Холст' });
+/** Across the picture, this far from its top (0…1). */
+async function drawLine(page: Page, height: number): Promise<void> {
+  const box = (await canvasOf(page).boundingBox())!;
+  const y = box.y + box.height * height;
+  await page.mouse.move(box.x + box.width * 0.1, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, y, { steps: 5 });
+  await page.mouse.move(box.x + box.width * 0.9, y, { steps: 5 });
+  await page.mouse.up();
+}
+/** Is there a red line this far from the top, in the middle? Nothing of the photos here is such a red. */
+const hasLine = (canvas: Locator, height: number) =>
+  canvas.evaluate((element, share) => {
+    const { width, height: rows } = element as HTMLCanvasElement;
+    const [r, g, b] = (element as HTMLCanvasElement).getContext('2d')!.getImageData(width >> 1, Math.round(rows * share), 1, 1).data;
+    return r === 0xe5 && g === 0x39 && b === 0x35;
+  }, height);
+
+async function playMimic(phones: Phone[]): Promise<void> {
+  const [host, guest, third, shy] = phones;
   await expect(guest!.page.locator('.mimic-face')).toHaveText(/\S/);
-  await expect(guest!.page.getByText('Фото увидят только игроки этой комнаты')).toBeVisible();
-  const send = (page: Page) => page.getByRole('button', { name: 'Отправить' }).click();
   await shy!.page.getByRole('button', { name: 'Без фото' }).click();
   await expect(shy!.page.getByText('Ты без фото')).toBeVisible();
 
@@ -136,10 +176,118 @@ test('make this face: selfies, one plays without, a reload, the vote, the best f
   await expect(guest!.page.getByText('Твои очки: +1700')).toBeVisible();
   await expect(shy!.page.getByText('Твои очки: 0')).toBeVisible();
 
-  // Whoever leaves takes the photo along.
+  // Whoever leaves takes the photo along. The others go on without them.
   await guest!.page.getByRole('button', { name: 'Выйти из комнаты' }).click();
   await expect(host!.page.getByText('Фото больше нет')).toBeVisible();
   await expect(host!.page.getByRole('img', { name: 'Аня', exact: true })).toHaveCount(0);
-  await next.click();
-  await expect(host!.page.getByText('Остановка позади')).toBeVisible();
+  phones.splice(1, 1);
+}
+
+/** Everybody draws a line at a height of their own. */
+const HEIGHTS = [0.2, 0.4, 0.6, 0.8];
+
+async function playDoodle(phones: Phone[]): Promise<void> {
+  const isHero = await Promise.all(phones.map(({ page }) => page.getByRole('button', { name: 'Сделать фото' }).isVisible()));
+  expect(isHero.filter(Boolean)).toHaveLength(1);
+  const hero = phones[isHero.indexOf(true)]!;
+  const friends = phones.filter((phone) => phone !== hero);
+  await onAll(friends, (page) => expect(page.getByText(`${hero.name} готовит селфи`)).toBeVisible());
+  await takePhoto(hero.page, 'green');
+  await send(hero.page);
+  await onAll(phones, async (page) => {
+    await expect.poll(() => colourOf(page, 'Холст')).toBe('green');
+    await expect(page.getByRole('button', { name: 'Готово' })).toBeDisabled();
+  });
+
+  // A reload in the middle: the draft is there.
+  const [first] = friends;
+  await drawLine(first!.page, HEIGHTS[phones.indexOf(first!)]!);
+  await expect(first!.page.getByRole('button', { name: 'Готово' })).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => hasLine(canvasOf(first!.page), HEIGHTS[phones.indexOf(first!)]!)).toBe(true);
+  await first!.page.waitForTimeout(1500); // a draft leaves once a second
+  await first!.page.reload();
+  await expect.poll(() => hasLine(canvasOf(first!.page), HEIGHTS[phones.indexOf(first!)]!)).toBe(true);
+
+  for (const [i, phone] of phones.entries()) {
+    if (phone !== first) await drawLine(phone.page, HEIGHTS[i]!);
+    await phone.page.getByRole('button', { name: 'Готово' }).click();
+    if (i < phones.length - 1) await expect(phone.page.getByText('Рисунок отправлен')).toBeVisible();
+  }
+
+  // The same drawings on all the phones, without the authors; one's own can't be chosen.
+  const tiles = (page: Page) => page.locator('.photo-list li');
+  await onAll(phones, async (page) => {
+    await expect(tiles(page)).toHaveCount(phones.length);
+    await expect(tiles(page).filter({ hasText: 'твой' })).toHaveCount(1);
+    await expect(tiles(page).filter({ hasText: 'твой' }).getByRole('button')).toBeDisabled();
+    for (const { name } of phones) await expect(page.locator('.photo-list')).not.toContainText(name);
+  });
+  const withLine = async (page: Page, height: number) => {
+    for (let i = 0; i < phones.length; i++) if (await hasLine(tiles(page).nth(i).locator('canvas'), height)) return i;
+    return -1;
+  };
+  const best = HEIGHTS[phones.indexOf(hero)]!;
+  for (const { page, name } of friends) {
+    await expect.poll(() => withLine(page, best)).not.toBe(-1);
+    const tile = tiles(page).nth(await withLine(page, best));
+    await tile.click({ position: { x: 60, y: 60 } });
+    if (name !== friends.at(-1)!.name) await expect(tile.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+  }
+  await tiles(hero.page).filter({ hasNotText: 'твой' }).first().click({ position: { x: 60, y: 60 } });
+
+  await onAll(phones, async (page) => {
+    await expect(page.locator('.photo-list .leader')).toHaveCount(1);
+    await expect(page.locator('.photo-list .leader')).toContainText(hero.name);
+    await expect(page.locator('.photo-list .leader')).toContainText(`${friends.length} голоса`);
+    await expect.poll(() => hasLine(page.locator('.photo-list .leader canvas'), best)).toBe(true);
+  });
+  // 750 × the share of the votes × the drawings: all of them but the hero's own.
+  await expect(hero.page.getByText(`Твои очки: +${750 * friends.length}`)).toBeVisible();
+}
+
+test('selfies and drawings on a long trip: the votes, reloads, the best ones', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const phones = await gather(browser, ['Миша', 'Аня', 'Олег', 'Ира']); // one of them leaves on the way
+  await setOff(phones);
+  await rideTo(phones, { mimic: () => playMimic(phones), doodle: () => playDoodle(phones) });
+});
+
+test('without a single photo: no faces to choose from, and the drawings are on the animal', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const phones = await gather(browser, ['Миша', 'Аня', 'Олег']);
+  await setOff(phones);
+  const skip = async (page: Page) => {
+    const button = page.getByRole('button', { name: 'Без фото' });
+    if (await button.isVisible()) await button.click();
+  };
+  await rideTo(phones, {
+    mimic: async () => {
+      for (const { page } of phones) await skip(page);
+      await onAll(phones, (page) => expect(page.getByText('Никто не снялся')).toBeVisible());
+    },
+    doodle: async () => {
+      for (const { page } of phones) await skip(page);
+      const [host, guest, third] = phones;
+      await onAll(phones, (page) => expect(canvasOf(page)).toHaveAttribute('width', '1080'));
+      await drawLine(host!.page, 0.1);
+      await host!.page.getByRole('button', { name: 'Готово' }).click();
+      // Changed their mind: erased, brought back, sent.
+      await drawLine(guest!.page, 0.9);
+      await guest!.page.getByRole('button', { name: 'Стереть всё' }).click();
+      await expect(guest!.page.getByRole('button', { name: 'Готово' })).toBeDisabled();
+      await guest!.page.getByRole('button', { name: 'Отменить' }).click();
+      await guest!.page.getByRole('button', { name: 'Готово' }).click();
+      await expect(guest!.page.getByText('Рисунок отправлен')).toBeVisible();
+      await guest!.page.getByRole('button', { name: 'Изменить' }).click();
+      await expect(host!.page.getByText('Ответили: 1 из 3')).toBeVisible();
+      await guest!.page.getByRole('button', { name: 'Готово' }).click();
+      await drawLine(third!.page, 0.5);
+      await third!.page.getByRole('button', { name: 'Готово' }).click();
+      await onAll(phones, async (page) => {
+        await expect(page.locator('.photo-list canvas')).toHaveCount(3);
+        await page.locator('.photo-list li').filter({ hasNotText: 'твой' }).first().click({ position: { x: 60, y: 60 } });
+      });
+      await onAll(phones, (page) => expect(page.getByText('Твои очки:')).toBeVisible());
+    },
+  });
 });
