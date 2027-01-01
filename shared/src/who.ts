@@ -1,4 +1,5 @@
 // "Кто из нас?": constants, the settings and what a phone is sent. The rules are in docs/SPEC-who.md.
+import type { Drawing, DrawingEntry } from './drawing.js';
 import type { WHO } from './games.js';
 import type { PackLang } from './packLimits.js';
 import type {
@@ -469,7 +470,37 @@ export interface WhoMimicCard extends WhoCardBase {
   } | null;
 }
 
-export type WhoCard = WhoMimicCard | WhoSyncCard | WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoRemixCard | WhoContextCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
+/**
+ * "Finish the friend": the hero takes a selfie, or there is none, then everybody draws on it, or on the
+ * hero's animal; `text` is the topic. Then the best drawing is chosen. The drawings themselves come from DRAWINGS_API.
+ */
+export interface WhoDoodleCard extends WhoCardBase {
+  type: 'doodle';
+  heroId: string;
+  /** On the reveal it is 'voting', too. */
+  stage: 'photo' | 'drawing' | 'voting';
+  /** The id of the hero's photo; null: there is none yet, or at all, or the hero has left. */
+  photo: string | null;
+  /** Your drawing, while you draw. */
+  entry: DrawingEntry | null;
+  /** Their ids, once all are drawn. There may be less than two, then nobody votes. */
+  drawings: string[] | null;
+  /** The number of yours. */
+  own: number | null;
+  canVote: boolean;
+  /** Your vote: the number of the drawing. */
+  mine: number | null;
+  /** On the reveal, each by the number of the drawing. */
+  outcome: {
+    authors: string[];
+    counts: number[];
+    voted: boolean;
+    /** Voter id -> the number of the drawing; null on a trip with anonymous votes. */
+    votes: Record<string, number> | null;
+  } | null;
+}
+
+export type WhoCard = WhoDoodleCard | WhoMimicCard | WhoSyncCard | WhoVoteCard | WhoHeroCard | WhoQuipCard | WhoRemixCard | WhoContextCard | WhoTruthCard | WhoHeroTruthCard | WhoFinalCard | WhoWhoseCard;
 
 /** What you are writing on a card, for your phone only: it is there again after a reload. */
 export interface WhoTextEntry {
@@ -567,10 +598,10 @@ export type WhoEnterResult = EnterResult<WhoRoomView, WhoCatalogInfo>;
 
 /** What a player may do (the event game:action). `step` is the id of the step it is meant for. */
 export type WhoAction =
-  /** A player's id, WHO_NO_PHOTO, the number of an option, the texts, or the numbers of the words; `joker`: with your joker on it. Can be changed until the step ends. */
-  | { type: 'answer'; step: string; answer: string | number | string[] | number[]; joker?: boolean }
-  /** What is typed so far: it counts if the time runs out. After an answer: you are changing it. */
-  | { type: 'draft'; step: string; texts: string[] | number[] }
+  /** A player's id, WHO_NO_PHOTO, the number of an option, the texts, the numbers of the words, or a drawing; `joker`: with your joker on it. Can be changed until the step ends. */
+  | { type: 'answer'; step: string; answer: string | number | string[] | number[] | Drawing; joker?: boolean }
+  /** What is typed or drawn so far: it counts if the time runs out. After an answer: you are changing it. */
+  | { type: 'draft'; step: string; texts: string[] | number[] | Drawing }
   | { type: 'next'; step: string }
   /** Another question instead of this one: once a trip for each player. */
   | { type: 'swap'; step: string }

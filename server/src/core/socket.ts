@@ -10,6 +10,7 @@ import type { Namespace, Server, Socket } from 'socket.io';
 import {
   RECONNECT_GRACE_MS,
   ROOMS_NAMESPACE,
+  type Drawing,
   type EnterResult,
   type PackLang,
   type PhotoErrorCode,
@@ -119,6 +120,7 @@ export interface RoomPhotos {
   isPlayer: (session: SavedSession) => boolean;
   addPhoto: (session: SavedSession, photo: Buffer) => { ok: true; id: string } | { ok: false; error: PhotoErrorCode };
   photo: (session: SavedSession, id: string) => Buffer | undefined;
+  drawing: (session: SavedSession, id: string) => Drawing | null;
 }
 
 export interface RoomServer extends RoomStats, RoomPhotos {
@@ -674,6 +676,10 @@ export function registerRooms(
     isPlayer: (session) => roomOf(session) !== undefined,
     addPhoto,
     photo: (session, id) => (roomOf(session) ? photos.get(session.code, id) : undefined),
+    drawing: (session, id) => {
+      const room = roomOf(session);
+      return (room && gameIn(room.code).drawing?.(room.game, id)) ?? null;
+    },
     announceRestart: () => void nsp.emit('server:restarting'),
     rooms: () => rooms.size,
     roundsInProgress: () => [...rooms.values()].filter((r) => phaseOf(gameIn(r.code), r) === 'playing').length,

@@ -1,10 +1,11 @@
 // HTTP API of the photos: /api/photos (see shared/src/photos.ts).
 //   POST /api/photos       a photo the game waits for: the body is a JPEG
 //   GET  /api/photos/:id   a photo of your room
+//   GET  /api/drawings/:id a drawing of your room, as JSON (see shared/src/drawing.ts)
 // Not through the socket: a message there is at most 32 KB. Who asks is in the Authorization header;
 // a wrong room, player or token all get the same answer, so it tells nothing about codes.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { PHOTO_LIMITS, PHOTOS_API, type PhotoErrorCode, type PhotoResponse, type SavedSession } from '@party/shared';
+import { DRAWINGS_API, PHOTO_LIMITS, PHOTOS_API, type PhotoErrorCode, type PhotoResponse, type SavedSession, type Drawing } from '@party/shared';
 import type { RoomPhotos } from '../core/socket.js';
 import type { BlockKind } from '../metrics.js';
 import { createRateLimiter, type RateLimiter } from '../packs/rateLimit.js';
@@ -13,7 +14,7 @@ import { cleanJpeg } from './jpeg.js';
 const MINUTE = 60_000;
 
 export interface PhotosApi {
-  /** Handles the request if it is for /api/photos; false if it is not. */
+  /** Handles the request if it is for /api/photos or /api/drawings; false if it is not. */
   handle(req: IncomingMessage, res: ServerResponse): Promise<boolean>;
 }
 
@@ -39,13 +40,30 @@ export function createPhotosApi(
   return {
     async handle(req, res) {
       const path = (req.url ?? '').split('?')[0]!;
-      if (path !== PHOTOS_API && !path.startsWith(`${PHOTOS_API}/`)) return false;
+      const isDrawing = path.startsWith(`${DRAWINGS_API}/`);
+      if (!isDrawing && path !== PHOTOS_API && !path.startsWith(`${PHOTOS_API}/`)) return false;
       // Photos of friends: no cache on the way may keep them.
       res.setHeader('Cache-Control', 'no-store');
-      await route(req, res, path === PHOTOS_API ? null : path.slice(PHOTOS_API.length + 1));
+      if (isDrawing) showDrawing(req, res, path.slice(DRAWINGS_API.length + 1));
+      else await route(req, res, path === PHOTOS_API ? null : path.slice(PHOTOS_API.length + 1));
       return true;
     },
   };
+
+  function showDrawing(req: IncomingMessage, res: ServerResponse, id: string): void {
+    const send = (status: number, body: Drawing | { error: PhotoErrorCode }) => {
+      res.writeHead(status, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(body));
+    };
+    const session = sessionOf(req.headers.authorization);
+    if (!session || !rooms.isPlayer(session)) return send(STATUS.UNAUTHORIZED, { error: 'UNAUTHORIZED' });
+    if (req.method !== 'GET') {
+      res.setHeader('Allow', 'GET');
+      return send(405, { error: 'BAD_REQUEST' });
+    }
+    const drawing = rooms.drawing(session, id);
+    return drawing ? send(200, drawing) : send(STATUS.NOT_FOUND, { error: 'NOT_FOUND' });
+  }
 
   async function route(req: IncomingMessage, res: ServerResponse, id: string | null): Promise<void> {
     const send = (status: number, body: PhotoResponse | { error: PhotoErrorCode }) => {

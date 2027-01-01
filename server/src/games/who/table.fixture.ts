@@ -1,7 +1,7 @@
 // Players at a table with a clock of their own: does what the core does (core/socket.ts), but the
 // time goes only when told to, so 15 seconds in a test take none.
 import { fileURLToPath } from 'node:url';
-import { WHO_NO_PHOTO, type WhoAction, type WhoErrorCode, type WhoRoomView, type WhoSettings } from '@party/shared';
+import { packPoints, WHO_NO_PHOTO, type Drawing, type WhoAction, type WhoErrorCode, type WhoRoomView, type WhoSettings } from '@party/shared';
 import { asHost, contextOf, leaveRoom, startGame, tellGame, viewOf, welcome } from '../../core/game.js';
 import { createRoom, newPlayer, setConnected, type Room } from '../../core/rooms.js';
 import { createMetrics } from '../../metrics.js';
@@ -71,7 +71,7 @@ export class Table {
     const result = who.reduce(this.room.game, { type: 'player', playerId, move }, this.ctx);
     return this.take(result.ok ? { ok: true, room: { ...this.room, game: result.slot } } : result);
   }
-  answer(playerId: string, answer: string | number | string[] | number[], step = this.trip.step.id, joker?: boolean): string {
+  answer(playerId: string, answer: string | number | string[] | number[] | Drawing, step = this.trip.step.id, joker?: boolean): string {
     return this.send(playerId, { type: 'answer', step, answer, joker });
   }
   /** As the core does it when a photo has come (`addPhoto` in core/socket.ts). */
@@ -82,6 +82,10 @@ export class Table {
   /** The photos the core would keep now. */
   get photos(): readonly string[] {
     return who.photos!.needed(this.room.game);
+  }
+  /** A drawing by its id, as /api/drawings gives it; null: there is none to see. */
+  drawing(id: string): Drawing | null {
+    return (who.drawing!(this.room.game, id) ?? null) as Drawing | null;
   }
   next(playerId = 'p1', step = this.trip.step.id): string {
     return this.send(playerId, { type: 'next', step });
@@ -124,12 +128,17 @@ export class Table {
   }
 
   /** Some right answer of this player to what is on the screens; null: they have nothing to answer. */
-  someAnswer(playerId: string): string | number | string[] | number[] | null {
+  someAnswer(playerId: string): string | number | string[] | number[] | Drawing | null {
     const card = this.view(playerId).game.trip!.card!;
     if (card.type === 'truthWorld' && card.topic) return card.topic.chooserId === playerId ? 0 : null;
     if (card.type === 'truthWorld') return card.entry ? [`lie of ${playerId}`] : card.options!.findIndex((_, i) => i !== card.own);
     if (card.type === 'whose') return card.entry ? [`fact of ${playerId}`] : card.candidates[0]!;
     if (card.type === 'mimic') return card.entry ? WHO_NO_PHOTO : card.canVote ? card.pictures!.find(({ authorId }) => authorId !== playerId)!.authorId : null;
+    if (card.type === 'doodle') {
+      if (card.stage === 'photo') return card.heroId === playerId ? WHO_NO_PHOTO : null;
+      if (card.stage === 'drawing') return [[0, 1, packPoints([{ x: this.ids.indexOf(playerId) / 20, y: 0.5 }])]];
+      return card.canVote ? card.drawings!.findIndex((_, i) => i !== card.own) : null;
+    }
     if (card.type === 'sync') return ['одно и то же'];
     if (card.type === 'twoTruths') {
       if (card.entry) return [`truth of ${playerId}`, `another truth of ${playerId}`, `lie of ${playerId}`];
@@ -152,7 +161,7 @@ export class Table {
   /** `answer`: the same for everybody; jokes and lies are never the same. */
   answerAll(answer?: string | number): void {
     const { id } = this.trip.step;
-    const isWritten = ['quip', 'remix', 'context', 'truthHero', 'truthWorld', 'twoTruths', 'aboutUs', 'whose', 'sync', 'mimic'].includes(this.trip.current!.card.type);
+    const isWritten = ['quip', 'remix', 'context', 'truthHero', 'truthWorld', 'twoTruths', 'aboutUs', 'whose', 'sync', 'mimic', 'doodle'].includes(this.trip.current!.card.type);
     for (const player of this.ids) {
       if (this.trip.step.id !== id) return;
       const own = isWritten || answer === undefined ? this.someAnswer(player) : answer;
@@ -168,7 +177,7 @@ export class Table {
     }
   }
   /** To the next card of the type, with nobody having answered yet. */
-  toCard(type: 'vote' | 'hero' | 'quip' | 'remix' | 'context' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'mimic'): void {
+  toCard(type: 'vote' | 'hero' | 'quip' | 'remix' | 'context' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'mimic' | 'doodle'): void {
     this.playUntil((trip) => trip.step.kind === 'choice' && trip.current!.card.type === type);
   }
   /** To the end of the trip. */

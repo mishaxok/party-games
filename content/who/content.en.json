@@ -4341,6 +4341,108 @@
    "text": "In the morning the neighbour from behind the wall says hello and winks"
   }
  ],
+ "doodle": [
+  {
+   "id": "doodle.1",
+   "level": 0,
+   "text": "{hero} on holiday"
+  },
+  {
+   "id": "doodle.2",
+   "level": 0,
+   "text": "{hero} in fifty years"
+  },
+  {
+   "id": "doodle.3",
+   "level": 0,
+   "text": "{hero} on a magazine cover"
+  },
+  {
+   "id": "doodle.4",
+   "level": 0,
+   "text": "{hero} on a Monday morning"
+  },
+  {
+   "id": "doodle.5",
+   "level": 0,
+   "text": "{hero} in outer space"
+  },
+  {
+   "id": "doodle.6",
+   "level": 0,
+   "text": "{hero} in the Stone Age"
+  },
+  {
+   "id": "doodle.7",
+   "level": 0,
+   "text": "{hero} at a cat’s birthday party"
+  },
+  {
+   "id": "doodle.8",
+   "level": 0,
+   "text": "{hero} goes fishing, and something huge is biting"
+  },
+  {
+   "id": "doodle.9",
+   "level": 0,
+   "text": "{hero} after meeting aliens"
+  },
+  {
+   "id": "doodle.10",
+   "level": 0,
+   "text": "{hero} is a superhero. What is the superpower?"
+  },
+  {
+   "id": "doodle.11",
+   "level": 0,
+   "text": "{hero} is a pirate captain"
+  },
+  {
+   "id": "doodle.12",
+   "level": 0,
+   "text": "{hero} is a rock star on stage"
+  },
+  {
+   "id": "doodle.13",
+   "level": 0,
+   "text": "{hero} is a magician, and the trick has gone wrong"
+  },
+  {
+   "id": "doodle.14",
+   "level": 0,
+   "text": "{hero} is the main villain of a cartoon"
+  },
+  {
+   "id": "doodle.15",
+   "level": 1,
+   "text": "{hero} at the fridge at three in the morning"
+  },
+  {
+   "id": "doodle.16",
+   "level": 1,
+   "text": "{hero} on the morning after the office party"
+  },
+  {
+   "id": "doodle.17",
+   "level": 1,
+   "text": "{hero} on a first date, and everything is going wrong"
+  },
+  {
+   "id": "doodle.18",
+   "level": 1,
+   "text": "{hero} is wanted by the police. What for?"
+  },
+  {
+   "id": "doodle.19",
+   "level": 1,
+   "text": "{hero} after a week without the internet"
+  },
+  {
+   "id": "doodle.20",
+   "level": 1,
+   "text": "{hero} in a passport photo that nobody must ever see"
+  }
+ ],
  "topics": {
   "animals": "Animals",
   "science": "Scientists have fun",

@@ -1,7 +1,7 @@
 // Photos all the way: a made-up game that waits for one, the phones over Socket.IO, the photos over HTTP.
 import { createServer, request, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { PHOTO_LIMITS, PHOTOS_API, photoAuthorization, type SavedSession } from '@party/shared';
+import { DRAWINGS_API, PHOTO_LIMITS, PHOTOS_API, photoAuthorization, type SavedSession } from '@party/shared';
 import { Server } from 'socket.io';
 import { io as connect, type Socket } from 'socket.io-client';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -41,6 +41,7 @@ const photoGame = {
         : { ok: false, error: 'WRONG_PHASE' },
     needed: ({ state }) => Object.values(state?.photos ?? {}),
   },
+  drawing: ({ state }, id) => (state?.over && id === 'dot' ? [[0, 0, 'AAAA']] : null),
   deadline: () => null,
   phase: ({ over }) => (over ? 'results' : 'playing'),
   lobbyView: () => ({}),
@@ -48,7 +49,7 @@ const photoGame = {
   keepsPlaces: () => false,
 } satisfies GameDefinition<Slot, Move, 'WRONG_PHASE', object, object, object>;
 
-const { photos: _, ...rest } = photoGame;
+const { photos: _, drawing: __, ...rest } = photoGame;
 const plainGame = { ...rest, info: { ...photoGame.info, id: 'plain', path: '/plain' } };
 
 interface Phone {
@@ -253,6 +254,29 @@ describe('/api/photos', () => {
     expect(await answerOf(refused)).toEqual([429, 'RATE_LIMITED']);
     expect(blocked).toEqual(['photos']);
     await sent(bob.session);
+  });
+
+  it('shows a drawing to the players of the room, when the game allows it', async () => {
+    await start();
+    const { ann, bob } = await playing();
+    const stranger = await enter('Eve');
+    const see = (session: SavedSession | null, id = 'dot', method = 'GET') =>
+      fetch(`${origin()}${DRAWINGS_API}/${id}`, { method, headers: session ? { Authorization: photoAuthorization(session) } : {} });
+    expect(await answerOf(await see(bob.session))).toEqual([404, 'NOT_FOUND']);
+    await ann.socket.emitWithAck('game:action', { type: 'show' });
+    const response = await see(bob.session);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('content-type')).toBe('application/json');
+    expect(await response.json()).toEqual([[0, 0, 'AAAA']]);
+    expect(await answerOf(await see(bob.session, 'other'))).toEqual([404, 'NOT_FOUND']);
+    expect(await answerOf(await see(bob.session, 'dot', 'POST'))).toEqual([405, 'BAD_REQUEST']);
+    for (const session of [null, { ...bob.session, sessionToken: 'wrong' }, { ...stranger.session, code: ann.session.code }]) {
+      expect(await answerOf(await see(session))).toEqual([401, 'UNAUTHORIZED']);
+    }
+    // Their own room is another one, and a game without drawings has none.
+    expect(await answerOf(await see(stranger.session))).toEqual([404, 'NOT_FOUND']);
+    const plain = await enter('Kim', undefined, 'plain');
+    expect(await answerOf(await see(plain.session))).toEqual([404, 'NOT_FOUND']);
   });
 
   it('answers only its own addresses and methods', async () => {

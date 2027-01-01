@@ -1,7 +1,7 @@
 // npm run who:sim [trips]  Plays trips by chance and prints what the points come to: after a change in
 // scoring.ts, is the final still worth waiting for? The target is 15–22% of all the points (docs/SPEC-who.md, 13).
 // A fixture, so that it is type-checked but never gets into the build.
-import { WHO_LENGTHS, type WhoLength } from '@party/shared';
+import { WHO_LENGTHS, type Drawing, type WhoLength } from '@party/shared';
 import { FINAL_STOP } from './plan.js';
 import type { Points } from './scoring.js';
 import { tripOf } from './state.js';
@@ -20,7 +20,7 @@ const LONG_MS = 10 * 60_000;
 const anyOf = <T>(items: readonly T[], random: Random): T => items[Math.floor(random() * items.length)]!;
 
 /** An answer by chance to what is on the player's screen; null: nothing to answer. */
-function anyAnswer(table: Table, playerId: string, alike: number, random: Random): string | number | string[] | number[] | null {
+function anyAnswer(table: Table, playerId: string, alike: number, random: Random): string | number | string[] | number[] | Drawing | null {
   const card = table.view(playerId).game.trip!.card!;
   const oneOf = (count: number, except: number | null = null) => anyOf(Array.from({ length: count }, (_, i) => i).filter((i) => i !== except), random);
   if (('entry' in card && card.entry) || ('words' in card && card.words)) return table.someAnswer(playerId);
@@ -49,6 +49,7 @@ function anyAnswer(table: Table, playerId: string, alike: number, random: Random
       const others = card.pictures!.flatMap(({ authorId }) => (authorId === playerId ? [] : [authorId]));
       return card.canVote ? anyOf(others, random) : null;
     }
+    case 'doodle': // no trip has it yet
     case 'sync':
       return null; // not on a trip
     case 'twoTruths':

@@ -3,6 +3,7 @@ import type { TripCardType } from '../plan.js';
 import { aboutUs } from './aboutUs.js';
 import type { CardModule } from './card.js';
 import { context } from './context.js';
+import { doodle } from './doodle.js';
 import { hero } from './hero.js';
 import { mimic } from './mimic.js';
 import { quip } from './quip.js';
@@ -17,4 +18,4 @@ import { whose } from './whose.js';
 /** The trip gives a module only its own card and data, so it needn't know their types. */
 type AnyCardModule = CardModule<any, any>;
 
-export const CARD_MODULES: Record<TripCardType, AnyCardModule> = { vote, hero, quip, truthHero, truthWorld, twoTruths, aboutUs, whose, sync, remix, context, mimic };
+export const CARD_MODULES: Record<TripCardType, AnyCardModule> = { vote, hero, quip, truthHero, truthWorld, twoTruths, aboutUs, whose, sync, remix, context, mimic, doodle };
