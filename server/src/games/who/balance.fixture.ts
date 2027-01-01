@@ -52,6 +52,11 @@ function anyAnswer(table: Table, playerId: string, alike: number, random: Random
     case 'doodle':
       if (card.stage === 'photo') return table.someAnswer(playerId);
       return card.canVote ? oneOf(card.drawings!.length, card.own) : null;
+    case 'warp': {
+      if (card.stage !== 'voting') return table.someAnswer(playerId);
+      const others = card.faces!.flatMap(({ authorId }) => (authorId === playerId ? [] : [authorId]));
+      return card.canVote ? anyOf(others, random) : null;
+    }
     case 'passItOn':
       if (card.stage !== 'voting') return table.someAnswer(playerId);
       return card.canVote ? oneOf(card.portraits!.length, card.own) : null;

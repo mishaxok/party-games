@@ -1,6 +1,6 @@
 // What a card is for the trip. Time, "Next", other questions and the queue of heroes are the trip's
 // (trip.ts): a card knows only what is asked, what may be answered and what is shown.
-import type { Drawing, WhoContextCard, WhoDoodleCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoMimicCard, WhoPassCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
+import type { Artwork, Drawing, WhoContextCard, WhoDoodleCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoMimicCard, WhoPassCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWarpCard, WhoWhoseCard } from '@party/shared';
 import type { Happening } from '../narrator.js';
 import type { Points } from '../scoring.js';
 import type { CardFacts } from '../tally.js';
@@ -18,6 +18,7 @@ export type CardView =
   | Omit<WhoMimicCard, keyof CommonView>
   | Omit<WhoDoodleCard, keyof CommonView>
   | Omit<WhoPassCard, keyof CommonView>
+  | Omit<WhoWarpCard, keyof CommonView>
   /** Their texts are not the card's: they come later, or are not the same for everybody. */
   | (Omit<WhoHeroTruthCard, keyof CommonView> & Pick<WhoHeroTruthCard, 'text'>)
   | (Omit<WhoTruthCard, keyof CommonView> & Pick<WhoTruthCard, 'text'>)
@@ -62,8 +63,8 @@ export interface CardModule<Card extends TripCard, Data> {
   takePhoto?(data: Data, playerId: string, photoId: string): Data | null;
   /** Ids of the photos it still needs: the others are deleted, and all of them with the card. */
   photos?(data: Data): readonly string[];
-  /** Cards where players draw: what the view has told only the id of. null: this player may see no such drawing now. */
-  drawing?(data: Data, id: string, playerId: string): Drawing | null;
+  /** Cards where players draw or change a face: what the view has told only the id of. null: this player may see no such drawing now. */
+  drawing?(data: Data, id: string, playerId: string): Artwork | null;
   /** Does answering take the players out of the page now? Then a lost connection is no reason not to wait for them. */
   isAway?(data: Data): boolean;
   /** The answers are over: what was typed but not sent counts now. */

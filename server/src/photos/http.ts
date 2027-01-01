@@ -1,11 +1,11 @@
 // HTTP API of the photos: /api/photos (see shared/src/photos.ts).
 //   POST /api/photos       a photo the game waits for: the body is a JPEG
 //   GET  /api/photos/:id   a photo of your room
-//   GET  /api/drawings/:id a drawing of your room, as JSON (see shared/src/drawing.ts)
+//   GET  /api/drawings/:id a drawing of your room, or what was done to a face, as JSON (see drawing.ts and warp.ts in shared)
 // Not through the socket: a message there is at most 32 KB. Who asks is in the Authorization header;
 // a wrong room, player or token all get the same answer, so it tells nothing about codes.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { DRAWINGS_API, PHOTO_LIMITS, PHOTOS_API, type PhotoErrorCode, type PhotoResponse, type SavedSession, type Drawing } from '@party/shared';
+import { DRAWINGS_API, PHOTO_LIMITS, PHOTOS_API, type PhotoErrorCode, type PhotoResponse, type SavedSession, type Artwork } from '@party/shared';
 import type { RoomPhotos } from '../core/socket.js';
 import type { BlockKind } from '../metrics.js';
 import { createRateLimiter, type RateLimiter } from '../packs/rateLimit.js';
@@ -51,7 +51,7 @@ export function createPhotosApi(
   };
 
   function showDrawing(req: IncomingMessage, res: ServerResponse, id: string): void {
-    const send = (status: number, body: Drawing | { error: PhotoErrorCode }) => {
+    const send = (status: number, body: Artwork | { error: PhotoErrorCode }) => {
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(body));
     };

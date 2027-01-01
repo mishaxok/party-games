@@ -10,7 +10,7 @@ import type { Namespace, Server, Socket } from 'socket.io';
 import {
   RECONNECT_GRACE_MS,
   ROOMS_NAMESPACE,
-  type Drawing,
+  type Artwork,
   type EnterResult,
   type PackLang,
   type PhotoErrorCode,
@@ -120,7 +120,7 @@ export interface RoomPhotos {
   isPlayer: (session: SavedSession) => boolean;
   addPhoto: (session: SavedSession, photo: Buffer) => { ok: true; id: string } | { ok: false; error: PhotoErrorCode };
   photo: (session: SavedSession, id: string) => Buffer | undefined;
-  drawing: (session: SavedSession, id: string) => Drawing | null;
+  drawing: (session: SavedSession, id: string) => Artwork | null;
 }
 
 export interface RoomServer extends RoomStats, RoomPhotos {
