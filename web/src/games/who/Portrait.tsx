@@ -19,6 +19,8 @@ export interface Pen {
 
 interface SheetProps {
   label: string;
+  /** What others have drawn already: it lies under the drawing. */
+  under?: Drawing;
   drawing: Drawing;
   pen?: Pen;
 }
@@ -45,6 +47,7 @@ const SIDE = 1080;
 const SMALL_SIDE = 720;
 
 type Background = ImageBitmap | HTMLCanvasElement;
+const NOTHING: Drawing = [];
 
 function PhotoSheet({ photo, ...sheet }: SheetProps & { photo: Blob }) {
   const [background, setBackground] = useState<ImageBitmap | null>(null);
@@ -88,13 +91,13 @@ function AnimalSheet({ avatar, ...sheet }: SheetProps & { avatar: number }) {
   return <Sheet background={background} {...sheet} />;
 }
 
-function paint(canvas: HTMLCanvasElement, background: Background, lines: Drawing): void {
+function paint(canvas: HTMLCanvasElement, background: Background, ...layers: Drawing[]): void {
   const pen = canvas.getContext('2d');
   if (!pen) return;
   const { width, height } = canvas;
   pen.drawImage(background, 0, 0, width, height);
   [pen.lineCap, pen.lineJoin] = ['round', 'round'];
-  for (const [color, thickness, packed] of lines) {
+  for (const [color, thickness, packed] of layers.flat()) {
     const [first, ...rest] = unpackPoints(packed).map(({ x, y }) => ({ x: x * width, y: y * height }));
     if (!first) continue;
     pen.strokeStyle = pen.fillStyle = DRAWING_COLORS[color] ?? DRAWING_COLORS[0];
@@ -117,7 +120,7 @@ interface Stroke {
   line: DrawingLine;
 }
 
-function Sheet({ background, label, drawing, pen }: SheetProps & { background: Background | null }) {
+function Sheet({ background, label, under = NOTHING, drawing, pen }: SheetProps & { background: Background | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stroke = useRef<Stroke>(null);
   const frame = useRef(0);
@@ -132,11 +135,11 @@ function Sheet({ background, label, drawing, pen }: SheetProps & { background: B
   }, [background, side]);
 
   function repaint() {
-    if (canvas.current && background) paint(canvas.current, background, stroke.current ? [...drawing, stroke.current.line] : drawing);
+    if (canvas.current && background) paint(canvas.current, background, under, drawing, stroke.current ? [stroke.current.line] : NOTHING);
   }
   const latest = useRef(repaint);
   latest.current = repaint;
-  useEffect(repaint, [background, side, drawing]);
+  useEffect(repaint, [background, side, under, drawing]);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   useEffect(() => {

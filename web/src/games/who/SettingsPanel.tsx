@@ -2,11 +2,13 @@ import { useState } from 'react';
 import {
   chosenSpecialCards,
   cameraStops,
+  finalOf,
   minPlayersOf,
   HEROES_PER_STOP,
   MIN_ANONYMOUS_PLAYERS,
   specialCards,
   stopsNeeded,
+  WHO_FINALS,
   WHO_LANGS,
   WHO_LENGTHS,
   WHO_LEVELS,
@@ -87,8 +89,10 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate, onAddPack }: Lo
   const hasContext = isTrip && special.includes('context');
   const camera = settings.camera ? 'on' : 'off';
   // Not whether it is on now, but whether this length has a card for it.
-  const hasCamera = isTrip && cameraStops({ ...settings, camera: true }).length > 0;
-  const final = settings.final ? 'on' : 'off';
+  const hasCameraCards = cameraStops({ ...settings, camera: true }).length > 0;
+  const final = settings.final ? settings.finalCard : 'off';
+  // …or a final.
+  const hasCamera = isTrip && (hasCameraCards || final === 'passItOn');
   const hasHeroTruth = isTrip && special.includes('truthHero');
   const heroes = stops * HEROES_PER_STOP + chosenSpecialCards(settings, room.players.length).filter((card) => card === 'truthHero').length;
   // A theme with nothing for this level would be a switch that does nothing.
@@ -165,7 +169,7 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate, onAddPack }: Lo
                 </p>
               )}
               <p>
-                {text.final}: <b>{text.onOff[final]}</b>
+                {text.final}: <b>{text.finals[finalOf(settings) ?? 'off']}</b>
               </p>
             </>
           )}
@@ -329,17 +333,17 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate, onAddPack }: Lo
             names={text.onOff}
             chosen={camera}
             onChoose={(option) => void update({ camera: option === 'on' })}
-            hint={text.cameraHint}
+            hint={hasCameraCards ? text.cameraHint : text.cameraForFinal}
           />
         )}
         {isTrip && (
           <Choice
             label={text.final}
-            options={['on', 'off'] as const}
-            names={text.onOff}
+            options={[...WHO_FINALS, 'off'] as const}
+            names={text.finals}
             chosen={final}
-            onChoose={(option) => void update({ final: option === 'on' })}
-            hint={text.finalHint[final]}
+            onChoose={(option) => void update(option === 'off' ? { final: false } : { final: true, finalCard: option })}
+            hint={final === 'passItOn' && !settings.camera ? text.finalNeedsCamera : text.finalHint[final]}
           />
         )}
         {hasStops && (

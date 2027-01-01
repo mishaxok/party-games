@@ -1,12 +1,13 @@
 // Who answered what. What moves here is only CSS (index.css, "the reveal"): everything is on the
 // page at once, and a phone set to less motion shows it at once too.
 import type { ReactNode } from 'react';
-import type { WhoCard, WhoContextCard, WhoDoodleCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoMimicCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
+import type { WhoCard, WhoContextCard, WhoDoodleCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoMimicCard, WhoPassCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
 import { RoomPhoto } from '../../photos/Picture';
 import { Avatar } from './Avatar';
 import { Chosen } from './Chosen';
 import { PairText } from './Context';
 import { Doodle } from './Doodle';
+import { FullPortrait } from './PassItOn';
 import { JokeText } from './Quip';
 import { revealOrder, TURN_SECONDS } from './Truth';
 import { useWhoTexts } from './texts';
@@ -35,6 +36,8 @@ export function CardReveal({ card, ...props }: Props<WhoCard>) {
       return <MimicReveal card={card} {...props} />;
     case 'doodle':
       return <DoodleReveal card={card} {...props} />;
+    case 'passItOn':
+      return <PassReveal card={card} {...props} />;
     case 'twoTruths':
       return <FinalReveal card={card} {...props} />;
     case 'sync':
@@ -219,6 +222,38 @@ function DoodleReveal({ card, names, playerId }: Props<WhoDoodleCard>) {
         ))}
       </ul>
       {voted && <MyPoints card={card} playerId={playerId} />}
+    </>
+  );
+}
+
+/** The portraits, the one with the best drawing of this pass first, and who has drawn it. */
+function PassReveal({ card, names, playerId }: Props<WhoPassCard>) {
+  const { passItOn: text, game } = useWhoTexts();
+  const { portraits, outcome } = card;
+  if (!portraits?.length || !outcome) return <p className="muted hint">{text.nothing}</p>;
+  const { authors, counts, votes } = outcome;
+  const most = Math.max(...counts);
+  const shown = portraits.map((portrait, i) => ({ portrait, i, author: authors[i]!, count: counts[i]! })).sort((a, b) => b.count - a.count);
+  return (
+    <>
+      <ul className="photo-list">
+        {shown.map(({ portrait, i, author, count }) => {
+          const label = text.portrait(names[portrait.ownerId] ?? '');
+          return (
+            <li key={portrait.ownerId} className={most > 0 && count === most ? 'leader' : ''}>
+              <FullPortrait portrait={portrait} label={label} />
+              <span className="muted small">{label}</span>
+              <span className="reveal-name">
+                ✍️ <Avatar id={author} />
+                <b>{names[author]}</b>
+                <span className="badge">{game.votes(count)}</span>
+              </span>
+              {votes && <Chosen answers={votes} answer={i} names={names} jokers={null} />}
+            </li>
+          );
+        })}
+      </ul>
+      <MyPoints card={card} playerId={playerId} />
     </>
   );
 }

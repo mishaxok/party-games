@@ -33,7 +33,10 @@ export const en: WhoTexts = {
     camera: 'Camera',
     cameraHint: 'Cards with selfies: “Make this face” and “Doodle on a friend”. A normal trip has one of them, a long one both. Nobody has to take a photo.',
     final: 'The final',
-    finalHint: { on: 'After the last stop everybody writes two truths and a lie about themselves, and the others look for the lie.', off: 'Without the final the last stop counts double and has no jokers.' },
+    finals: { twoTruths: 'Two truths and a lie', passItOn: 'Pass it on', off: 'Off' },
+    finalHint: { twoTruths: 'After the last stop everybody writes two truths and a lie about themselves, and the others look for the lie.', passItOn: 'After the last stop everybody takes a selfie, and the portraits go round: everybody adds a hat, a pet and a background.', off: 'Without the final the last stop counts double and has no jokers.' },
+    finalNeedsCamera: '“Pass it on” needs the camera, so it will be “Two truths and a lie”.',
+    cameraForFinal: 'Needed for the final “Pass it on”. Nobody has to take a photo.',
     length: 'Length',
     lengths: { short: 'Short', normal: 'Normal', long: 'Long' },
     stops: (n) => countEn(n, 'stop'),
@@ -262,6 +265,18 @@ export const en: WhoTexts = {
     nothing: 'Nobody has drawn anything. The masterpieces stayed in their heads.',
   },
 
+  passItOn: {
+    title: 'Pass it on',
+    intro: 'Take a selfie: the portraits go round, and everybody adds something to them',
+    tasks: { hat: 'Draw a hat', pet: 'Draw a pet', background: 'Draw a background' },
+    best: { hat: 'The best hat', pet: 'The best pet', background: 'The best background' },
+    portrait: (name) => `Portrait: ${name}`,
+    yours: 'your drawing',
+    nothing: 'Too few drawings: nothing to choose from',
+    keepsakes: 'Portraits of the evening',
+    keepsakesHint: 'The portraits disappear when you go back to the lobby or start a new game',
+  },
+
   context: {
     answer: 'Answer as it is. Then somebody will give your answer a ridiculous headline.',
     headline: 'Write a headline that makes this answer ridiculous',
@@ -388,6 +403,7 @@ export const en: WhoTexts = {
     { icon: '🎨', title: 'Doodle on a friend', text: 'The hero takes a selfie, and everybody draws on it, all on one topic. Without a photo they draw on the hero’s animal. Nobody sees the authors until the best drawing is chosen. Not on a short trip.' },
     { icon: '🤥', title: 'Truth or nonsense', text: 'The fact is real but has a gap. Make up a lie, then find the truth. Sometimes the fact is about one of you, and the hero writes the truth. Points for the truth and for everybody who believed you.' },
     { icon: '🏁', title: 'The final', text: 'Everybody writes two truths and a lie about themselves. The others look for the lie.' },
+    { icon: '🖼️', title: 'Pass it on', text: 'Another final, the host turns it on. Everybody takes a selfie, and the portraits go round: everybody adds a hat, a pet and a background. Then you choose the best drawings.' },
     { icon: '🃏', title: 'Points and jokers', text: 'Agree with the others or guess the hero to get points. A joker doubles them for one question.' },
     { icon: '🔄', title: 'Another question', text: 'Don’t like a question? Once a trip you can replace it. Nobody will know who did.' },
     { icon: '🏆', title: 'The results', text: 'At the end there is a podium and a title for everybody, the last place too.' },

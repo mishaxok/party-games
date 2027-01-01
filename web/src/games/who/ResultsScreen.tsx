@@ -1,5 +1,6 @@
 import { minPlayersOf, WHO, type WhoRoomView } from '@party/shared';
 import { useT } from '../../i18n';
+import { PhotoAlbum } from '../../photos/PhotoAlbum';
 import type { GameScreenProps } from '../../room/game';
 import { StatsLink } from '../../room/StatsLink';
 import { act, startTrip, useMoves } from './actions';
@@ -8,11 +9,12 @@ import { AdultPanel } from './AdultPanel';
 import { isTripLike, startHint } from './hint';
 import { Narrator } from './Narrator';
 import { Podium } from './Podium';
+import { Keepsakes } from './PassItOn';
 import { PointsTable } from './PointsTable';
 import { SyncResult } from './Sync';
 import { useWhoTexts } from './texts';
 
-export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRoomView>) {
+export function ResultsScreen({ room, playerId, sessionToken, onLeave }: GameScreenProps<WhoRoomView>) {
   const t = useT();
   const texts = useWhoTexts();
   const { busy, error, run } = useMoves();
@@ -38,6 +40,11 @@ export function ResultsScreen({ room, playerId, onLeave }: GameScreenProps<WhoRo
         {matches ? <SyncResult matches={matches} /> : <Podium rows={results.table} />}
         <Narrator line={room.game.line} />
         {!matches && <PointsTable rows={results.table} playerId={playerId} titles={results.titles} />}
+        {results.portraits.length > 0 && (
+          <PhotoAlbum session={{ code: room.code, playerId, sessionToken }}>
+            <Keepsakes portraits={results.portraits} names={Object.fromEntries(results.table.map(({ playerId: id, name }) => [id, name]))} />
+          </PhotoAlbum>
+        )}
       </Avatars>
 
       {/* Somebody new came in since the last trip: 18+ needs their word too. */}

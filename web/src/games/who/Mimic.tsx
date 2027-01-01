@@ -2,7 +2,7 @@ import { WHO_NO_PHOTO, type WhoMimicCard, type WhoStep } from '@party/shared';
 import { PhotoTaker } from '../../photos/PhotoTaker';
 import { RoomPhoto } from '../../photos/Picture';
 import { Avatar } from './Avatar';
-import { CardStep } from './CardStep';
+import { CardStep, type Send } from './CardStep';
 import { useWhoTexts } from './texts';
 
 interface Props {
@@ -23,15 +23,7 @@ export function MimicStep({ card, names, step, playerId, connected, line }: Prop
       {(send, busy) => (
         <>
           {entry && (
-            <>
-              <p className="muted hint">{entry.skipped ? text.skipped : text.take}</p>
-              <PhotoTaker sent={entry.photo} connected={connected} />
-              {!entry.skipped && (
-                <button type="button" disabled={busy || !connected} onClick={() => void send(WHO_NO_PHOTO)}>
-                  {text.skip}
-                </button>
-              )}
-            </>
+            <Selfie entry={entry} hint={text.take} busy={busy} connected={connected} send={send} />
           )}
           {pictures && (
             <>
@@ -60,5 +52,30 @@ export function MimicStep({ card, names, step, playerId, connected, line }: Prop
         </>
       )}
     </CardStep>
+  );
+}
+
+interface SelfieProps {
+  entry: { photo: string | null; skipped: boolean };
+  /** What the photo is for. */
+  hint: string;
+  busy: boolean;
+  connected: boolean;
+  send: Send;
+}
+
+/** Everybody takes a photo of themselves, or plays without one. */
+export function Selfie({ entry, hint, busy, connected, send }: SelfieProps) {
+  const text = useWhoTexts().mimic;
+  return (
+    <>
+      <p className="muted hint">{entry.skipped ? text.skipped : hint}</p>
+      <PhotoTaker sent={entry.photo} connected={connected} />
+      {!entry.skipped && (
+        <button type="button" disabled={busy || !connected} onClick={() => void send(WHO_NO_PHOTO)}>
+          {text.skip}
+        </button>
+      )}
+    </>
   );
 }
