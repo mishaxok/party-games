@@ -1853,6 +1853,16 @@ a.button.primary {
   z-index: 1;
 }
 
+.keepsakes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.keepsakes > * {
+  margin: 0;
+}
+
 .photo-list .selected {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);

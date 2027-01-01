@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { WhoAction, WhoCard, WhoProgram, WhoRoomView, WhoStep, WhoTrip } from '@party/shared';
+import { finalOf, type WhoAction, type WhoCard, type WhoProgram, type WhoRoomView, type WhoStep, type WhoTrip } from '@party/shared';
 import { useT } from '../../i18n';
 import { PhotoAlbum } from '../../photos/PhotoAlbum';
 import { formatRemaining } from '../../room/clock';
@@ -12,6 +12,7 @@ import { FinalStep } from './Final';
 import { CardChoice, type ChoiceCard } from './Choice';
 import { MimicStep } from './Mimic';
 import { Narrator } from './Narrator';
+import { PassStep } from './PassItOn';
 import { PointsTable } from './PointsTable';
 import { CardReveal } from './Reveal';
 import { QuipStep } from './Quip';
@@ -35,7 +36,7 @@ export function TripScreen({ room, playerId, sessionToken, connected, onLeave }:
       {/* key: the photos and drawings of a card are forgotten with the card. */}
       <PhotoAlbum key={`${trip.stop.number}.${trip.card?.number ?? 0}`} session={{ code: room.code, playerId, sessionToken }}>
         {/* key: a new step begins without the errors of the last one. */}
-        <Step key={trip.step.id} trip={trip} line={line} playerId={playerId} isHost={isHost} connected={connected} />
+        <Step key={trip.step.id} trip={trip} passesItOn={finalOf(room.game.settings) === 'passItOn'} line={line} playerId={playerId} isHost={isHost} connected={connected} />
       </PhotoAlbum>
       <button type="button" className="quiet leave" disabled={!connected} onClick={onLeave}>
         {t.leaveRoom}
@@ -46,15 +47,18 @@ export function TripScreen({ room, playerId, sessionToken, connected, onLeave }:
 
 interface StepProps {
   trip: WhoTrip;
+  /** The final is "pass it on". */
+  passesItOn: boolean;
   line: string | null;
   playerId: string;
   isHost: boolean;
   connected: boolean;
 }
 
-function Step({ trip, line, playerId, isHost, connected }: StepProps) {
+function Step({ trip, passesItOn, line, playerId, isHost, connected }: StepProps) {
   const texts = useWhoTexts();
-  const { game: text, evening, final } = texts;
+  const { game: text, evening } = texts;
+  const final = passesItOn ? texts.passItOn : texts.final;
   const now = useNow();
   const { stop, step, card, names, intro, endsWithoutPlayersAt } = trip;
   /** The words of this evening; null: it goes from stop to stop. */
@@ -67,7 +71,7 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
   );
   const place = (
     <p className="muted trip-place">
-      {stop.isFinal ? final.title : own ? round : text.stop(stop.number, stop.total)}
+      {stop.isFinal ? texts.final.title : own ? round : text.stop(stop.number, stop.total)}
       {card && stop.title && (
         <>
           <br />
@@ -85,7 +89,7 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
       <>
         <div className="trip-top">
           {place}
-          <Question card={card} step={step} now={now} program={trip.program} title={topicTitle} />
+          <Question card={card} step={step} now={now} names={names} program={trip.program} title={topicTitle} />
         </div>
         {few}
         {card.type === 'quip' ? (
@@ -100,7 +104,9 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
           <SyncStep card={card} step={step} connected={connected} line={line} />
         ) : card.type === 'whose' ? (
           <WhoseStep card={card} names={names} step={step} now={now} playerId={playerId} connected={connected} line={line} />
-        ) : card.type === 'passItOn' ? null /* the site can't choose this final yet */ : card.type === 'doodle' ? (
+        ) : card.type === 'passItOn' ? (
+          <PassStep card={card} names={names} step={step} connected={connected} line={line} />
+        ) : card.type === 'doodle' ? (
           <DoodleStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />
         ) : card.type === 'mimic' ? (
           <MimicStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />
@@ -136,7 +142,7 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
       {step.kind === 'table' && <Narrator line={line} />}
       {card && step.kind === 'reveal' && (
         <>
-          <Question card={card} step={step} now={now} program={trip.program} />
+          <Question card={card} step={step} now={now} names={names} program={trip.program} />
           <CardReveal card={card} names={names} playerId={playerId} />
           {card.type === 'sync' && <SayIsSame card={card} names={names} step={step} playerId={playerId} />}
           <Narrator line={line} after={(card.type === 'truthWorld' || card.type === 'truthHero') && card.outcome ? revealSeconds(card.outcome) : 1} />
@@ -151,28 +157,32 @@ interface QuestionProps {
   card: WhoCard;
   step: WhoStep;
   now: number;
+  names: Record<string, string>;
   program?: WhoProgram;
   /** Instead of the card's text, while it has none. */
   title?: string;
 }
 
-function Question({ card, step, now, program = 'trip', title }: QuestionProps) {
-  const { game: text, quip, final, context } = useWhoTexts();
+function Question({ card, step, now, names, program = 'trip', title }: QuestionProps) {
+  const { game: text, quip, final, context, passItOn } = useWhoTexts();
   const labelOf = ({ number, total }: WhoCard) => {
     if (card.type === 'twoTruths') return card.turn ? final.turn(card.turn.number, card.turn.total) : '';
     if (card.type === 'truthHero' && card.turn) return final.turn(card.turn.number, card.turn.total);
     if (card.type === 'whose' && card.turn) return text.fact(card.turn.number, card.turn.total);
     const battle = card.type === 'quip' || card.type === 'remix' ? card.battle : null;
     if (battle) return quip.battle(battle.number, battle.total);
+    // Here and not above the canvas: "ready" has to be in sight.
+    if (card.type === 'passItOn' && card.portrait) return passItOn.portrait(names[card.portrait.ownerId] ?? '');
     // An evening of jokes has one card in a round: nothing to count.
     if (total === 1) return '';
     return program === 'lies' ? text.fact(number, total) : text.card(number, total);
   };
+  const passText = card.type === 'passItOn' && card.pass ? passItOn[card.stage === 'voting' ? 'best' : 'tasks'][card.pass] : '';
   return (
     <div className="trip-text">
       <StepTimer label={labelOf(card)} step={step} now={now} />
       {card.type === 'mimic' && <p className="mimic-face">{card.emoji}</p>}
-      <p className="trip-question">{card.type === 'twoTruths' ? (card.entry ? final.write : card.turn ? final.find : '') : card.text || title || (card.type === 'context' ? (card.quote ? context.headline : card.pairs ? context.which : '') : card.type === 'quip' ? quip.writeTwo : '')}</p>
+      <p className="trip-question">{card.type === 'twoTruths' ? (card.entry ? final.write : card.turn ? final.find : '') : card.text || title || passText || (card.type === 'context' ? (card.quote ? context.headline : card.pairs ? context.which : '') : card.type === 'quip' ? quip.writeTwo : '')}</p>
     </div>
   );
 }
@@ -236,7 +246,7 @@ function Choosing({ card, step, names, playerId, now, place, few, line }: Choosi
     <>
       <div className="trip-top">
         {place}
-        <Question card={card} step={step} now={now} />
+        <Question card={card} step={step} now={now} names={names} />
       </div>
       {few}
       {card.swapped && <p className="muted hint">{text.swapped}</p>}

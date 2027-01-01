@@ -11,6 +11,8 @@ interface Props {
   /** Whom to draw on: their photo, or their animal without one. */
   playerId: string;
   photo: string | null;
+  /** What is on it already: neither "undo" nor "erase" touches it. */
+  under?: Drawing;
   label: string;
   step: Pick<WhoStep, 'id' | 'endsAt'>;
   busy: boolean;
@@ -26,7 +28,7 @@ interface Props {
 const [FIRST_COLOR, FIRST_WIDTH] = [DRAWING_COLORS.indexOf('#e53935'), 1];
 
 /** Where players draw. Give it a new key with every new picture: it begins anew. */
-export function DrawingPad({ entry, playerId, photo, label, step, busy, connected, onDraft, onSend }: Props) {
+export function DrawingPad({ entry, playerId, photo, under, label, step, busy, connected, onDraft, onSend }: Props) {
   const { drawing: text, writing } = useWhoTexts();
   const [sketch, setSketch] = useState(() => sketchOf(entry.drawing));
   const [color, setColor] = useState(FIRST_COLOR);
@@ -54,7 +56,7 @@ export function DrawingPad({ entry, playerId, photo, label, step, busy, connecte
   if (entry.ready) {
     return (
       <div className="message-box">
-        <Portrait playerId={playerId} photo={photo} label={label} drawing={entry.drawing} />
+        <Portrait playerId={playerId} photo={photo} under={under} label={label} drawing={entry.drawing} />
         <p className="muted hint">{text.sent}</p>
         <button
           type="button"
@@ -85,7 +87,7 @@ export function DrawingPad({ entry, playerId, photo, label, step, busy, connecte
   };
   return (
     <div className="message-box drawing-pad">
-      <Portrait playerId={playerId} photo={photo} label={label} drawing={drawing} pen={busy ? undefined : pen} />
+      <Portrait playerId={playerId} photo={photo} under={under} label={label} drawing={drawing} pen={busy ? undefined : pen} />
       {/* One place for both: the tools must not jump from under the finger. */}
       <p className={most === 0 ? 'error hint' : 'muted hint'} role="status">
         {most === 0 ? text.full : text.hint}

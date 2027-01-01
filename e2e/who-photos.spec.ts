@@ -1,7 +1,7 @@
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { openPhone, test, typeName, type Phone } from './phones';
 
-// The cards with a camera on several phones, both on a long trip: "Повтори лицо" and "Дорисуй друга".
+// Selfies and drawings on several phones: "Повтори лицо" and "Дорисуй друга", both on a long trip, and the final "По кругу".
 
 const choice = (page: Page) => page.locator('.choice-list button');
 const onAll = (phones: Phone[], check: (page: Page) => Promise<void>) => Promise.all(phones.map(({ page }) => check(page)));
@@ -290,4 +290,127 @@ test('without a single photo: no faces to choose from, and the drawings are on t
       await onAll(phones, (page) => expect(page.getByText('Твои очки:')).toBeVisible());
     },
   });
+});
+
+/** A short trip with questions only, and the final "pass it on" after it. */
+async function rideToPassItOn(phones: Phone[]): Promise<void> {
+  const [host, guest] = phones;
+  const setting = (name: string) => host!.page.getByRole('radiogroup', { name });
+  await host!.page.getByRole('radio', { name: 'Короткая' }).click();
+  await setting('Финал').getByRole('radio', { name: 'По кругу' }).click();
+  await expect(guest!.page.getByText('Финал: По кругу')).toBeVisible();
+  // Without the camera it is the other final, and both the host and the guests are told so.
+  await setting('Камера').getByRole('radio', { name: 'Нет' }).click();
+  await expect(host!.page.getByText('Для «По кругу» нужна камера')).toBeVisible();
+  await expect(guest!.page.getByText('Финал: Две правды и ложь')).toBeVisible();
+  await setting('Камера').getByRole('radio', { name: 'Есть' }).click();
+  await expect(guest!.page.getByText('Финал: По кругу')).toBeVisible();
+  for (const other of ['Чей факт?', 'Битвы шуток', 'Правда о герое']) {
+    const off = setting(other).getByRole('radio', { name: 'Нет' });
+    if (await off.count()) await off.click();
+  }
+  await host!.page.getByRole('button', { name: 'Поехали!' }).click();
+  const next = nextButton(host!.page);
+  for (const stop of [1, 2]) {
+    await onAll(phones, (page) => expect(page.getByText(`Остановка ${stop} из 2`)).toBeVisible());
+    await next.click();
+    for (let card = 1; card <= 5; card++) {
+      await onAll(phones, async (page) => {
+        await expect(page.getByText(`Вопрос ${card} из 5`)).toBeVisible();
+        await choice(page).first().click();
+      });
+      await next.click();
+    }
+    await expect(host!.page.getByText('Остановка позади')).toBeVisible();
+    await next.click();
+  }
+  await onAll(phones, (page) => expect(page.getByRole('heading', { name: 'По кругу' })).toBeVisible());
+  await next.click();
+}
+
+test('the final "pass it on": selfies, three passes with a reload, three votes, the portraits in the results', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const phones = await gather(browser, ['Миша', 'Аня', 'Олег', 'Ира']);
+  const [host, guest, third, shy] = phones;
+  await rideToPassItOn(phones);
+  await takePhoto(host!.page, 'red');
+  await send(host!.page);
+  await takePhoto(guest!.page, 'green');
+  await send(guest!.page);
+  await takePhoto(third!.page, 'blue');
+  await send(third!.page);
+  await shy!.page.getByRole('button', { name: 'Без фото' }).click();
+
+  const ready = (page: Page) => page.getByRole('button', { name: 'Готово' });
+  const ownerOn = (page: Page) => page.getByText(/^Портрет: /).innerText();
+  const seen = new Map(phones.map(({ name }) => [name, new Set<string>()]));
+  const PASSES = [['головной убор', 0.15], ['питомца', 0.5], ['фон', 0.85]] as const;
+  for (const [pass, [task, height]] of PASSES.entries()) {
+    await onAll(phones, async (page) => {
+      await expect(page.getByText(`Нарисуй ${task}`)).toBeVisible();
+      await expect(canvasOf(page)).toBeVisible();
+    });
+    for (const { page, name } of phones) {
+      const owner = await ownerOn(page);
+      expect(owner).not.toContain(name); // four players: never one's own
+      seen.get(name)!.add(owner);
+      // What was drawn before is there, and can't be erased.
+      for (const [, before] of PASSES.slice(0, pass)) await expect.poll(() => hasLine(canvasOf(page), before)).toBe(true);
+      await expect(page.getByRole('button', { name: 'Стереть всё' })).toBeDisabled();
+      await expect(ready(page)).toBeDisabled();
+    }
+    for (const [i, { page }] of phones.entries()) {
+      await drawLine(page, height);
+      if (i === 0 && pass === 1) {
+        await page.waitForTimeout(1500); // a draft leaves once a second
+        await page.reload();
+        await expect.poll(() => hasLine(canvasOf(page), height)).toBe(true);
+        await expect.poll(() => hasLine(canvasOf(page), PASSES[0][1])).toBe(true);
+        await page.getByRole('button', { name: 'Стереть всё' }).click();
+        await expect.poll(() => hasLine(canvasOf(page), height)).toBe(false);
+        expect(await hasLine(canvasOf(page), PASSES[0][1])).toBe(true);
+        await drawLine(page, height);
+      }
+      // In sight without scrolling, and not behind the bar below: there are only 30 seconds.
+      const [button, bar] = [(await ready(page).boundingBox())!, (await page.locator('.action-bar').boundingBox())!];
+      expect(button.y + button.height).toBeLessThanOrEqual(bar.y);
+      await ready(page).click();
+    }
+  }
+  for (const owners of seen.values()) expect(owners.size).toBe(3);
+
+  const tiles = (page: Page) => page.locator('.photo-list li');
+  for (const best of ['Лучший головной убор', 'Лучший питомец', 'Лучший фон']) {
+    await onAll(phones, async (page) => {
+      await expect(page.getByText(best)).toBeVisible();
+      await expect(tiles(page)).toHaveCount(4);
+      await expect(tiles(page).filter({ hasText: 'рисунок твой' }).getByRole('button')).toBeDisabled();
+      for (let i = 0; i < 4; i++) {
+        for (const [, height] of PASSES) await expect.poll(() => hasLine(tiles(page).nth(i).locator('canvas'), height)).toBe(true);
+      }
+    });
+    // The authors are a secret till everybody has voted.
+    await expect(host!.page.getByText('✍️')).toHaveCount(0);
+    await onAll(phones, (page) => tiles(page).filter({ hasNotText: 'рисунок твой' }).first().click({ position: { x: 60, y: 60 } }));
+    await onAll(phones, async (page) => {
+      await expect(page.getByText('✍️')).toHaveCount(4);
+      await expect(page.getByText('Твои очки:')).toBeVisible();
+    });
+    await nextButton(host!.page).click();
+  }
+
+  await onAll(phones, async (page) => {
+    await expect(page.getByRole('heading', { name: 'Портреты вечера' })).toBeVisible();
+    await expect(tiles(page)).toHaveCount(4);
+    await expect.poll(() => hasLine(page.getByRole('img', { name: 'Портрет: Аня' }), 0.5)).toBe(true);
+  });
+  // Whoever leaves takes the photo along: their animal stays, with the drawings on it.
+  const corner = (page: Page) =>
+    page.getByRole('img', { name: 'Портрет: Аня' }).evaluate((canvas: HTMLCanvasElement) => [...canvas.getContext('2d')!.getImageData(5, 5, 1, 1).data].join());
+  const before = await corner(host!.page);
+  await guest!.page.getByRole('button', { name: 'Выйти из комнаты' }).click();
+  await expect.poll(() => corner(host!.page)).not.toBe(before);
+  await expect.poll(() => hasLine(host!.page.getByRole('img', { name: 'Портрет: Аня' }), 0.5)).toBe(true);
+  await host!.page.getByRole('button', { name: 'В лобби' }).click();
+  await expect(host!.page.getByRole('heading', { name: 'Портреты вечера' })).toHaveCount(0);
 });

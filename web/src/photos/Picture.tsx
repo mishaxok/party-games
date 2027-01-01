@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Drawing, SavedSession } from '@party/shared';
 import { loadDrawing, loadPhoto, type PhotoOutcome } from './api';
 import { useAlbum } from './PhotoAlbum';
@@ -109,4 +109,30 @@ export function RoomDrawing({ id, children }: { id: string; children: (drawing: 
       {children}
     </Loaded>
   );
+}
+
+const NOTHING: Drawing = [];
+
+/** Several drawings as one, the first of them under the others. */
+export function RoomDrawings({ ids, under = NOTHING, children }: { ids: readonly string[]; under?: Drawing; children: (all: Drawing) => ReactNode }) {
+  const [id, ...rest] = ids;
+  if (id === undefined) return children(under);
+  return (
+    <RoomDrawing id={id}>
+      {(drawing) => (
+        <OnTop under={under} drawing={drawing}>
+          {(both) => (
+            <RoomDrawings ids={rest} under={both}>
+              {children}
+            </RoomDrawings>
+          )}
+        </OnTop>
+      )}
+    </RoomDrawing>
+  );
+}
+
+/** The same array until something changes: a new one would be painted again. */
+function OnTop({ under, drawing, children }: { under: Drawing; drawing: Drawing; children: (both: Drawing) => ReactNode }) {
+  return children(useMemo(() => [...under, ...drawing], [under, drawing]));
 }
