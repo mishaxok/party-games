@@ -1,6 +1,6 @@
 // "Кто из нас?" as a game of the platform: the rules are in trip.ts, plan.ts and settings.ts, this
 // only connects them.
-import { WHO, type WhoCatalogInfo, type WhoErrorCode } from '@party/shared';
+import { finalOf, WHO, type WhoCatalogInfo, type WhoErrorCode } from '@party/shared';
 import type { GameDefinition } from '../../core/game.js';
 import type { Metrics } from '../../metrics.js';
 import type { TripStore } from '../../stats/whoStore.js';
@@ -83,7 +83,7 @@ export function whoGame(contents: WhoContents, { metrics, trips }: WhoServices):
       if (is) {
         metrics.programStarted(is.program);
         if (is.program === 'trip') metrics.tripStarted(settings.length);
-        log.info({ ...trip, program: is.program, ...(is.program === 'trip' && { length: settings.length, jokes: settings.jokes, whose: settings.whose, facts: settings.facts, heroTruth: settings.heroTruth, camera: settings.camera, final: settings.final }), level: settings.level, pace: settings.pace, lang: settings.lang }, 'trip started');
+        log.info({ ...trip, program: is.program, ...(is.program === 'trip' && { length: settings.length, jokes: settings.jokes, whose: settings.whose, facts: settings.facts, heroTruth: settings.heroTruth, camera: settings.camera, final: finalOf(settings) }), level: settings.level, pace: settings.pace, lang: settings.lang }, 'trip started');
       }
       else if (state?.phase === 'results') {
         const { program, early, stops, cards } = state.finished; // not the table: it has names

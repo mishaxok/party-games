@@ -1,6 +1,7 @@
 // The settings of a trip: defaults, checks of what a phone has sent, and 18+, which the host can't decide alone.
 import {
   ADULT_LEVEL,
+  WHO_FINALS,
   WHO_LANGS,
   WHO_LENGTHS,
   WHO_LEVELS,
@@ -21,7 +22,7 @@ import type { WhoSlot } from './state.js';
 /** The questions for who reads the site in this language. */
 export const questionsIn = (lang: PackLang): WhoLang => WHO_LANGS.find((option) => option === lang) ?? 'ru';
 
-export const defaultSettings = (lang: WhoLang = 'ru'): WhoSettings => ({ program: 'trip', jokes: true, whose: true, facts: true, heroTruth: true, remix: true, context: true, camera: true, packIds: [], final: true, length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', lang, anonymous: false });
+export const defaultSettings = (lang: WhoLang = 'ru'): WhoSettings => ({ program: 'trip', jokes: true, whose: true, facts: true, heroTruth: true, remix: true, context: true, camera: true, packIds: [], final: true, finalCard: 'twoTruths', length: 'normal', level: 1, themes: [...WHO_THEMES], pace: 'normal', lang, anonymous: false });
 
 /** One of the options, or undefined if it is anything else. */
 const oneOf = <T>(options: readonly T[], value: unknown): T | undefined => options.find((option) => option === value);
@@ -29,9 +30,10 @@ const oneOf = <T>(options: readonly T[], value: unknown): T | undefined => optio
 /** What a phone sent, which may be anything, as a patch; null if any field is wrong. */
 function parsePatch(patch: unknown): Partial<WhoSettings> | null {
   if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return null;
-  const { program, jokes, whose, facts, heroTruth, remix, context, camera, final, length, level, themes, pace, lang, anonymous } = patch as Record<string, unknown>;
+  const { program, jokes, whose, facts, heroTruth, remix, context, camera, final, finalCard, length, level, themes, pace, lang, anonymous } = patch as Record<string, unknown>;
   const result: Partial<WhoSettings> = {};
   if (program !== undefined && !(result.program = oneOf(WHO_PROGRAMS, program))) return null;
+  if (finalCard !== undefined && !(result.finalCard = oneOf(WHO_FINALS, finalCard))) return null;
   if (length !== undefined && !(result.length = oneOf(WHO_LENGTHS, length))) return null;
   if (level !== undefined && (result.level = oneOf(WHO_LEVELS, level)) === undefined) return null;
   if (pace !== undefined && !(result.pace = oneOf(WHO_PACES, pace))) return null;

@@ -1,5 +1,5 @@
 // Which stops and cards a trip is made of, and whose turn it is to be the hero. Pure: chance comes in `random`.
-import { ADULT_LEVEL, CAMERA_CARDS, cameraStops, chosenSpecialCards, EVENING_ROUNDS, stopsNeeded, WHO_STOPS, type WhoLength, type WhoLevel, type WhoSettings } from '@party/shared';
+import { WHO_PASSES, ADULT_LEVEL, CAMERA_CARDS, cameraStops, chosenSpecialCards, EVENING_ROUNDS, stopsNeeded, WHO_STOPS, type WhoFinal, type WhoLength, type WhoLevel, type WhoSettings } from '@party/shared';
 import { shuffle } from '../../random.js';
 import type { AboutUsCard } from './cards/aboutUs.js';
 import type { Stop, StopCard, WhoContent, WorldFact } from './content.js';
@@ -7,6 +7,7 @@ import { inCircle, pairUp } from './battles.js';
 import type { ContextCard } from './cards/context.js';
 import type { DoodleCard } from './cards/doodle.js';
 import type { MimicCard } from './cards/mimic.js';
+import type { PassCard } from './cards/passItOn.js';
 import type { QuipCard } from './cards/quip.js';
 import type { RemixCard } from './cards/remix.js';
 import type { FinalCard } from './cards/twoTruths.js';
@@ -20,11 +21,11 @@ import type { PlannedStop, WhoMemory } from './state.js';
 type Random = () => number;
 
 /** The cards this version can play. */
-export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'remix' | 'context' | 'mimic' | 'doodle';
+export type TripCardType = 'vote' | 'hero' | 'quip' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'remix' | 'context' | 'mimic' | 'doodle' | 'passItOn';
 /** As it is in the content, at the stops. */
 export type PlannedCard = Extract<StopCard, { type: TripCardType }>;
 /** As it is played: the jokes come several at once, each with its authors; the facts belong to no stop. */
-export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' | 'whose' }> | QuipCard | HeroTruthCard | FactCard | FinalCard | AboutUsCard | WhoseCard | SyncCard | RemixCard | ContextCard | MimicCard | DoodleCard;
+export type TripCard = Exclude<PlannedCard, { type: 'quip' | 'truthHero' | 'whose' }> | QuipCard | HeroTruthCard | FactCard | FinalCard | AboutUsCard | WhoseCard | SyncCard | RemixCard | ContextCard | MimicCard | DoodleCard | PassCard;
 
 /** Where the questions of the stops come from; `own`: those of the hosts' packs, which come first. */
 export type Questions = Pick<WhoContent, 'stops'> & { own?: readonly PlannedCard[] };
@@ -188,12 +189,21 @@ export function syncCard({ sync }: Pick<WhoContent, 'sync'>, id: string): SyncCa
 }
 
 /** After the last stop. It is a stop of its own, so that nothing else has to know how a trip ends. */
-export const FINAL_STOP: PlannedStop = { id: 'final', cards: [{ type: 'twoTruths', id: 'final' }] };
+export const FINAL_ID = 'final';
+export const finalStop = (type: WhoFinal): PlannedStop => ({ id: FINAL_ID, cards: [{ type, id: FINAL_ID }] });
 
 /** `order`: whose turn is when. */
 export const dealFinal = (length: WhoLength, order: readonly string[], random: Random): FinalCard => ({
-  type: 'twoTruths', id: 'final', length, order, places: Object.fromEntries(order.map((id) => [id, shuffle([0, 1, 2], random)])),
+  type: 'twoTruths', id: FINAL_ID, length, order, places: Object.fromEntries(order.map((id) => [id, shuffle([0, 1, 2], random)])),
 });
+
+/** Nobody gets the same portrait twice. Three players have only two others each: the last one they get is their own. */
+export function dealPassItOn(length: WhoLength, players: Players, random: Random): PassCard {
+  const others = shuffle(Array.from({ length: players.length - 1 }, (_, i) => i + 1), random);
+  return {
+    type: 'passItOn', id: FINAL_ID, length, circle: shuffle(players.map(({ id }) => id), random), shifts: [...others, 0].slice(0, WHO_PASSES.length), seed: newSeed(random),
+  };
+}
 
 /** Another card of the same type: an own one, else of this stop if it has a new one, else new from another stop, else an old one. */
 export function anotherCard(
@@ -296,10 +306,13 @@ export function dealMimic({ mimic }: Pick<WhoContent, 'mimic'>, id: string, leve
 }
 
 /** "Finish the friend": one topic for everybody. */
+/** The ids of a card's drawings begin with it. */
+const newSeed = (random: Random): string => Math.floor(random() * 2 ** 32).toString(36);
+
 export function dealDoodle({ doodle }: Pick<WhoContent, 'doodle'>, id: string, level: WhoLevel, known: Known, players: Players, random: Random): DoodleCard {
   const [topic] = choosePrompts(doodle, 1, level, known, random);
   return {
-    type: 'doodle', id, ids: [topic!.id], text: topic!.text, places: shuffle(players.map((player) => player.id), random), seed: Math.floor(random() * 2 ** 32).toString(36),
+    type: 'doodle', id, ids: [topic!.id], text: topic!.text, places: shuffle(players.map((player) => player.id), random), seed: newSeed(random),
   };
 }
 
@@ -375,7 +388,7 @@ export const liesPlan = (): PlannedStop[] =>
   }));
 
 /** The evening of lies about us: one card with everybody's turns, then the final of a trip. */
-export const aboutUsPlan = (): PlannedStop[] => [{ id: 'us.1', cards: [{ type: 'aboutUs', id: 'us.1' }] }, FINAL_STOP];
+export const aboutUsPlan = (): PlannedStop[] => [{ id: 'us.1', cards: [{ type: 'aboutUs', id: 'us.1' }] }, finalStop('twoTruths')];
 
 type HeroTruthQuestion = Extract<PlannedCard, { type: 'truthHero' }>;
 

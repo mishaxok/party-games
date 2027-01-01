@@ -41,7 +41,7 @@ const photoGame = {
         : { ok: false, error: 'WRONG_PHASE' },
     needed: ({ state }) => Object.values(state?.photos ?? {}),
   },
-  drawing: ({ state }, id) => (state?.over && id === 'dot' ? [[0, 0, 'AAAA']] : null),
+  drawing: ({ state }, id, playerId) => (state?.over && (id === 'dot' || id === `of-${playerId}`) ? [[0, 0, 'AAAA']] : null),
   deadline: () => null,
   phase: ({ over }) => (over ? 'results' : 'playing'),
   lobbyView: () => ({}),
@@ -269,6 +269,9 @@ describe('/api/photos', () => {
     expect(response.headers.get('content-type')).toBe('application/json');
     expect(await response.json()).toEqual([[0, 0, 'AAAA']]);
     expect(await answerOf(await see(bob.session, 'other'))).toEqual([404, 'NOT_FOUND']);
+    // The game knows who asks.
+    const own = `of-${bob.session.playerId}`;
+    expect([(await see(bob.session, own)).status, (await see(ann.session, own)).status]).toEqual([200, 404]);
     expect(await answerOf(await see(bob.session, 'dot', 'POST'))).toEqual([405, 'BAD_REQUEST']);
     for (const session of [null, { ...bob.session, sessionToken: 'wrong' }, { ...stranger.session, code: ann.session.code }]) {
       expect(await answerOf(await see(session))).toEqual([401, 'UNAUTHORIZED']);

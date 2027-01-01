@@ -84,8 +84,8 @@ export class Table {
     return who.photos!.needed(this.room.game);
   }
   /** A drawing by its id, as /api/drawings gives it; null: there is none to see. */
-  drawing(id: string): Drawing | null {
-    return (who.drawing!(this.room.game, id) ?? null) as Drawing | null;
+  drawing(id: string, playerId = 'p1'): Drawing | null {
+    return (who.drawing!(this.room.game, id, playerId) ?? null) as Drawing | null;
   }
   next(playerId = 'p1', step = this.trip.step.id): string {
     return this.send(playerId, { type: 'next', step });
@@ -139,6 +139,11 @@ export class Table {
       if (card.stage === 'drawing') return [[0, 1, packPoints([{ x: this.ids.indexOf(playerId) / 20, y: 0.5 }])]];
       return card.canVote ? card.drawings!.findIndex((_, i) => i !== card.own) : null;
     }
+    if (card.type === 'passItOn') {
+      if (card.stage === 'photo') return WHO_NO_PHOTO;
+      if (card.stage === 'drawing') return [[0, 1, packPoints([{ x: this.ids.indexOf(playerId) / 20, y: 0.5 }])]];
+      return card.canVote ? card.portraits!.findIndex((_, i) => i !== card.own) : null;
+    }
     if (card.type === 'sync') return ['одно и то же'];
     if (card.type === 'twoTruths') {
       if (card.entry) return [`truth of ${playerId}`, `another truth of ${playerId}`, `lie of ${playerId}`];
@@ -161,7 +166,7 @@ export class Table {
   /** `answer`: the same for everybody; jokes and lies are never the same. */
   answerAll(answer?: string | number): void {
     const { id } = this.trip.step;
-    const isWritten = ['quip', 'remix', 'context', 'truthHero', 'truthWorld', 'twoTruths', 'aboutUs', 'whose', 'sync', 'mimic', 'doodle'].includes(this.trip.current!.card.type);
+    const isWritten = ['quip', 'remix', 'context', 'truthHero', 'truthWorld', 'twoTruths', 'aboutUs', 'whose', 'sync', 'mimic', 'doodle', 'passItOn'].includes(this.trip.current!.card.type);
     for (const player of this.ids) {
       if (this.trip.step.id !== id) return;
       const own = isWritten || answer === undefined ? this.someAnswer(player) : answer;
@@ -177,7 +182,7 @@ export class Table {
     }
   }
   /** To the next card of the type, with nobody having answered yet. */
-  toCard(type: 'vote' | 'hero' | 'quip' | 'remix' | 'context' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'mimic' | 'doodle'): void {
+  toCard(type: 'vote' | 'hero' | 'quip' | 'remix' | 'context' | 'truthHero' | 'truthWorld' | 'twoTruths' | 'aboutUs' | 'whose' | 'sync' | 'mimic' | 'doodle' | 'passItOn'): void {
     this.playUntil((trip) => trip.step.kind === 'choice' && trip.current!.card.type === type);
   }
   /** To the end of the trip. */

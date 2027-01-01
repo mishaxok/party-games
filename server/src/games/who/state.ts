@@ -1,5 +1,6 @@
 // What the game keeps in a room (`room.game`). Secret: what a player may see of it is in view.ts.
 import type { WhoMatches, WhoProgram, WhoSettings, WhoStepKind, WhoTableRow, WhoTitle } from '@party/shared';
+import type { Portrait } from './cards/card.js';
 import type { GameSlot } from '../../core/rooms.js';
 import type { Knowing } from './knowing.js';
 import type { Points } from './scoring.js';
@@ -99,6 +100,8 @@ export interface Finished {
   table: WhoTableRow[];
   titles: Record<string, WhoTitle>;
   matches: WhoMatches | null;
+  /** What the final has left: its photos and drawings are kept with the results. */
+  portraits: readonly Portrait[];
   line: string | null;
 }
 

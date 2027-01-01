@@ -678,7 +678,7 @@ export function registerRooms(
     photo: (session, id) => (roomOf(session) ? photos.get(session.code, id) : undefined),
     drawing: (session, id) => {
       const room = roomOf(session);
-      return (room && gameIn(room.code).drawing?.(room.game, id)) ?? null;
+      return (room && gameIn(room.code).drawing?.(room.game, id, session.playerId)) ?? null;
     },
     announceRestart: () => void nsp.emit('server:restarting'),
     rooms: () => rooms.size,

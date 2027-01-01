@@ -79,7 +79,8 @@ it('whoever was never counted has empty hands, not a crash', () => {
 
 /** Plays to the end with everybody answering as they like; some don't, some use a joker. */
 function playAtRandom(players: number, length: WhoLength, seed: number, anonymous = false): Table {
-  const table = new Table(players, { length, anonymous }, seed);
+  // Every other trip ends with the other final.
+  const table = new Table(players, { length, anonymous, finalCard: seed % 2 ? 'twoTruths' : 'passItOn' }, seed);
   const random = seeded(seed + 1000);
   expect(table.start()).toBe('ok');
   for (let i = 0; table.view().phase === 'playing'; i++) {
@@ -95,7 +96,7 @@ function playAtRandom(players: number, length: WhoLength, seed: number, anonymou
       if (table.trip.step.id !== id) break;
       table.wait(Math.floor(random() * 3000));
       if (table.trip.step.id !== id || random() < 0.05) continue;
-      if (card.type === 'quip' || card.type === 'remix' || card.type === 'context' || card.type === 'mimic' || card.type === 'doodle' || card.type === 'truthHero' || card.type === 'twoTruths' || card.type === 'truthWorld' || card.type === 'whose') {
+      if (card.type === 'quip' || card.type === 'remix' || card.type === 'context' || card.type === 'mimic' || card.type === 'doodle' || card.type === 'passItOn' || card.type === 'truthHero' || card.type === 'twoTruths' || card.type === 'truthWorld' || card.type === 'whose') {
         if (card.type === 'mimic' && card.entry) {
           expect(table.photo(player, `photo of ${player}`)).toBe('ok');
           continue;

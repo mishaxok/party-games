@@ -94,9 +94,9 @@ export interface GameDefinition<
   };
   /**
    * A drawing of the players, by the id the view has told: a room full of them is too much for every
-   * message. Every player of the room may ask, so null until all of them may see it.
+   * message. Any player of the room may ask for any id: null if this one may not see it now.
    */
-  drawing?(slot: Slot, id: string): Drawing | null;
+  drawing?(slot: Slot, id: string, playerId: string): Drawing | null;
   /**
    * When to send `timeout` (server time, ms), or null: never. A moment fixed by the state, not
    * counted from `ctx.now`: for one deadline the core sends one `timeout`.

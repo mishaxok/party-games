@@ -176,7 +176,7 @@ describe('what is counted', () => {
     table.playUntil((trip) => trip.step.kind === 'table');
     expect(game(table).trip!.matches).toEqual({ matched: 7, cards: 7 }); // of this stop only
     table.finish();
-    expect(game(table).results).toEqual({ program: 'sync', early: false, stops: 3, cards: 21, table: [], titles: {}, matches: { matched: 18, cards: 21 } });
+    expect(game(table).results).toEqual({ program: 'sync', early: false, stops: 3, cards: 21, table: [], titles: {}, matches: { matched: 18, cards: 21 }, portraits: [] });
     expect(content.lines.sync_end).toContain(game(table).line);
   });
 
