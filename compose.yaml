@@ -24,12 +24,10 @@ services:
     memswap_limit: 512m
     cpus: 2
     pids_limit: 200
-    # Without a limit the log of a busy (or attacked) site would fill the disk.
+    # The system journal outlives the container, so the log survives deploys; journald limits its size.
+    # All of it: journalctl CONTAINER_NAME=party -o cat (docker logs shows only the current container).
     logging:
-      driver: json-file
-      options:
-        max-size: 10m
-        max-file: "3"
+      driver: journald
 
 networks:
   proxy:
