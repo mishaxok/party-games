@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chosenSpecialCards, mimicStop, specialCards, WHO_LENGTHS, WHO_STOPS } from './who.js';
+import { CAMERA_CARDS, cameraStops, chosenSpecialCards, specialCards, WHO_LENGTHS, WHO_STOPS } from './who.js';
 
 const all = { jokes: true, whose: true, heroTruth: true, facts: true, remix: true, context: true, level: 1 } as const;
 
@@ -34,9 +34,10 @@ describe('the special cards of a trip', () => {
     expect(chosenSpecialCards({ ...all, length: 'long', context: false }, 4)[5]).toBe('whose');
   });
 
-  it('"make this face" is at the second stop, unless the trip is short or the camera is off', () => {
-    expect(WHO_LENGTHS.map((length) => mimicStop({ length, camera: true }))).toEqual([null, 1, 1]);
-    expect(WHO_LENGTHS.map((length) => mimicStop({ length, camera: false }))).toEqual([null, null, null]);
+  it('the camera is for one card of a normal trip and for both of a long one, unless it is off', () => {
+    expect(WHO_LENGTHS.map((length) => cameraStops({ length, camera: true }))).toEqual([[], [1], [1, 3]]);
+    expect(WHO_LENGTHS.map((length) => cameraStops({ length, camera: false }))).toEqual([[], [], []]);
+    for (const length of WHO_LENGTHS) expect(cameraStops({ length, camera: true }).length).toBeLessThanOrEqual(CAMERA_CARDS.length);
   });
 
   it('none if all of this trip are off, whatever the others are', () => {

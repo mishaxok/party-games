@@ -41,6 +41,8 @@ export function Portrait({ playerId, photo, ...sheet }: Props) {
 
 /** The longer side of the canvas: a small photo gets sharp lines, too. */
 const SIDE = 1080;
+/** …of those only to look at: a dozen of them are on the screen at once. */
+const SMALL_SIDE = 720;
 
 type Background = ImageBitmap | HTMLCanvasElement;
 
@@ -120,22 +122,23 @@ function Sheet({ background, label, drawing, pen }: SheetProps & { background: B
   const stroke = useRef<Stroke>(null);
   const frame = useRef(0);
 
+  const canDraw = pen !== undefined;
+  const side = canDraw ? SIDE : SMALL_SIDE;
   useEffect(() => {
     const target = canvas.current;
     if (!target || !background) return;
-    const scale = SIDE / Math.max(background.width, background.height);
+    const scale = side / Math.max(background.width, background.height);
     [target.width, target.height] = [Math.round(background.width * scale), Math.round(background.height * scale)];
-  }, [background]);
+  }, [background, side]);
 
   function repaint() {
     if (canvas.current && background) paint(canvas.current, background, stroke.current ? [...drawing, stroke.current.line] : drawing);
   }
   const latest = useRef(repaint);
   latest.current = repaint;
-  useEffect(repaint, [background, drawing]);
+  useEffect(repaint, [background, side, drawing]);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
-  const canDraw = pen !== undefined;
   useEffect(() => {
     if (!canDraw) stroke.current = null;
   }, [canDraw]);

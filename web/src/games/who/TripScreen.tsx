@@ -7,6 +7,7 @@ import type { GameScreenProps } from '../../room/game';
 import { act, useMoves } from './actions';
 import { Avatars } from './Avatar';
 import { ContextStep } from './Context';
+import { DoodleStep } from './Doodle';
 import { FinalStep } from './Final';
 import { CardChoice, type ChoiceCard } from './Choice';
 import { MimicStep } from './Mimic';
@@ -31,7 +32,7 @@ export function TripScreen({ room, playerId, sessionToken, connected, onLeave }:
   const isHost = room.players.some((p) => p.id === playerId && p.isHost);
   return (
     <Avatars value={avatars}>
-      {/* key: the photos of a card are forgotten with the card. */}
+      {/* key: the photos and drawings of a card are forgotten with the card. */}
       <PhotoAlbum key={`${trip.stop.number}.${trip.card?.number ?? 0}`} session={{ code: room.code, playerId, sessionToken }}>
         {/* key: a new step begins without the errors of the last one. */}
         <Step key={trip.step.id} trip={trip} line={line} playerId={playerId} isHost={isHost} connected={connected} />
@@ -99,7 +100,9 @@ function Step({ trip, line, playerId, isHost, connected }: StepProps) {
           <SyncStep card={card} step={step} connected={connected} line={line} />
         ) : card.type === 'whose' ? (
           <WhoseStep card={card} names={names} step={step} now={now} playerId={playerId} connected={connected} line={line} />
-        ) : card.type === 'doodle' ? null /* no trip has this card yet */ : card.type === 'mimic' ? (
+        ) : card.type === 'doodle' ? (
+          <DoodleStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />
+        ) : card.type === 'mimic' ? (
           <MimicStep card={card} names={names} step={step} playerId={playerId} connected={connected} line={line} />
         ) : (
           <TruthStep card={card} names={names} step={step} now={now} playerId={playerId} connected={connected} line={line} />

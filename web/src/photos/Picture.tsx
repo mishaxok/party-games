@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { loadPhoto, type PhotoOutcome } from './api';
+import type { Drawing, SavedSession } from '@party/shared';
+import { loadDrawing, loadPhoto, type PhotoOutcome } from './api';
 import { useAlbum } from './PhotoAlbum';
 import { usePhotoTexts } from './texts';
 
@@ -27,49 +28,50 @@ export function Picture({ photo, label }: { photo: Blob; label: string }) {
   return <canvas ref={canvas} className="photo" role="img" aria-label={label} />;
 }
 
-interface RoomPhotoProps {
+interface LoadedProps<T> {
   id: string;
-  label: string;
-  /** Shows the photo in another way than `Picture`. */
-  children?: (photo: Blob) => ReactNode;
+  /** Those that are here already. */
+  known: Map<string, T>;
+  load: (session: SavedSession, id: string) => Promise<PhotoOutcome<T>>;
+  words: { loading: string; notLoaded: string };
+  children: (loaded: T) => ReactNode;
 }
 
-/** A photo of the room by its id. */
-export function RoomPhoto({ id, label, children }: RoomPhotoProps) {
+/** Brings something of the room by its id and keeps it in the album; says so if it can't. */
+function Loaded<T>({ id, known, load, words, children }: LoadedProps<T>) {
   const text = usePhotoTexts();
-  const { session, photos } = useAlbum();
-  const [loaded, setLoaded] = useState<{ id: string; outcome: PhotoOutcome<Blob> } | null>(null);
+  const { session } = useAlbum();
+  const [loaded, setLoaded] = useState<{ id: string; outcome: PhotoOutcome<T> } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const { code, playerId, sessionToken } = session;
 
   useEffect(() => {
-    if (photos.has(id)) return;
+    if (known.has(id)) return;
     let gone = false;
-    void loadPhoto({ code, playerId, sessionToken }, id).then((outcome) => {
-      if (outcome.ok) photos.set(id, outcome.value);
+    void load({ code, playerId, sessionToken }, id).then((outcome) => {
+      if (outcome.ok) known.set(id, outcome.value);
       if (!gone) setLoaded({ id, outcome });
     });
     return () => {
       gone = true;
     };
-  }, [code, playerId, sessionToken, photos, id, attempt]);
+  }, [code, playerId, sessionToken, known, load, id, attempt]);
 
-  const show = children ?? ((photo: Blob) => <Picture photo={photo} label={label} />);
-  const known = photos.get(id);
-  if (known) return show(known);
+  const here = known.get(id);
+  if (here !== undefined) return children(here);
   // The one before may still be here while the next is on its way.
   const outcome = loaded?.id === id ? loaded.outcome : null;
   if (!outcome) {
     return (
       <p className="photo photo-empty muted" role="status">
-        {text.loading}
+        {words.loading}
       </p>
     );
   }
-  if (outcome.ok) return show(outcome.value);
+  if (outcome.ok) return children(outcome.value);
   return (
     <div className="photo photo-empty">
-      <p className="muted">{text.notLoaded}</p>
+      <p className="muted">{words.notLoaded}</p>
       <button
         type="button"
         onClick={() => {
@@ -80,5 +82,31 @@ export function RoomPhoto({ id, label, children }: RoomPhotoProps) {
         {text.again}
       </button>
     </div>
+  );
+}
+
+interface RoomPhotoProps {
+  id: string;
+  label: string;
+  /** Shows the photo in another way than `Picture`. */
+  children?: (photo: Blob) => ReactNode;
+}
+
+/** A photo of the room by its id. */
+export function RoomPhoto({ id, label, children }: RoomPhotoProps) {
+  const text = usePhotoTexts();
+  return (
+    <Loaded id={id} known={useAlbum().photos} load={loadPhoto} words={text}>
+      {children ?? ((photo) => <Picture photo={photo} label={label} />)}
+    </Loaded>
+  );
+}
+
+/** What somebody has drawn, by its id. */
+export function RoomDrawing({ id, children }: { id: string; children: (drawing: Drawing) => ReactNode }) {
+  return (
+    <Loaded id={id} known={useAlbum().drawings} load={loadDrawing} words={usePhotoTexts().drawing}>
+      {children}
+    </Loaded>
   );
 }

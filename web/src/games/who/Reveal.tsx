@@ -1,11 +1,12 @@
 // Who answered what. What moves here is only CSS (index.css, "the reveal"): everything is on the
 // page at once, and a phone set to less motion shows it at once too.
 import type { ReactNode } from 'react';
-import type { WhoCard, WhoContextCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoMimicCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
+import type { WhoCard, WhoContextCard, WhoDoodleCard, WhoFinalCard, WhoHeroCard, WhoHeroTruthCard, WhoMimicCard, WhoQuipCard, WhoRemixCard, WhoSyncCard, WhoTruthCard, WhoVoteCard, WhoWhoseCard } from '@party/shared';
 import { RoomPhoto } from '../../photos/Picture';
 import { Avatar } from './Avatar';
 import { Chosen } from './Chosen';
 import { PairText } from './Context';
+import { Doodle } from './Doodle';
 import { JokeText } from './Quip';
 import { revealOrder, TURN_SECONDS } from './Truth';
 import { useWhoTexts } from './texts';
@@ -32,6 +33,8 @@ export function CardReveal({ card, ...props }: Props<WhoCard>) {
       return <ContextReveal card={card} {...props} />;
     case 'mimic':
       return <MimicReveal card={card} {...props} />;
+    case 'doodle':
+      return <DoodleReveal card={card} {...props} />;
     case 'twoTruths':
       return <FinalReveal card={card} {...props} />;
     case 'sync':
@@ -186,6 +189,36 @@ function ContextReveal({ card, names, playerId }: Props<WhoContextCard>) {
       <div className="later">
         <MyPoints card={card} playerId={playerId} />
       </div>
+    </>
+  );
+}
+
+/** The drawings with their authors, the best ones first. */
+function DoodleReveal({ card, names, playerId }: Props<WhoDoodleCard>) {
+  const { doodle: text, game } = useWhoTexts();
+  const { drawings, outcome } = card;
+  if (card.cancelled) return <p className="turn">{game.cancelled}</p>;
+  if (!drawings?.length || !outcome) return <p className="muted hint">{text.nothing}</p>;
+  const { authors, counts, voted, votes } = outcome;
+  const most = Math.max(...counts);
+  const shown = drawings.map((id, i) => ({ id, i, author: authors[i]!, count: counts[i]! })).sort((a, b) => b.count - a.count);
+  return (
+    <>
+      {!voted && <p className="turn">{text.noRival}</p>}
+      <ul className="photo-list">
+        {shown.map(({ id, i, author, count }) => (
+          <li key={id} className={(most > 0 && count === most) || !voted ? 'leader' : ''}>
+            <Doodle id={id} card={card} label={names[author] ?? ''} />
+            <span className="reveal-name">
+              <Avatar id={author} />
+              <b>{names[author]}</b>
+              {voted && <span className="badge">{game.votes(count)}</span>}
+            </span>
+            {votes && <Chosen answers={votes} answer={i} names={names} jokers={null} />}
+          </li>
+        ))}
+      </ul>
+      {voted && <MyPoints card={card} playerId={playerId} />}
     </>
   );
 }

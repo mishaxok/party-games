@@ -204,15 +204,15 @@ describe('the camera is another app', () => {
 });
 
 it('a trip deals it a situation the room has not seen, and the host can turn the camera off', () => {
-  const table = new Table(4, { ...PLAIN, camera: true });
+  const table = new Table(4, { ...PLAIN, camera: true, length: 'long' });
   table.start();
   table.toCard('mimic');
   expect(content.mimic.map(({ text }) => text)).toContain(card(table).text);
-  expect(table.trip.position.stop).toBe(1);
+  expect([1, 3]).toContain(table.trip.position.stop);
   table.finish();
 
   const other = new Table(4, { ...PLAIN });
   other.start();
-  expect(other.trip.plan.flatMap(({ cards }) => cards).map(({ type }) => type)).not.toContain('mimic');
+  expect(other.trip.plan.flatMap(({ cards }) => cards).map(({ type }) => type)).not.toEqual(expect.arrayContaining([expect.stringMatching(/mimic|doodle/)]));
   expect(other.change({ camera: 'yes' })).not.toBe('ok');
 });

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   chosenSpecialCards,
-  mimicStop,
+  cameraStops,
   minPlayersOf,
   HEROES_PER_STOP,
   MIN_ANONYMOUS_PLAYERS,
@@ -87,7 +87,7 @@ export function SettingsPanel({ room, catalog, isHost, onUpdate, onAddPack }: Lo
   const hasContext = isTrip && special.includes('context');
   const camera = settings.camera ? 'on' : 'off';
   // Not whether it is on now, but whether this length has a card for it.
-  const hasCamera = isTrip && mimicStop({ ...settings, camera: true }) !== null;
+  const hasCamera = isTrip && cameraStops({ ...settings, camera: true }).length > 0;
   const final = settings.final ? 'on' : 'off';
   const hasHeroTruth = isTrip && special.includes('truthHero');
   const heroes = stops * HEROES_PER_STOP + chosenSpecialCards(settings, room.players.length).filter((card) => card === 'truthHero').length;

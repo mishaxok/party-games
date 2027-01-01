@@ -49,7 +49,9 @@ function anyAnswer(table: Table, playerId: string, alike: number, random: Random
       const others = card.pictures!.flatMap(({ authorId }) => (authorId === playerId ? [] : [authorId]));
       return card.canVote ? anyOf(others, random) : null;
     }
-    case 'doodle': // no trip has it yet
+    case 'doodle':
+      if (card.stage === 'photo') return table.someAnswer(playerId);
+      return card.canVote ? oneOf(card.drawings!.length, card.own) : null;
     case 'sync':
       return null; // not on a trip
     case 'twoTruths':

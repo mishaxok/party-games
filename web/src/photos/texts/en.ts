@@ -10,6 +10,7 @@ export const en: PhotoTexts = {
   loading: 'Loading the photo…',
   notLoaded: 'The photo did not load',
   again: 'Try again',
+  drawing: { loading: 'Loading the drawing…', notLoaded: 'The drawing did not load' },
   problems: {
     network: 'No connection. Your photo is still here, try sending it again.',
     notAPhoto: 'This photo could not be opened. Take another one.',

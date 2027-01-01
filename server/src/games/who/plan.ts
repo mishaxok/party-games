@@ -1,5 +1,5 @@
 // Which stops and cards a trip is made of, and whose turn it is to be the hero. Pure: chance comes in `random`.
-import { ADULT_LEVEL, chosenSpecialCards, EVENING_ROUNDS, mimicStop, stopsNeeded, WHO_STOPS, type WhoLength, type WhoLevel, type WhoSettings } from '@party/shared';
+import { ADULT_LEVEL, CAMERA_CARDS, cameraStops, chosenSpecialCards, EVENING_ROUNDS, stopsNeeded, WHO_STOPS, type WhoLength, type WhoLevel, type WhoSettings } from '@party/shared';
 import { shuffle } from '../../random.js';
 import type { AboutUsCard } from './cards/aboutUs.js';
 import type { Stop, StopCard, WhoContent, WorldFact } from './content.js';
@@ -136,15 +136,17 @@ export function buildPlan(
   const facts = content.facts.filter(({ level }) => level <= settings.level);
   const used = new Set<string>();
   const special = chosenSpecialCards(settings, players);
+  const withCamera = shuffle(CAMERA_CARDS, random);
   return chooseStops(allowedStops(content, settings), settings, seen.seenStops, random).map((stop, i) => {
     const last = special[i];
     const types: TripCardType[] = [...(last ? CARDS_OF_A_STOP : CARDS_OF_A_PLAIN_STOP)];
     // Between the questions and the special card, which stays the last of the stop.
-    if (i === mimicStop(settings)) types.push('mimic');
+    const camera = withCamera[cameraStops(settings).indexOf(i)];
+    if (camera) types.push(camera);
     if (last) types.push(last);
     const cards: PlannedStop['cards'] = types.map((type) => {
-      // Its questions are chosen when it begins (`dealRemix`, `dealContext`, `dealMimic`): only then it is known for how many.
-      if (type === 'remix' || type === 'context' || type === 'mimic') return { type, id: `${stop.id}.${type}` };
+      // Its questions are chosen when it begins (`dealRemix`, `dealContext`, `dealMimic`, `dealDoodle`): only then it is known for how many.
+      if (type === 'remix' || type === 'context' || type === 'mimic' || type === 'doodle') return { type, id: `${stop.id}.${type}` };
       const left = facts.filter(({ id }) => !used.has(id));
       const card = type === 'truthWorld'
         ? (pickFresh(left, seen.seenCards, settings.level, random) ?? pickOldest(left, seen.seenCards))
@@ -293,7 +295,7 @@ export function dealMimic({ mimic }: Pick<WhoContent, 'mimic'>, id: string, leve
   return { type: 'mimic', id, ids: [situation!.id], emoji: situation!.emoji, text: situation!.text };
 }
 
-/** "Finish the friend": one topic for everybody. No trip has this card yet. */
+/** "Finish the friend": one topic for everybody. */
 export function dealDoodle({ doodle }: Pick<WhoContent, 'doodle'>, id: string, level: WhoLevel, known: Known, players: Players, random: Random): DoodleCard {
   const [topic] = choosePrompts(doodle, 1, level, known, random);
   return {
